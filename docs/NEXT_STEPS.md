@@ -3,12 +3,12 @@
 ## Waiting on the owner
 1. Answer open questions: Apple Developer Program membership; commercial intent; HAMZA's own
    license; which cloud provider keys come first.
-2. Approve creating the private GitHub repo `hamza-ai` and pushing — needed to run CI for the
-   first time and close the last Phase 2 exit check ("green in CI").
+2. ~~Approve the private GitHub repo~~ — done 2026-12-06: https://github.com/MDNoDX/hamza-ai
+   (private). Pushes still need owner approval per change set.
 
 ## Phase 2 leftovers (small)
-1. After the remote exists: run CI, fix whatever the hosted runners disagree on (action
-   versions in `ci.yml` were not checked against their latest releases).
+1. ~~Run CI on GitHub~~ — done: run 47654228918 on `ccf3013` green (build/lint/test on macOS,
+   license gate, secret scan). Other action versions in `ci.yml` still not checked against latest.
 2. Replace the default Tauri icons with a HAMZA icon (`pnpm tauri icon <1024px png>`).
 3. Optional: use Node 24 LTS locally (Node 23 works but jsdom declares it unsupported).
 

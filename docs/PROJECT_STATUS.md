@@ -6,7 +6,7 @@ Last updated: 2026-12-06 (session 2 — Phase 2)
 |---|---|---|
 | 0 Environment | VERIFIED | `ENVIRONMENT_REPORT.md` — measured on the dev Mac |
 | 1 Research & architecture | VERIFIED | All Phase 1 docs written; decisions D1–D30 approved by owner 2026-12-06 |
-| 2 Foundation | TESTED | All exit checks pass **locally** on the dev Mac; the CI workflow is written but has never run (no GitHub remote yet) — see below |
+| 2 Foundation | VERIFIED | All exit checks pass locally on the dev Mac and CI is green on GitHub (run 47654228918, `ccf3013`) |
 | 3–16 | PLANNED | See `PRODUCT_ROADMAP.md` |
 
 ## Phase 2 exit check (2026-12-06)
@@ -32,5 +32,7 @@ Last updated: 2026-12-06 (session 2 — Phase 2)
   personal-account AI summarization, Remotion composition (pending license answer).
 
 ## Repository
-- Local git repo `hamza-ai`, branch `main`. No GitHub remote yet (owner approval needed to create
-  the private repo and push).
+- Private GitHub repo https://github.com/MDNoDX/hamza-ai, branch `main` tracks `origin/main`.
+- First CI run failed only in the secret-scan job (gitleaks-action range bug on a root commit,
+  0 bytes scanned — not a leak); replaced with pinned, checksum-verified gitleaks CLI scanning
+  full history (`ccf3013`). Second run green.

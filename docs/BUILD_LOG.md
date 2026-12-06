@@ -56,3 +56,11 @@
 - Follow-up review: the case folding from fix 1 was also applied to exceptions (allow list),
   which could lift protection for `/usr/LOCAL` on a case-sensitive volume → exceptions match
   exactly again; folding applies only to deny lists. Test added.
+
+## 2026-12-06 — Session 1 (continued): GitHub remote + first CI
+- Owner approved the private repo. History scanned locally with gitleaks (no leaks), then
+  `gh repo create MDNoDX/hamza-ai --private` and pushed `main`.
+- CI run 47653954178: macOS build/lint/test ✅, license gate ✅, secret scan ❌ — gitleaks-action
+  computed `<root>^..HEAD` on the first push, git errored, 0 bytes scanned (not a finding).
+- Fix `ccf3013`: install gitleaks 8.30.1 from GitHub releases with SHA-256 checksum check, run
+  `gitleaks git --redact --exit-code 1 .` over full history. CI run 47654228918: all jobs ✅.
