@@ -1,0 +1,117 @@
+/* Base component styles. Only tokens — no raw colors here. */
+
+.hz-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--hz-space-2);
+  border: 1px solid transparent;
+  border-radius: var(--hz-radius-md);
+  font: inherit;
+  font-weight: var(--hz-weight-medium);
+  cursor: pointer;
+  transition:
+    background-color var(--hz-duration-fast) var(--hz-ease-standard),
+    border-color var(--hz-duration-fast) var(--hz-ease-standard),
+    color var(--hz-duration-fast) var(--hz-ease-standard);
+}
+.hz-button:focus-visible {
+  outline: 2px solid var(--hz-color-focus);
+  outline-offset: 2px;
+}
+.hz-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+.hz-button--sm {
+  padding: var(--hz-space-1) var(--hz-space-3);
+  font-size: var(--hz-text-sm);
+}
+.hz-button--md {
+  padding: var(--hz-space-2) var(--hz-space-4);
+  font-size: var(--hz-text-md);
+}
+.hz-button--primary {
+  background: var(--hz-color-accent);
+  color: var(--hz-color-accent-contrast);
+}
+.hz-button--primary:hover:not(:disabled) {
+  background: var(--hz-color-accent-strong);
+}
+.hz-button--secondary {
+  background: var(--hz-color-surface);
+  border-color: var(--hz-color-border);
+  color: var(--hz-color-text);
+}
+.hz-button--secondary:hover:not(:disabled) {
+  background: var(--hz-color-surface-hover);
+  border-color: var(--hz-color-border-strong);
+}
+.hz-button--ghost {
+  background: transparent;
+  color: var(--hz-color-text-muted);
+}
+.hz-button--ghost:hover:not(:disabled) {
+  color: var(--hz-color-text);
+  background: var(--hz-color-surface);
+}
+
+.hz-card {
+  background: var(--hz-color-bg-elevated);
+  border: 1px solid var(--hz-color-border);
+  border-radius: var(--hz-radius-lg);
+  padding: var(--hz-space-5);
+  box-shadow: var(--hz-shadow-sm);
+}
+.hz-card__header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--hz-space-3);
+  margin-bottom: var(--hz-space-4);
+}
+.hz-card__title {
+  margin: 0;
+  font-size: var(--hz-text-lg);
+  font-weight: var(--hz-weight-semibold);
+  line-height: var(--hz-leading-tight);
+}
+.hz-card__description {
+  margin: 0;
+  color: var(--hz-color-text-muted);
+  font-size: var(--hz-text-sm);
+}
+
+.hz-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--hz-space-2);
+  padding: 2px var(--hz-space-2);
+  border-radius: var(--hz-radius-full);
+  border: 1px solid var(--hz-color-border);
+  font-size: var(--hz-text-xs);
+  font-weight: var(--hz-weight-medium);
+  white-space: nowrap;
+  color: var(--hz-color-text-muted);
+}
+.hz-badge__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--hz-radius-full);
+  background: currentColor;
+}
+.hz-badge--available {
+  color: var(--hz-color-success);
+}
+.hz-badge--missing {
+  color: var(--hz-color-warning);
+}
+.hz-badge--planned {
+  color: var(--hz-color-info);
+}
+.hz-badge--blocked {
+  color: var(--hz-color-danger);
+}
+.hz-badge--neutral {
+  color: var(--hz-color-text-muted);
+}

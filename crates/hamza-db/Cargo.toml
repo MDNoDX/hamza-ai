@@ -1,0 +1,19 @@
+[package]
+name = "hamza-db"
+description = "HAMZA SQLite connection (bundled, WAL, FTS5) and schema migrations"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# Must not depend on any other hamza-* crate.
+[dependencies]
+rusqlite.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

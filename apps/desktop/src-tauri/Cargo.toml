@@ -1,0 +1,22 @@
+[package]
+name = "hamza-desktop"
+description = "HAMZA desktop shell (Tauri 2)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+name = "hamza_desktop_lib"
+crate-type = ["rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+hamza-core.workspace = true
+tauri = { version = "2", features = [] }
+
+[lints]
+workspace = true

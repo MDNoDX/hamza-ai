@@ -1,0 +1,37 @@
+# cargo-deny: license gate for everything linked into the app (LICENSE_COMPLIANCE.md rule 6).
+# Run: cargo deny check licenses bans sources
+
+[graph]
+targets = ["aarch64-apple-darwin", "x86_64-apple-darwin"]
+all-features = false
+
+[licenses]
+# Permissive licenses actually used today. Adding one is a reviewed change; GPL/AGPL/LGPL/SSPL/
+# non-commercial licenses must never be added.
+allow = [
+    "MIT",
+    "MIT-0",
+    "Apache-2.0",
+    "BSD-3-Clause",
+    "0BSD",
+    "Zlib",
+    "Unicode-3.0",
+    "Unlicense",
+    "CC0-1.0",
+    "MPL-2.0",
+]
+confidence-threshold = 0.9
+
+[licenses.private]
+# Our own unpublished workspace crates (publish = false).
+ignore = true
+
+[bans]
+multiple-versions = "allow"
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]

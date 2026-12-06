@@ -1,23 +1,28 @@
 # Next Steps
 
-## Waiting on the owner (decisions D1–D30 approved 2026-12-06)
-1. ~~Approve decisions~~ — done.
-2. Answer open questions: Apple Developer Program membership; commercial intent; HAMZA's own
+## Waiting on the owner
+1. Answer open questions: Apple Developer Program membership; commercial intent; HAMZA's own
    license; which cloud provider keys come first.
-3. Approve creating the private GitHub repo `hamza-ai` and pushing.
+2. Approve creating the private GitHub repo `hamza-ai` and pushing — needed to run CI for the
+   first time and close the last Phase 2 exit check ("green in CI").
 
-## Phase 2 — Foundation (next session)
-1. Install Tauri CLI and pnpm (corepack or brew).
-2. Cargo workspace: `hamza-core`, `hamza-db`, `hamza-policy`, `hamza-audit`, `hamza-tools`
-   (skeletons with real unit tests: risk evaluation, path canonicalization/protected roots,
-   audit append).
-3. `apps/desktop` Tauri 2 + React + TS + Vite; minimal capability files; typed IPC.
-4. `packages/ui` design tokens (dark, deep blue/violet), base components.
-5. SQLite migrations (settings, grants, audit, tasks).
-6. CI (GitHub Actions, macOS runner): fmt, clippy, cargo test, typecheck, vitest, license scan,
-   secret scan.
-7. `.claude/`: rules, first skills (tauri-engineering, rust-engineering, filesystem-security,
-   security-audit, testing-and-debugging), subagents, safe hooks (format, secret block).
-8. Ad-hoc signed DMG build that launches.
+## Phase 2 leftovers (small)
+1. After the remote exists: run CI, fix whatever the hosted runners disagree on (action
+   versions in `ci.yml` were not checked against their latest releases).
+2. Replace the default Tauri icons with a HAMZA icon (`pnpm tauri icon <1024px png>`).
+3. Optional: use Node 24 LTS locally (Node 23 works but jsdom declares it unsupported).
 
-Exit check: see `PRODUCT_ROADMAP.md` Phase 2 row.
+## Phase 3 — Interface (next session)
+See `PRODUCT_ROADMAP.md` Phase 3: app shell + contextual navigation, Home dashboard (real
+time/date, "not connected" placeholders), Ask HAMZA workspace, capability-status components,
+empty/loading states. Build on `packages/ui` tokens and `apps/desktop/src/status.ts`.
+
+## Carry into Phase 4 (from Phase 2 findings)
+- Grant persistence API on the existing `grants` table (only user-origin grants; DB CHECK
+  already rejects HIGH_IMPACT).
+- Wire `PolicyEngine::evaluate` + `PathGuard::recheck` + audit record into the first real tool
+  execution path; there are no tools yet, so the engine is tested but not yet used.
+- Anchor the audit chain head outside SQLite (e.g. Keychain) so truncating the newest rows or
+  dropping the table is detectable (see KNOWN_ISSUES K12).
+- `SystemProbe`: Keychain key presence, worker runtimes, TCC permissions (currently always
+  reported "missing").

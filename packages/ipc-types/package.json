@@ -1,0 +1,10 @@
+{
+  "name": "@hamza/ipc-types",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "TypeScript types for HAMZA IPC, generated from Rust by ts-rs (cargo test -p hamza-core)",
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}

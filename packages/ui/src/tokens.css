@@ -1,0 +1,86 @@
+/*
+ * HAMZA design tokens. Dark-first, deep blue/violet.
+ * Keep in sync with tokens.ts (a test compares both).
+ */
+:root {
+  color-scheme: dark;
+
+  /* Color — surfaces */
+  --hz-color-bg: #0a0c1b;
+  --hz-color-bg-elevated: #10132a;
+  --hz-color-surface: #161a37;
+  --hz-color-surface-hover: #1d2246;
+  --hz-color-border: #2a3060;
+  --hz-color-border-strong: #3b4280;
+
+  /* Color — text (all >= 4.5:1 on --hz-color-bg) */
+  --hz-color-text: #e9eaf7;
+  --hz-color-text-muted: #a3a6cc;
+  --hz-color-text-subtle: #8084ad;
+
+  /* Color — brand and feedback */
+  --hz-color-accent: #8b7bff;
+  --hz-color-accent-strong: #a597ff;
+  --hz-color-accent-contrast: #0a0c1b;
+  --hz-color-info: #5ea8ff;
+  --hz-color-success: #45d39a;
+  --hz-color-warning: #f4bb52;
+  --hz-color-danger: #ff7189;
+  --hz-color-focus: #a597ff;
+  --hz-gradient-brand: linear-gradient(135deg, #3b5bff 0%, #8b7bff 55%, #b46cff 100%);
+
+  /* Typography */
+  --hz-font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
+  --hz-font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --hz-text-xs: 12px;
+  --hz-text-sm: 13px;
+  --hz-text-md: 15px;
+  --hz-text-lg: 18px;
+  --hz-text-xl: 22px;
+  --hz-text-2xl: 28px;
+  --hz-text-3xl: 36px;
+  --hz-leading-tight: 1.2;
+  --hz-leading-normal: 1.5;
+  --hz-weight-regular: 400;
+  --hz-weight-medium: 500;
+  --hz-weight-semibold: 600;
+  --hz-weight-bold: 700;
+
+  /* Spacing — 4px grid */
+  --hz-space-1: 4px;
+  --hz-space-2: 8px;
+  --hz-space-3: 12px;
+  --hz-space-4: 16px;
+  --hz-space-5: 20px;
+  --hz-space-6: 24px;
+  --hz-space-8: 32px;
+  --hz-space-10: 40px;
+  --hz-space-12: 48px;
+  --hz-space-16: 64px;
+
+  /* Radius */
+  --hz-radius-sm: 6px;
+  --hz-radius-md: 10px;
+  --hz-radius-lg: 14px;
+  --hz-radius-xl: 20px;
+  --hz-radius-full: 999px;
+
+  /* Elevation */
+  --hz-shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
+  --hz-shadow-md: 0 8px 24px rgb(4 6 20 / 0.55);
+
+  /* Motion */
+  --hz-duration-fast: 120ms;
+  --hz-duration-base: 200ms;
+  --hz-duration-slow: 320ms;
+  --hz-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --hz-ease-exit: cubic-bezier(0.3, 0, 1, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --hz-duration-fast: 0ms;
+    --hz-duration-base: 0ms;
+    --hz-duration-slow: 0ms;
+  }
+}

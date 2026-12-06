@@ -1,0 +1,17 @@
+{
+  "name": "hamza",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.26.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "tauri": "pnpm --filter @hamza/desktop tauri",
+    "dev": "pnpm --filter @hamza/desktop dev",
+    "build": "pnpm --filter @hamza/desktop build",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "test": "pnpm -r --if-present test",
+    "license-scan": "node scripts/license-scan.mjs"
+  }
+}

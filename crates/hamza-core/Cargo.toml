@@ -1,0 +1,23 @@
+[package]
+name = "hamza-core"
+description = "HAMZA core wiring: app state, IPC DTOs"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+hamza-audit.workspace = true
+hamza-db.workspace = true
+hamza-policy.workspace = true
+hamza-tools.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+ts-rs.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

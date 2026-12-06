@@ -10,3 +10,8 @@
 | K6 | Dependency | `genai` single maintainer; `sqlite-vec` pre-v1 and slowing | Breakage risk | Own traits; migration paths (rig, LanceDB) |
 | K7 | Research quality | Several facts marked `[S]`/`[K]` (unverified) | Possible wrong assumptions | Verify at the phase that uses them |
 | K8 | Integrations | Telegram ToS §1.5; Gmail restricted scopes; Instagram pro-only | Some spec features blocked | Documented as BLOCKED/limited |
+| K9 | CI | `.github/workflows/ci.yml` has never run (no remote); action versions unverified | Phase 2 "green in CI" exit check open | Run after owner approves the remote |
+| K10 | Tooling | Local Node is 23.10 (odd, EOL line); jsdom 31 declares `^22.22.2 \|\| ^24.15 \|\| >=26` | Engine warnings; tests pass today | Node 24 LTS locally; CI uses 24 |
+| K11 | Branding | App icons are Tauri's defaults | Placeholder look in Dock/Finder | HAMZA icon before Phase 3 review |
+| K12 | Audit | Triggers block UPDATE/DELETE and the hash chain detects edits and gaps, but a process with file access can drop the table or cut the newest rows undetected | Tail truncation not detectable yet | Anchor chain head in Keychain (Phase 4) |
+| K13 | macOS | Ad-hoc signature changes every build | TCC grants may reset between builds (see K4) | Stable signing identity once decided |
