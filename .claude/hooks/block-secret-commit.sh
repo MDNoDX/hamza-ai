@@ -24,10 +24,16 @@ git rev-parse --git-dir >/dev/null 2>&1 || exit 0
 
 fail() { printf 'BLOCKED by block-secret-commit: %s\n' "$1" >&2; exit 2; }
 
+# This hook runs before git builds the commit, so `git commit -a`, `--include`, `--only` or a
+# pathspec can still add tracked working-tree changes that are not staged yet. Scan both the
+# staged and the unstaged tracked changes (stricter than needed, never weaker).
 if command -v gitleaks >/dev/null 2>&1; then
-  # gitleaks v8.19+: `gitleaks git --pre-commit --staged`
+  # gitleaks v8.19+: `--pre-commit --staged` = index, `--pre-commit` alone = working tree.
   if ! gitleaks git --pre-commit --staged --redact --no-banner >/dev/null 2>&1; then
     fail "gitleaks found possible secrets in staged changes. Run 'gitleaks git --pre-commit --staged --redact --no-banner' to see them, unstage, and use Keychain or a git-ignored .env."
+  fi
+  if ! gitleaks git --pre-commit --redact --no-banner >/dev/null 2>&1; then
+    fail "gitleaks found possible secrets in unstaged tracked changes (a 'git commit -a' or pathspec commit would include them). Run 'gitleaks git --pre-commit --redact --no-banner' to see them."
   fi
   exit 0
 fi
@@ -41,7 +47,7 @@ while IFS= read -r f; do
     .env|.env.*|*.pem|*.p12|*.key|credentials*.json)
       fail "staged file looks like a secret file: $f" ;;
   esac
-done < <(git diff --cached --name-only --diff-filter=ACMR 2>/dev/null)
+done < <({ git diff --cached --name-only --diff-filter=ACMR; git diff --name-only --diff-filter=ACMR; } 2>/dev/null)
 
 # Fallback: content checks on added lines (report file + pattern name only).
 patterns=(
@@ -66,8 +72,8 @@ while IFS= read -r line; do
   for p in "${patterns[@]}"; do
     name="${p%%|*}"; rx="${p#*|}"
     if printf '%s' "$added" | grep -Eq -e "$rx"; then
-      fail "pattern '$name' matched in staged file: ${cur:-unknown}"
+      fail "pattern '$name' matched in staged or tracked changed file: ${cur:-unknown}"
     fi
   done
-done < <(git diff --cached -U0 --no-color 2>/dev/null)
+done < <({ git diff --cached -U0 --no-color; git diff -U0 --no-color; } 2>/dev/null)
 exit 0

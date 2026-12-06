@@ -155,18 +155,28 @@ impl PathGuard {
 
     /// Returns the protected root that contains `canonical`, if any.
     pub fn protected_root(&self, canonical: &Path) -> Option<PathBuf> {
-        if self.exceptions.iter().any(|e| canonical.starts_with(e)) {
+        if self
+            .exceptions
+            .iter()
+            .any(|e| starts_with_fold(canonical, e))
+        {
             // Exceptions only lift the root they are nested in; names like `.git` still apply.
             return self.protected_name_in(canonical);
         }
-        if let Some(root) = self.protected.iter().find(|r| canonical.starts_with(r)) {
+        if let Some(root) = self
+            .protected
+            .iter()
+            .find(|r| starts_with_fold(canonical, r))
+        {
             return Some(root.clone());
         }
         self.protected_name_in(canonical)
     }
 
     pub fn is_sensitive(&self, canonical: &Path) -> bool {
-        self.sensitive.iter().any(|r| canonical.starts_with(r))
+        self.sensitive
+            .iter()
+            .any(|r| starts_with_fold(canonical, r))
     }
 
     /// Resolve a target that is about to be modified and reject protected locations.
@@ -204,7 +214,10 @@ impl PathGuard {
         for component in canonical.components() {
             prefix.push(component);
             if let Component::Normal(name) = component
-                && self.protected_names.iter().any(|n| name == n.as_str())
+                && self
+                    .protected_names
+                    .iter()
+                    .any(|n| name.as_encoded_bytes().eq_ignore_ascii_case(n.as_bytes()))
             {
                 return Some(prefix);
             }
@@ -217,6 +230,21 @@ impl Default for PathGuard {
     fn default() -> Self {
         Self::new()
     }
+}
+
+/// Component-wise prefix test that ignores ASCII case. macOS volumes are case-insensitive by
+/// default and `canonicalize` only fixes the case of components that already exist, so a
+/// not-yet-existing `.GIT/hooks` or `library/keychains` must still match. Over-matching on a
+/// case-sensitive volume only makes the guard stricter.
+fn starts_with_fold(path: &Path, root: &Path) -> bool {
+    let mut path = path.components();
+    root.components().all(|r| {
+        path.next().is_some_and(|p| {
+            p.as_os_str()
+                .as_encoded_bytes()
+                .eq_ignore_ascii_case(r.as_os_str().as_encoded_bytes())
+        })
+    })
 }
 
 fn validate_input(input: &Path) -> Result<(), PathError> {
@@ -400,6 +428,38 @@ mod tests {
         assert!(
             guard
                 .check_modify(&root.join("Mailbox/x"), LinkMode::FollowFinal)
+                .is_ok()
+        );
+    }
+
+    #[test]
+    fn protection_ignores_case_for_not_yet_existing_paths() {
+        let (_d, root) = tmp();
+        let repo = root.join("repo");
+        fs::create_dir_all(&repo).unwrap();
+        // Neither `.git` nor `Keychains` exists yet, so canonicalize cannot fix the case.
+        let guard = PathGuard::new()
+            .protect_name(".git")
+            .protect(root.join("Library/Keychains"))
+            .sensitive(root.join(".ssh"));
+        assert!(
+            guard
+                .check_modify(&repo.join(".GIT/hooks/pre-commit"), LinkMode::FollowFinal)
+                .is_err()
+        );
+        assert!(
+            guard
+                .check_modify(&root.join("library/KEYCHAINS/x"), LinkMode::FollowFinal)
+                .is_err()
+        );
+        assert!(guard.is_sensitive(&root.join(".SSH/id_ed25519")));
+        // Prefix matching stays component-wise.
+        assert!(
+            guard
+                .check_modify(
+                    &root.join("Library/KeychainsBackup/x"),
+                    LinkMode::FollowFinal
+                )
                 .is_ok()
         );
     }

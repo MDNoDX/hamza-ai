@@ -14,7 +14,7 @@ Last updated: 2026-12-06 (session 2 — Phase 2)
 | Check | Result |
 |---|---|
 | `pnpm tauri dev` opens the window | ✅ window opened, showed live core data (schema v1, WAL, FTS5, audit chain verified, registry statuses) |
-| `cargo test --workspace` green | ✅ 72 Rust tests pass; `cargo fmt --check` and `clippy -D warnings` clean |
+| `cargo test --workspace` green | ✅ 73 Rust tests pass; `cargo fmt --check` and `clippy -D warnings` clean |
 | `pnpm test` green | ✅ 79 Vitest tests (ui 72, desktop 7); `pnpm typecheck` clean |
 | License gate | ✅ `cargo deny check licenses bans sources` ok; `scripts/license-scan.mjs` ok (4 prod JS packages) |
 | Secret scan | ✅ `gitleaks git` (history) and `gitleaks dir` (sources) — no leaks |

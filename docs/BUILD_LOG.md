@@ -44,3 +44,12 @@
   `bundle_dmg.sh` opens). Left untouched.
 - Not verified: CI on GitHub; DMG on a second/clean Mac (Gatekeeper "Open Anyway" path);
   `.claude/rules` `paths:` frontmatter being honoured by Claude Code; light theme (none yet).
+- Post-commit security review (automated) raised 3 findings; handled:
+  1. Protected-root / `.git` matching was case-sensitive while APFS is case-insensitive
+     (`canonicalize` only fixes case of existing components, so a new `.GIT/hooks/...` slipped
+     through) → matching now ignores ASCII case; test added.
+  2. Audit chain is unkeyed and tail truncation is undetectable → already K12; plan sharpened
+     (HMAC with Keychain key + anchored head), Phase 4.
+  3. Secret-commit hook only scanned the index, so `git commit -a`/pathspec commits could include
+     unscanned changes → hook now also scans unstaged tracked changes (gitleaks and fallback);
+     tested in a throwaway repo.
