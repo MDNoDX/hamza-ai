@@ -1,0 +1,39 @@
+# Secrets — never commit
+.env
+.env.*
+!.env.example
+*.pem
+*.p12
+*.key
+credentials*.json
+
+# Dependencies / builds
+node_modules/
+target/
+dist/
+build/
+.next/
+.vercel/
+.turbo/
+*.tsbuildinfo
+.venv/
+__pycache__/
+*.pyc
+
+# Local data, models, media outputs
+*.sqlite
+*.sqlite-*
+*.db
+models/
+.cache/
+outputs/
+*.dmg
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Claude Code local-only settings
+.claude/settings.local.json
