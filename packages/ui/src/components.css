@@ -57,11 +57,12 @@
 }
 
 .hz-card {
-  background: var(--hz-color-bg-elevated);
-  border: 1px solid var(--hz-color-border);
+  position: relative;
+  background: var(--hz-gradient-surface), var(--hz-color-bg-elevated);
+  border: 1px solid var(--hz-color-border-subtle);
   border-radius: var(--hz-radius-lg);
   padding: var(--hz-space-5);
-  box-shadow: var(--hz-shadow-sm);
+  box-shadow: var(--hz-shadow-sm), inset 0 1px 0 rgb(255 255 255 / 0.04);
 }
 .hz-card__header {
   display: flex;
@@ -114,4 +115,95 @@
 }
 .hz-badge--neutral {
   color: var(--hz-color-text-muted);
+}
+
+/* Empty state */
+.hz-empty {
+  display: grid;
+  justify-items: start;
+  gap: var(--hz-space-2);
+  padding: var(--hz-space-5);
+  border: 1px dashed var(--hz-color-border);
+  border-radius: var(--hz-radius-md);
+  background: rgb(255 255 255 / 0.012);
+}
+.hz-empty__icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--hz-radius-md);
+  background: var(--hz-color-accent-soft);
+  color: var(--hz-color-accent-strong);
+  margin-bottom: var(--hz-space-1);
+}
+.hz-empty__title {
+  margin: 0;
+  font-size: var(--hz-text-md);
+  font-weight: var(--hz-weight-semibold);
+  line-height: var(--hz-leading-tight);
+}
+.hz-empty__body {
+  color: var(--hz-color-text-muted);
+  font-size: var(--hz-text-sm);
+  max-width: 60ch;
+}
+.hz-empty__body > p {
+  margin: 0;
+}
+.hz-empty__body > p + p {
+  margin-top: var(--hz-space-2);
+}
+.hz-empty__footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--hz-space-2);
+  margin-top: var(--hz-space-2);
+}
+
+/* Skeleton */
+.hz-skeleton-lines {
+  display: grid;
+  gap: var(--hz-space-2);
+}
+.hz-skeleton {
+  height: 12px;
+  border-radius: var(--hz-radius-sm);
+  background: linear-gradient(
+    90deg,
+    var(--hz-color-surface) 0%,
+    var(--hz-color-surface-hover) 50%,
+    var(--hz-color-surface) 100%
+  );
+  background-size: 200% 100%;
+  animation: hz-shimmer 1.6s var(--hz-ease-standard) infinite;
+}
+@keyframes hz-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+
+/* Virtual list */
+.hz-vlist {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: var(--hz-radius-md);
+}
+.hz-vlist:focus-visible {
+  outline: 2px solid var(--hz-color-focus);
+  outline-offset: 2px;
+}
+.hz-vlist__inner {
+  position: relative;
+  width: 100%;
+}
+.hz-vlist__row {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
 }

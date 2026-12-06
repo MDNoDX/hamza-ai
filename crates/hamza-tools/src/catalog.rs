@@ -97,5 +97,108 @@ pub fn builtin_catalog() -> Vec<Capability> {
                 reason: "Not usable within 16 GB of unified memory.".into(),
             },
         },
+        // Planned capabilities below give every UI destination a registry entry, so the
+        // interface never has to invent a status or a roadmap phase on its own.
+        planned(
+            "tasks.queue",
+            "Task queue",
+            "Background jobs with progress, cancellation and resource limits.",
+            RiskLevel::ReadOnly,
+            4,
+        ),
+        planned(
+            "mac.apps",
+            "Applications",
+            "List, open and quit apps through the native helper.",
+            RiskLevel::Low,
+            5,
+        ),
+        planned(
+            "projects.creative",
+            "Creative projects",
+            "Non-destructive project files that reference your originals.",
+            RiskLevel::Low,
+            7,
+        ),
+        planned(
+            "image.generate",
+            "Local image generation",
+            "Generate and edit images on this Mac within the memory budget.",
+            RiskLevel::Low,
+            7,
+        ),
+        planned(
+            "models.manage",
+            "Model manager",
+            "Download local models after consent, showing size, RAM and license.",
+            RiskLevel::Low,
+            7,
+        ),
+        Capability {
+            id: "video.subtitles".into(),
+            title: "Transcripts and subtitles".into(),
+            description: "Transcribe video, edit subtitles and export or burn them in.".into(),
+            risk: RiskLevel::Low,
+            dependencies: vec![bin("ffmpeg")],
+            network: NetworkNeed::Offline,
+            implementation: Implementation::Planned { phase: 8 },
+        },
+        planned(
+            "audio.process",
+            "Audio tools",
+            "Record, denoise, normalize and speak text aloud.",
+            RiskLevel::Low,
+            9,
+        ),
+        planned(
+            "voice.live",
+            "Live voice",
+            "Push-to-talk conversation with barge-in.",
+            RiskLevel::ReadOnly,
+            9,
+        ),
+        planned(
+            "documents.office",
+            "Documents",
+            "Read and produce PDF, DOCX, XLSX and PPTX files.",
+            RiskLevel::Low,
+            10,
+        ),
+        planned(
+            "memory.manage",
+            "Memory",
+            "View, edit and export what HAMZA remembers.",
+            RiskLevel::Low,
+            12,
+        ),
+        planned(
+            "skills.manage",
+            "Skills",
+            "Load skills and activate generated ones only after approval.",
+            RiskLevel::Modifying,
+            12,
+        ),
+        Capability {
+            id: "integrations.connect".into(),
+            title: "Integrations".into(),
+            description: "Connect accounts with minimal scopes; revoke at any time.".into(),
+            risk: RiskLevel::Modifying,
+            dependencies: vec![],
+            network: NetworkNeed::Required,
+            implementation: Implementation::Planned { phase: 13 },
+        },
     ]
+}
+
+/// An offline capability with no dependencies yet, planned for `phase`.
+fn planned(id: &str, title: &str, description: &str, risk: RiskLevel, phase: u8) -> Capability {
+    Capability {
+        id: id.into(),
+        title: title.into(),
+        description: description.into(),
+        risk,
+        dependencies: vec![],
+        network: NetworkNeed::Offline,
+        implementation: Implementation::Planned { phase },
+    }
 }

@@ -60,3 +60,12 @@ describe("contrast (WCAG AA, 4.5:1)", () => {
     expect(contrast(color.accentContrast, color.accent)).toBeGreaterThanOrEqual(4.5);
   });
 });
+
+describe("in-app reduced motion override", () => {
+  it("zeroes every duration token under :root[data-motion=reduce]", () => {
+    const block = css.slice(css.indexOf(':root[data-motion="reduce"]'));
+    for (const key of Object.keys(duration)) {
+      expect(block).toContain(`${cssVar("duration", key)}: 0ms;`);
+    }
+  });
+});
