@@ -53,3 +53,6 @@
   3. Secret-commit hook only scanned the index, so `git commit -a`/pathspec commits could include
      unscanned changes → hook now also scans unstaged tracked changes (gitleaks and fallback);
      tested in a throwaway repo.
+- Follow-up review: the case folding from fix 1 was also applied to exceptions (allow list),
+  which could lift protection for `/usr/LOCAL` on a case-sensitive volume → exceptions match
+  exactly again; folding applies only to deny lists. Test added.

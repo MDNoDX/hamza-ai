@@ -155,11 +155,10 @@ impl PathGuard {
 
     /// Returns the protected root that contains `canonical`, if any.
     pub fn protected_root(&self, canonical: &Path) -> Option<PathBuf> {
-        if self
-            .exceptions
-            .iter()
-            .any(|e| starts_with_fold(canonical, e))
-        {
+        // Exceptions widen what is allowed, so they match exactly (case-sensitive): folding
+        // may only ever widen deny lists. On a case-insensitive volume canonicalize already
+        // returns the on-disk case for existing paths.
+        if self.exceptions.iter().any(|e| canonical.starts_with(e)) {
             // Exceptions only lift the root they are nested in; names like `.git` still apply.
             return self.protected_name_in(canonical);
         }
@@ -473,6 +472,13 @@ mod tests {
                 .protected_root(Path::new("/usr/local/bin/x"))
                 .is_none()
         );
+        // Case folding never widens an exception (a distinct dir on case-sensitive volumes).
+        assert!(
+            guard
+                .protected_root(Path::new("/usr/LOCAL/bin/x"))
+                .is_some()
+        );
+        assert!(guard.protected_root(Path::new("/USR/bin/true")).is_some());
     }
 
     #[test]
