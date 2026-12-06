@@ -1,6 +1,6 @@
 # Security Architecture
 
-Status: ARCHITECTURE_APPROVED pending owner review. Library choices referenced here are justified in
+Status: ARCHITECTURE_APPROVED (owner, 2026-12-06). Library choices referenced here are justified in
 `TECHNOLOGY_DECISIONS.md`.
 
 ## 1. Threat model

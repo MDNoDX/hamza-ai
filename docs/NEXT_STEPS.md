@@ -1,7 +1,7 @@
 # Next Steps
 
-## Waiting on the owner
-1. Approve or amend decisions D1–D30 (`TECHNOLOGY_DECISIONS.md`) and the architecture.
+## Waiting on the owner (decisions D1–D30 approved 2026-12-06)
+1. ~~Approve decisions~~ — done.
 2. Answer open questions: Apple Developer Program membership; commercial intent; HAMZA's own
    license; which cloud provider keys come first.
 3. Approve creating the private GitHub repo `hamza-ai` and pushing.

@@ -1,7 +1,7 @@
 # Technology Decisions
 
 Each decision cites the research file that justifies it (`research/01…03`). Status of all decisions:
-**PROPOSED — awaiting owner approval** (becomes ARCHITECTURE_APPROVED when the owner confirms).
+**ARCHITECTURE_APPROVED** by the owner on 2026-12-06.
 Exact library versions are pinned at scaffold time after checking current docs (context7) — the
 versions below are what research saw on 2026-12-06.
 

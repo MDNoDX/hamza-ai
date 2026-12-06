@@ -2,7 +2,7 @@
 
 Personal AI operating companion for macOS — local-first, multi-model, permission-controlled.
 
-**Status:** Phase 1 (research & architecture) complete, awaiting architecture approval. No
+**Status:** Phase 1 complete and approved; Phase 2 (foundation) in progress. No
 application code yet. See `docs/PROJECT_STATUS.md`.
 
 ## Documents

@@ -1,6 +1,6 @@
 # Architecture
 
-Status: PROPOSED — awaiting owner approval. Decisions referenced as D# are in
+Status: ARCHITECTURE_APPROVED (owner, 2026-12-06). Decisions referenced as D# are in
 `TECHNOLOGY_DECISIONS.md`; security rules in `SECURITY_ARCHITECTURE.md`.
 
 ## 1. Process model

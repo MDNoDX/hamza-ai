@@ -5,8 +5,8 @@ Last updated: 2026-12-06 (session 1)
 | Phase | Status | Notes |
 |---|---|---|
 | 0 Environment | VERIFIED | `ENVIRONMENT_REPORT.md` — measured on the dev Mac |
-| 1 Research & architecture | IN REVIEW | All Phase 1 docs written; decisions D1–D30 PROPOSED, awaiting owner approval |
-| 2 Foundation | PLANNED | Starts after approval |
+| 1 Research & architecture | VERIFIED | All Phase 1 docs written; decisions D1–D30 approved by owner 2026-12-06 |
+| 2 Foundation | IN_DEVELOPMENT | Started in a separate session |
 | 3–16 | PLANNED | See `PRODUCT_ROADMAP.md` |
 
 ## Feature status
