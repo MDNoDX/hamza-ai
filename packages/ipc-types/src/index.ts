@@ -4,6 +4,7 @@ export type * from "./generated/AuditRecordView";
 export type * from "./generated/AuditSummary";
 export type * from "./generated/CapabilityStatusView";
 export type * from "./generated/CapabilityView";
+export type * from "./generated/DependencyView";
 export type * from "./generated/ChainView";
 export type * from "./generated/IpcError";
 export type * from "./generated/NetworkNeedView";

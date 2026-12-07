@@ -22,11 +22,14 @@ export function useNow(granularity: "second" | "minute" = "second"): Date {
   return now;
 }
 
-export function greeting(hour: number): string {
-  if (hour < 5) return "Good night";
-  if (hour < 12) return "Good morning";
-  if (hour < 18) return "Good afternoon";
-  return "Good evening";
+export type GreetingPeriod = "night" | "morning" | "afternoon" | "evening";
+
+/** Part of the day for a local hour; the words come from the catalog (`clock.greeting.*`). */
+export function greetingPeriod(hour: number): GreetingPeriod {
+  if (hour < 5) return "night";
+  if (hour < 12) return "morning";
+  if (hour < 18) return "afternoon";
+  return "evening";
 }
 
 /** `locale` undefined = the system locale of the webview. */

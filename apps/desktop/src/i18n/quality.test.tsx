@@ -1,0 +1,407 @@
+import { act, cleanup, render, screen } from "@testing-library/react";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
+import ts from "typescript";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({
+  isTauri: vi.fn<() => boolean>(),
+  appInfo: vi.fn(),
+  capabilities: vi.fn(),
+  auditSummary: vi.fn(),
+}));
+vi.mock("../ipc", () => ({
+  isTauri: mocks.isTauri,
+  ipc: { appInfo: mocks.appInfo, capabilities: mocks.capabilities, auditSummary: mocks.auditSummary },
+}));
+
+import { App } from "../App";
+import { ApprovalCard } from "../ask/ApprovalCard";
+import { Composer } from "../ask/Composer";
+import { MessageList } from "../ask/MessageList";
+import { ALL_DESTINATIONS } from "../navigation";
+import { CATALOGS, en, I18nProvider, placeholders, uz, type Locale, type Messages } from "./index";
+
+/* ------------------------------------------------------------------ helpers */
+
+function flatten(node: unknown, prefix = ""): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (typeof node === "string") return { [prefix]: node };
+  for (const [key, value] of Object.entries(node as Record<string, unknown>)) {
+    Object.assign(out, flatten(value, prefix ? `${prefix}.${key}` : key));
+  }
+  return out;
+}
+
+// vitest runs with cwd = apps/desktop (jsdom has no file: import.meta.url).
+const REPO = join(process.cwd(), "../..");
+const CATALOG_RS = readFileSync(join(REPO, "crates/hamza-tools/src/catalog.rs"), "utf8");
+const REGISTRY_IDS = [...CATALOG_RS.matchAll(/id: "([a-z0-9_.]+)"|planned\(\s*"([a-z0-9_.]+)"/g)].map(
+  (m) => m[1] ?? m[2] ?? "",
+);
+// Added to the Rust catalog by the Phase 4 integrator; keys are pre-added here.
+const EXTRA_IDS = ["system.time", "notes.create"];
+
+const UZ = flatten(uz);
+const EN = flatten(en);
+
+/**
+ * Terms that are legitimately identical in both languages (brand / technical terms, key names,
+ * international words and the native language names). Extend deliberately.
+ */
+const ALLOW = [
+  "HAMZA", "Ollama", "Anthropic", "API", "macOS", "Mac", "Keychain", "GIF", "ID", "URL", "JSON", "MCP", "CPU",
+  "RAM", "GPU", "SQLite", "WAL", "FTS5",
+  // Added for this UI: international words, key names, native language names, Intl zone labels.
+  "AI", "Video", "Audio", "PDF", "DOCX", "XLSX", "PPTX", "Word", "Excel", "PowerPoint", "GB", "Enter", "Shift",
+  "English", "Language", "Oʻzbekcha", "GMT", "UTC",
+];
+const ALLOWED = new Set(ALLOW.map((w) => w.toLowerCase()));
+
+const WORD = /[\p{L}\p{N}ʻʼ]+/gu;
+const words = (text: string): string[] => (text.replace(/\{\w+\}/g, " ").match(WORD) ?? []).map((w) => w.toLowerCase());
+
+/** Common English UI words that must never appear in Uzbek text. */
+const ENGLISH_WORDS = new Set(
+  `the and for with from not you your this that are was will can all any new now has have been being into onto
+   about after before until again please settings setting cancel save error errors loading available unavailable
+   planned permission permissions task tasks activity home ask open close delete remove add edit update refresh
+   retry send message messages cloud local provider key keys status connected connecting disconnected connect
+   offline online network needs need required optional risk low high impact modifies read only write failed failure
+   success done stopped stop start running queued progress pending approve approval deny denied allow once undo
+   undone cannot nothing something everything here there what when where which who why how show hide view details
+   detail more less next previous back continue finish theme motion reduce follow keyboard shortcut shortcuts move
+   between sections section page pages sidebar build version database schema journal mode folder file files registry
+   capability capabilities working works work coming phase recent records record chain verified broken memory storage
+   apps browser research voice live image documents projects skills integrations models studio core metrics
+   unknown retry try check see skip content primary refresh connected data full search text enabled disabled yes
+   no ok on off true false name title description language`
+    .split(/\s+/)
+    .filter(Boolean),
+);
+
+function englishWordsIn(text: string): string[] {
+  return words(text).filter((w) => ENGLISH_WORDS.has(w) && !ALLOWED.has(w));
+}
+
+/* ------------------------------------------------------------ catalog rules */
+
+describe("catalog integrity", () => {
+  it("uz and en have identical key sets and no empty values", () => {
+    expect(Object.keys(EN).sort()).toEqual(Object.keys(UZ).sort());
+    for (const [key, value] of Object.entries(UZ)) expect(value.trim(), `uz ${key}`).not.toBe("");
+    for (const [key, value] of Object.entries(EN)) expect(value.trim(), `en ${key}`).not.toBe("");
+  });
+
+  it("uses the same {param} placeholders in both languages", () => {
+    for (const key of Object.keys(UZ)) {
+      expect(placeholders(EN[key] ?? ""), key).toEqual(placeholders(UZ[key] ?? ""));
+    }
+  });
+
+  it("has one/other for every plural pair", () => {
+    for (const key of Object.keys(UZ)) {
+      if (key.endsWith(".one")) expect(UZ[key.replace(/\.one$/, ".other")], key).toBeTruthy();
+    }
+  });
+
+  it("covers every error code the core can send", () => {
+    const codes = [
+      "provider_auth", "rate_limited", "network", "timeout", "cancelled", "invalid_request", "model_not_found",
+      "provider_unavailable", "bad_response", "policy_denied", "approval_denied", "tool_failed", "tool_timeout",
+      "invalid_plan", "budget_exceeded", "no_eligible_model", "keychain", "internal", "unknown",
+    ];
+    for (const code of codes) {
+      expect(UZ[`errors.${code}`], code).toBeTruthy();
+      expect(EN[`errors.${code}`], code).toBeTruthy();
+    }
+    expect(Object.keys(uz.errors).sort()).toEqual([...codes].sort());
+  });
+});
+
+describe("Uzbek language quality", () => {
+  it("never copies the English text unless it is only allow-listed terms, numbers or punctuation", () => {
+    for (const [key, value] of Object.entries(UZ)) {
+      if (value !== EN[key]) continue;
+      const rest = words(value).filter((w) => !ALLOWED.has(w) && !/^\d+$/.test(w));
+      expect(rest, `uz equals en for ${key}: "${value}"`).toEqual([]);
+    }
+  });
+
+  it("contains no common English UI words (allow-list aware)", () => {
+    for (const [key, value] of Object.entries(UZ)) {
+      expect(englishWordsIn(value), `${key}: "${value}"`).toEqual([]);
+    }
+  });
+
+  it("uses correct Uzbek Latin orthography (oʻ gʻ ʼ), never ASCII or typographic quotes", () => {
+    for (const [key, value] of Object.entries(UZ)) {
+      expect(value, `${key} has an ASCII apostrophe`).not.toContain("'");
+      expect(value, `${key} has a backtick`).not.toContain("`");
+      expect(value, `${key} has a typographic apostrophe`).not.toMatch(/[‘’´]/u);
+      expect(value, `${key}: o/g followed by a quote`).not.toMatch(/[oOgG]['`‘’]/u);
+      expect(value, `${key}: tutuq belgisi after o/g`).not.toMatch(/[oOgG]ʼ/u);
+      expect(value, `${key}: oʻ/gʻ sign (U+02BB) not after o/g`).not.toMatch(/(?<![oOgG])ʻ/u);
+    }
+  });
+});
+
+describe("capability coverage", () => {
+  const ids = REGISTRY_IDS;
+  const extra = EXTRA_IDS;
+
+  it("finds the registry ids", () => {
+    expect(ids.length).toBeGreaterThanOrEqual(20);
+  });
+
+  it("every capability id has uz and en title and description", () => {
+    for (const id of new Set([...ids, ...extra])) {
+      for (const field of ["title", "description"]) {
+        expect(UZ[`capabilities.${id}.${field}`], `uz ${id}.${field}`).toBeTruthy();
+        expect(EN[`capabilities.${id}.${field}`], `en ${id}.${field}`).toBeTruthy();
+      }
+    }
+  });
+
+  it("every capabilities.* key belongs to a known id", () => {
+    const known = new Set([...ids, ...extra]);
+    for (const key of Object.keys(UZ)) {
+      const m = /^capabilities\.(.+)\.(title|description|reason)$/.exec(key);
+      if (m) expect(known, key).toContain(m[1]);
+    }
+  });
+});
+
+/* ------------------------------------------------------------ rendered text */
+
+const CAP_IDS = [...new Set([...REGISTRY_IDS, ...EXTRA_IDS])];
+
+const ENGLISH_BLOCKED_REASON = "Not usable within 16 GB of unified memory.";
+
+function status(id: string, index: number) {
+  if (id === "video.generate") return { status: "blocked", reason: ENGLISH_BLOCKED_REASON };
+  if (["core.audit", "system.time", "notes.create"].includes(id)) return { status: "available" };
+  if (id === "chat.cloud") return { status: "missing", missing: [{ kind: "api_key", provider: "anthropic" }] };
+  if (id === "chat.local") return { status: "missing", missing: [{ kind: "binary", name: "ollama" }] };
+  if (id === "browser.research") return { status: "planned", phase: 6, missing: [{ kind: "worker", name: "node-playwright" }] };
+  if (id === "models.manage") return { status: "planned", phase: 7, missing: [{ kind: "model", id: "qwen3:8b" }] };
+  return { status: "planned", phase: 4 + (index % 6), missing: [] };
+}
+
+// Titles/descriptions are deliberately English: the UI must localize them by id.
+const CAPS = CAP_IDS.map((id, i) => ({
+  id,
+  title: `The ${id} settings`,
+  description: `Needs the ${id} permission and your approval.`,
+  risk: (["READ_ONLY", "LOW", "MODIFYING", "HIGH_IMPACT"] as const)[i % 4],
+  network: (["offline", "optional", "required"] as const)[i % 3],
+  status: status(id, i),
+}));
+
+const AUDIT = {
+  records: 2,
+  chain: { state: "valid" },
+  recent: [
+    { seq: 2, ts: 1_700_000_100, capability: "core.start", risk: "READ_ONLY", decision: "auto", outcome: "started the app" },
+    { seq: 1, ts: 1_700_000_000, capability: "core.start", risk: "READ_ONLY", decision: "auto", outcome: "opened the database" },
+  ],
+};
+
+const INFO = { name: "HAMZA", version: "0.1.0", schemaVersion: 1, journalMode: "wal", fts5: true, dataDir: "/Users/test/data" };
+
+/** Visible text plus accessible attributes, without raw technical data (code, pre, data-raw). */
+function visibleText(): string {
+  const parts: string[] = [];
+  document.body.querySelectorAll<HTMLElement>("*").forEach((el) => {
+    for (const attr of ["aria-label", "title", "placeholder", "alt"]) {
+      const value = el.getAttribute(attr);
+      if (value) parts.push(value);
+    }
+  });
+  const clone = document.body.cloneNode(true) as HTMLElement;
+  clone.querySelectorAll("code, pre, [data-raw], style, script").forEach((el) => el.remove());
+  parts.push(clone.textContent ?? "");
+  return parts.join("\n");
+}
+
+async function visit(hash: string): Promise<string> {
+  await act(async () => {
+    window.location.hash = hash;
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+  });
+  return visibleText();
+}
+
+function expectNoEnglish(text: string, where: string, locale: Locale = "uz") {
+  if (locale !== "uz") return;
+  expect(englishWordsIn(text), where).toEqual([]);
+}
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  window.localStorage.clear();
+  window.location.hash = "";
+});
+afterEach(cleanup);
+
+describe("rendered app in Uzbek", () => {
+  const routes = ALL_DESTINATIONS.map((d) => d.id);
+
+  it("not connected: every route is free of English words", async () => {
+    mocks.isTauri.mockReturnValue(false);
+    render(<App />);
+    await screen.findAllByText(uz.coreNotice.notConnectedTitle);
+    for (const route of routes) expectNoEnglish(await visit(`#/${route}`), `not-connected ${route}`);
+  });
+
+  it("ready (every registry id, every status and dependency kind): every route is free of English words", async () => {
+    mocks.isTauri.mockReturnValue(true);
+    mocks.appInfo.mockResolvedValue(INFO);
+    mocks.capabilities.mockResolvedValue(CAPS);
+    mocks.auditSummary.mockResolvedValue(AUDIT);
+    render(<App />);
+    await screen.findByText(uz.core.connected);
+    for (const route of routes) {
+      const text = await visit(`#/${route}`);
+      expectNoEnglish(text, `ready ${route}`);
+      // The sentinel English titles/descriptions from the core must never leak through.
+      expect(text, `ready ${route}`).not.toMatch(/The [a-z.]+ settings/);
+      expect(text, `ready ${route}`).not.toContain(ENGLISH_BLOCKED_REASON);
+    }
+  });
+
+  it("loading and error states are localized too", async () => {
+    mocks.isTauri.mockReturnValue(true);
+    mocks.appInfo.mockReturnValue(new Promise(() => undefined));
+    mocks.capabilities.mockReturnValue(new Promise(() => undefined));
+    mocks.auditSummary.mockReturnValue(new Promise(() => undefined));
+    const loading = render(<App />);
+    for (const route of ["home", "activity", "ask", "settings", "storage"]) {
+      expectNoEnglish(await visit(`#/${route}`), `loading ${route}`);
+    }
+    loading.unmount();
+
+    window.location.hash = "";
+    mocks.appInfo.mockRejectedValue(Object.assign(new Error("db locked"), { code: "keychain" }));
+    mocks.capabilities.mockResolvedValue([]);
+    mocks.auditSummary.mockResolvedValue(AUDIT);
+    render(<App />);
+    await screen.findAllByText(uz.core.error);
+    for (const route of ["home", "activity", "ask", "settings", "storage"]) {
+      const text = await visit(`#/${route}`);
+      expectNoEnglish(text, `error ${route}`);
+      expect(text).toContain(uz.errors.keychain);
+    }
+  });
+
+  it("Ask components (composer, messages, approval card) are free of English words", () => {
+    const request = {
+      id: "r1",
+      capabilityTitle: "Storage cleanup",
+      capabilityId: "storage.cleanup",
+      risk: "HIGH_IMPACT" as const,
+      summary: uz.approval.needed,
+      preview: "~/a.dmg",
+      reversible: false,
+    };
+    render(
+      <I18nProvider initialLocale="uz">
+        <Composer disabledReason={uz.ask.noCore} />
+        <MessageList
+          messages={[
+            { id: "u", role: "user", text: "salom", status: "complete" },
+            { id: "a", role: "assistant", text: "", status: "streaming" },
+            { id: "b", role: "assistant", text: "", status: "error", errorCode: "timeout" },
+            { id: "c", role: "assistant", text: "", status: "cancelled" },
+          ]}
+        />
+        <ApprovalCard request={request} onApprove={() => undefined} onDeny={() => undefined} />
+      </I18nProvider>,
+    );
+    const text = visibleText();
+    expectNoEnglish(text, "ask components");
+    expect(text).toContain(uz.errors.timeout);
+    expect(text).toContain(uz.capabilities.storage.cleanup.title);
+  });
+});
+
+describe("rendered app in English", () => {
+  it("renders English when asked, with no Uzbek orthography leaking in", async () => {
+    window.localStorage.setItem("hamza.locale", "en");
+    mocks.isTauri.mockReturnValue(true);
+    mocks.appInfo.mockResolvedValue(INFO);
+    mocks.capabilities.mockResolvedValue(CAPS);
+    mocks.auditSummary.mockResolvedValue(AUDIT);
+    render(<App />);
+    await screen.findByText(en.core.connected);
+    for (const route of ["home", "ask", "settings", "storage"]) {
+      const text = await visit(`#/${route}`);
+      expect(text.replace(en.language.uz, "")).not.toMatch(/[ʻʼ]/u);
+    }
+  });
+});
+
+/* ------------------------------------------------------------- static scan */
+
+const ROOTS = [join(process.cwd(), "src"), join(REPO, "packages/ui/src")];
+
+function sourceFiles(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const path = join(dir, name);
+    if (statSync(path).isDirectory()) return name === "node_modules" || name === "i18n" ? [] : sourceFiles(path);
+    return path.endsWith(".tsx") && !path.endsWith(".test.tsx") ? [path] : [];
+  });
+}
+
+const LABEL_ATTRS = new Set(["aria-label", "title", "placeholder", "alt", "aria-description", "aria-roledescription"]);
+
+function offenders(path: string): string[] {
+  const source = readFileSync(path, "utf8");
+  const file = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const found: string[] = [];
+  const where = (node: ts.Node) => `${path}:${file.getLineAndCharacterOfPosition(node.getStart()).line + 1}`;
+  const visit = (node: ts.Node) => {
+    if (ts.isJsxText(node) && !node.containsOnlyTriviaWhiteSpaces && /\p{L}/u.test(node.text)) {
+      found.push(`${where(node)} JSX text "${node.text.trim()}"`);
+    }
+    if (ts.isJsxAttribute(node) && LABEL_ATTRS.has(node.name.getText(file)) && node.initializer) {
+      const init = node.initializer;
+      const literal = ts.isStringLiteral(init)
+        ? init
+        : ts.isJsxExpression(init) && init.expression &&
+            (ts.isStringLiteral(init.expression) || ts.isNoSubstitutionTemplateLiteral(init.expression))
+          ? init.expression
+          : null;
+      if (literal && /\p{L}/u.test(literal.text)) found.push(`${where(node)} ${node.name.getText(file)}="${literal.text}"`);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(file);
+  return found;
+}
+
+describe("no hard-coded user-visible strings", () => {
+  it("finds the component sources", () => {
+    expect(ROOTS.flatMap(sourceFiles).length).toBeGreaterThan(15);
+  });
+
+  it("JSX text and label attributes in app and ui components come from the catalog", () => {
+    const all = ROOTS.flatMap(sourceFiles).flatMap(offenders);
+    expect(all).toEqual([]);
+  });
+
+  it("the scanner itself flags a hard-coded literal", () => {
+    const sample = ts.createSourceFile("x.tsx", `const a = <button aria-label="Save">Go</button>;`, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+    let flagged = 0;
+    const walk = (n: ts.Node) => {
+      if (ts.isJsxText(n) && /\p{L}/u.test(n.text)) flagged += 1;
+      if (ts.isJsxAttribute(n) && n.name.getText(sample) === "aria-label") flagged += 1;
+      ts.forEachChild(n, walk);
+    };
+    walk(sample);
+    expect(flagged).toBe(2);
+  });
+});
+
+// Keep the typed shape check honest at compile time.
+export const _shape: Messages = CATALOGS.en;

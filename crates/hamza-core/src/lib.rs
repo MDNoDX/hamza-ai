@@ -2,11 +2,14 @@
 //! exposes the read-only queries the UI is allowed to make in Phase 2.
 
 pub mod ipc;
+pub mod keychain;
 
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard};
 
-use hamza_audit::{AuditDecision, AuditEntry, AuditLog, ChainStatus};
+use hamza_audit::{
+    AnchorStore, AnchorUpdate, AnchoredChainStatus, AuditDecision, AuditEntry, AuditError, AuditLog,
+};
 use hamza_db::Database;
 use hamza_policy::{PathGuard, PolicyEngine, RiskLevel, redact_secrets};
 use hamza_tools::{CapabilityRegistry, CapabilityStatus, NetworkNeed, RegistryError, SystemProbe};
@@ -14,11 +17,15 @@ use thiserror::Error;
 
 use crate::ipc::{
     AppInfo, AuditRecordView, AuditSummary, CapabilityStatusView, CapabilityView, ChainView,
-    IpcError, NetworkNeedView, RiskLevelView,
+    DependencyView, IpcError, NetworkNeedView, RiskLevelView,
 };
+use crate::keychain::{KeychainStore, SecretAnchorStore, SecretStore};
 
 pub const APP_NAME: &str = "HAMZA";
 pub const DB_FILE: &str = "hamza.db";
+/// Non-secret marker: set once the audit chain has been anchored in the Keychain, so a later
+/// missing anchor is reported as suspicious instead of silently re-initialized (K12).
+const ANCHORED_SINCE_SETTING: &str = "audit.anchored_since";
 
 #[derive(Debug, Error)]
 pub enum CoreError {
@@ -41,6 +48,7 @@ pub enum CoreError {
 impl From<CoreError> for IpcError {
     fn from(e: CoreError) -> Self {
         IpcError {
+            code: "internal".into(),
             message: redact_secrets(&e.to_string()).into_owned(),
         }
     }
@@ -52,12 +60,23 @@ pub struct AppCore {
     policy: PolicyEngine,
     probe: SystemProbe,
     data_dir: PathBuf,
+    secrets: Arc<dyn SecretStore>,
+    anchors: Box<dyn AnchorStore>,
 }
 
 impl AppCore {
-    /// Open HAMZA's state in `data_dir` (created with mode 0700 if missing) and record the
-    /// start in the audit log.
+    /// Open HAMZA's state in `data_dir` (created with mode 0700 if missing), using the macOS
+    /// login Keychain for secrets and the audit anchor, and record the start in the audit log.
     pub fn open(data_dir: &Path, home: &Path) -> Result<Self, CoreError> {
+        Self::open_with(data_dir, home, Arc::new(KeychainStore::hamza()))
+    }
+
+    /// Like [`AppCore::open`] with an explicit secret store (tests use `MemorySecretStore`).
+    pub fn open_with(
+        data_dir: &Path,
+        home: &Path,
+        secrets: Arc<dyn SecretStore>,
+    ) -> Result<Self, CoreError> {
         create_private_dir(data_dir)?;
         let db = Database::open(&data_dir.join(DB_FILE))?;
         let core = Self {
@@ -66,7 +85,24 @@ impl AppCore {
             policy: PolicyEngine::new(PathGuard::macos_defaults(home)),
             probe: SystemProbe::from_env(),
             data_dir: data_dir.to_path_buf(),
+            anchors: Box::new(SecretAnchorStore::new(secrets.clone())),
+            secrets,
         };
+        let integrity = core.startup_integrity()?;
+        if integrity != ChainView::Valid {
+            core.record(AuditEntry {
+                ts: hamza_db::now_unix(),
+                task_id: None,
+                actor: "hamza-core".into(),
+                capability: "core.audit_integrity".into(),
+                targets: vec![],
+                risk: RiskLevel::ReadOnly.as_str().into(),
+                decision: AuditDecision::Auto,
+                approved_by: None,
+                outcome: format!("integrity check failed: {integrity:?}"),
+                detail: None,
+            })?;
+        }
         core.record(AuditEntry {
             ts: hamza_db::now_unix(),
             task_id: None,
@@ -84,6 +120,46 @@ impl AppCore {
 
     pub fn policy(&self) -> &PolicyEngine {
         &self.policy
+    }
+
+    pub fn secrets(&self) -> &Arc<dyn SecretStore> {
+        &self.secrets
+    }
+
+    /// Verify the audit chain against the Keychain anchor at startup. A never-anchored log is
+    /// anchored once (first run after upgrade); every other problem is reported, never repaired.
+    fn startup_integrity(&self) -> Result<ChainView, CoreError> {
+        let db = self.db()?;
+        let log = AuditLog::new(db.conn());
+        let anchored_before = db.get_setting(ANCHORED_SINCE_SETTING)?.is_some();
+        let status = match log.verify_chain_anchored(&*self.anchors) {
+            Ok(AnchoredChainStatus::Unanchored { .. }) if !anchored_before => {
+                match log.initialize_anchor(&*self.anchors) {
+                    Ok(s) => s,
+                    Err(AuditError::Anchor(_)) => return Ok(ChainView::AnchorUnavailable),
+                    Err(e) => return Err(e.into()),
+                }
+            }
+            Ok(s) => s,
+            Err(AuditError::Anchor(_)) => return Ok(ChainView::AnchorUnavailable),
+            Err(e) => return Err(e.into()),
+        };
+        if status.is_valid() && !anchored_before {
+            db.set_setting(ANCHORED_SINCE_SETTING, &hamza_db::now_unix().to_string())?;
+        }
+        Ok(chain_view(&status))
+    }
+
+    /// Current audit integrity (hash chain + Keychain anchor).
+    pub fn integrity(&self) -> Result<ChainView, CoreError> {
+        let db = self.db()?;
+        Ok(
+            match AuditLog::new(db.conn()).verify_chain_anchored(&*self.anchors) {
+                Ok(s) => chain_view(&s),
+                Err(AuditError::Anchor(_)) => ChainView::AnchorUnavailable,
+                Err(e) => return Err(e.into()),
+            },
+        )
     }
 
     pub fn app_info(&self) -> Result<AppInfo, CoreError> {
@@ -118,12 +194,9 @@ impl AppCore {
     }
 
     pub fn audit_summary(&self, recent: u32) -> Result<AuditSummary, CoreError> {
+        let chain = self.integrity()?;
         let db = self.db()?;
         let log = AuditLog::new(db.conn());
-        let chain = match log.verify_chain()? {
-            ChainStatus::Valid { .. } => ChainView::Valid,
-            ChainStatus::Broken { at_seq } => ChainView::Broken { at_seq },
-        };
         Ok(AuditSummary {
             records: log.count()?,
             chain,
@@ -149,12 +222,38 @@ impl AppCore {
         entry.detail = entry.detail.as_deref().map(r);
         entry.targets = entry.targets.iter().map(|t| r(t)).collect();
         let db = self.db()?;
-        AuditLog::new(db.conn()).append(&entry)?;
+        let appended = AuditLog::new(db.conn()).append_anchored(&entry, &*self.anchors)?;
+        match appended.anchor {
+            AnchorUpdate::Advanced => {}
+            // The record is kept either way; the integrity status reports the problem.
+            AnchorUpdate::Withheld => {
+                eprintln!("hamza: audit anchor withheld (chain inconsistent)")
+            }
+            AnchorUpdate::Failed(e) => eprintln!("hamza: audit anchor not updated: {e}"),
+        }
         Ok(())
     }
 
     fn db(&self) -> Result<MutexGuard<'_, Database>, CoreError> {
         self.db.lock().map_err(|_| CoreError::Poisoned)
+    }
+}
+
+fn chain_view(s: &AnchoredChainStatus) -> ChainView {
+    match *s {
+        AnchoredChainStatus::Valid { .. } => ChainView::Valid,
+        AnchoredChainStatus::Broken { at_seq } => ChainView::Broken { at_seq },
+        AnchoredChainStatus::Truncated {
+            anchored_seq,
+            last_seq,
+        } => ChainView::Truncated {
+            anchored_seq,
+            last_seq,
+        },
+        AnchoredChainStatus::AnchorMismatch { at_seq } => ChainView::AnchorMismatch { at_seq },
+        // Startup anchors a never-anchored log, so an unanchored log here means the anchor
+        // was lost (or anchoring failed) — never "fine".
+        AnchoredChainStatus::Unanchored { records } => ChainView::AnchorMissing { records },
     }
 }
 
@@ -168,7 +267,18 @@ fn risk_view(r: RiskLevel) -> RiskLevelView {
 }
 
 fn status_view(s: CapabilityStatus) -> CapabilityStatusView {
-    let labels = |deps: Vec<hamza_tools::Dependency>| deps.iter().map(|d| d.label()).collect();
+    use hamza_tools::Dependency as D;
+    let labels = |deps: Vec<D>| {
+        deps.into_iter()
+            .map(|d| match d {
+                D::Binary { name } => DependencyView::Binary { name },
+                D::ApiKey { provider } => DependencyView::ApiKey { provider },
+                D::Worker { name } => DependencyView::Worker { name },
+                D::Permission { name } => DependencyView::Permission { name },
+                D::Model { id } => DependencyView::Model { id },
+            })
+            .collect()
+    };
     match s {
         CapabilityStatus::Available => CapabilityStatusView::Available,
         CapabilityStatus::Missing { missing } => CapabilityStatusView::Missing {
@@ -207,13 +317,18 @@ fn create_private_dir(dir: &Path) -> Result<(), CoreError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::keychain::MemorySecretStore;
     use std::os::unix::fs::PermissionsExt;
+
+    fn open_test(data: &Path, home: &Path) -> AppCore {
+        AppCore::open_with(data, home, Arc::new(MemorySecretStore::new())).unwrap()
+    }
 
     #[test]
     fn open_creates_private_dir_migrates_and_audits_start() {
         let tmp = tempfile::tempdir().unwrap();
         let data = tmp.path().join("ai.hamza.desktop");
-        let core = AppCore::open(&data, tmp.path()).unwrap();
+        let core = open_test(&data, tmp.path());
 
         let mode = std::fs::metadata(&data).unwrap().permissions().mode();
         assert_eq!(mode & 0o777, 0o700);
@@ -234,8 +349,9 @@ mod tests {
     fn each_start_appends_to_the_same_chain() {
         let tmp = tempfile::tempdir().unwrap();
         let data = tmp.path().join("d");
-        drop(AppCore::open(&data, tmp.path()).unwrap());
-        let core = AppCore::open(&data, tmp.path()).unwrap();
+        let secrets: Arc<dyn SecretStore> = Arc::new(MemorySecretStore::new());
+        drop(AppCore::open_with(&data, tmp.path(), secrets.clone()).unwrap());
+        let core = AppCore::open_with(&data, tmp.path(), secrets.clone()).unwrap();
         let audit = core.audit_summary(10).unwrap();
         assert_eq!(audit.records, 2);
         assert_eq!(audit.chain, ChainView::Valid);
@@ -244,14 +360,15 @@ mod tests {
     #[test]
     fn capabilities_come_from_the_registry_and_nothing_planned_is_available() {
         let tmp = tempfile::tempdir().unwrap();
-        let core = AppCore::open(&tmp.path().join("d"), tmp.path()).unwrap();
+        let core = open_test(&tmp.path().join("d"), tmp.path());
         let caps = core.capabilities();
         let audit = caps.iter().find(|c| c.id == "core.audit").unwrap();
         assert_eq!(audit.status, CapabilityStatusView::Available);
         let cloud = caps.iter().find(|c| c.id == "chat.cloud").unwrap();
         assert!(matches!(
             &cloud.status,
-            CapabilityStatusView::Planned { phase: 4, missing } if missing == &["anthropic API key"]
+            CapabilityStatusView::Planned { phase: 4, missing }
+                if missing == &[DependencyView::ApiKey { provider: "anthropic".into() }]
         ));
         let available: Vec<_> = caps
             .iter()
@@ -259,6 +376,23 @@ mod tests {
             .map(|c| c.id.as_str())
             .collect();
         assert_eq!(available, vec!["core.audit"]);
+    }
+
+    #[test]
+    fn lost_keychain_anchor_is_reported_not_reinitialized() {
+        let tmp = tempfile::tempdir().unwrap();
+        let data = tmp.path().join("d");
+        drop(open_test(&data, tmp.path()));
+        // Same database, but the Keychain anchor is gone (fresh store).
+        let core = open_test(&data, tmp.path());
+        let audit = core.audit_summary(10).unwrap();
+        assert!(matches!(audit.chain, ChainView::AnchorMissing { .. }));
+        assert!(
+            audit
+                .recent
+                .iter()
+                .any(|r| r.capability == "core.audit_integrity")
+        );
     }
 
     #[test]

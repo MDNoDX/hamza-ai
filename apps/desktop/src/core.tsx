@@ -4,8 +4,17 @@ import { ipc, isTauri, type AppInfo, type AuditSummary, type CapabilityView } fr
 export type CoreState =
   | { kind: "loading" }
   | { kind: "not-connected" }
-  | { kind: "error"; message: string }
+  | { kind: "error"; code: string; message: string }
   | { kind: "ready"; info: AppInfo; capabilities: CapabilityView[]; audit: AuditSummary };
+
+/** `IpcError.code` of a failed command; anything else is "unknown". */
+export function errorCode(error: unknown): string {
+  if (typeof error === "object" && error !== null && "code" in error) {
+    const code = (error as { code: unknown }).code;
+    if (typeof code === "string" && code.length > 0) return code;
+  }
+  return "unknown";
+}
 
 export async function loadCore(): Promise<CoreState> {
   if (!isTauri()) return { kind: "not-connected" };
@@ -17,7 +26,7 @@ export async function loadCore(): Promise<CoreState> {
     ]);
     return { kind: "ready", info, capabilities, audit };
   } catch (error) {
-    return { kind: "error", message: error instanceof Error ? error.message : String(error) };
+    return { kind: "error", code: errorCode(error), message: error instanceof Error ? error.message : String(error) };
   }
 }
 

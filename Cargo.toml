@@ -10,12 +10,24 @@ license = "LicenseRef-Proprietary"
 publish = false
 
 [workspace.dependencies]
-# Internal crates (dependency direction: core -> tools -> {policy, db, audit}).
+# Internal crates (dependency direction: core -> {agent -> tasks, providers, tools} -> {policy, db, audit}).
 hamza-core = { path = "crates/hamza-core" }
 hamza-db = { path = "crates/hamza-db" }
 hamza-policy = { path = "crates/hamza-policy" }
 hamza-audit = { path = "crates/hamza-audit" }
 hamza-tools = { path = "crates/hamza-tools" }
+hamza-providers = { path = "crates/hamza-providers" }
+hamza-tasks = { path = "crates/hamza-tasks" }
+hamza-agent = { path = "crates/hamza-agent" }
+
+async-trait = "0.1"
+futures-util = "0.3"
+# macOS TLS via Security.framework (no C toolchain needed); see DECISIONS.md (Phase 4).
+reqwest = { version = "0.13", default-features = false, features = ["json", "stream", "native-tls", "http2", "charset", "system-proxy"] }
+security-framework = "3"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time"] }
+tokio-util = "0.7"
+wiremock = "0.6"
 
 rusqlite = { version = "0.43", features = ["bundled"] }
 serde = { version = "1", features = ["derive"] }

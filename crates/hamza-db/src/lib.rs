@@ -10,7 +10,10 @@ use thiserror::Error;
 pub use rusqlite;
 
 /// Ordered migrations. Never edit a released migration; append a new one.
-const MIGRATIONS: &[(u32, &str)] = &[(1, include_str!("../migrations/0001_foundation.sql"))];
+const MIGRATIONS: &[(u32, &str)] = &[
+    (1, include_str!("../migrations/0001_foundation.sql")),
+    (2, include_str!("../migrations/0002_intelligence.sql")),
+];
 
 #[derive(Debug, Error)]
 pub enum DbError {
@@ -172,7 +175,16 @@ mod tests {
         let db = Database::open_in_memory().unwrap();
         assert_eq!(db.schema_version().unwrap(), latest_version());
         let t = tables(&db);
-        for name in ["audit_log", "grants", "settings", "tasks"] {
+        for name in [
+            "audit_log",
+            "grants",
+            "settings",
+            "tasks",
+            "task_deps",
+            "task_steps",
+            "usage_ledger",
+            "provider_settings",
+        ] {
             assert!(t.iter().any(|x| x == name), "missing table {name}: {t:?}");
         }
     }
@@ -269,6 +281,93 @@ mod tests {
             [],
         );
         assert!(err.is_err());
+    }
+
+    #[test]
+    fn v1_database_upgrades_to_v2_and_keeps_tasks() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("hamza.db");
+        {
+            let conn = Connection::open(&path).unwrap();
+            conn.execute_batch(MIGRATIONS[0].1).unwrap();
+            conn.pragma_update(None, "user_version", 1).unwrap();
+            conn.execute_batch(
+                "INSERT INTO tasks (id, kind, status, created_at, updated_at)
+                 VALUES (1, 'old', 'queued', 0, 0);
+                 INSERT INTO tasks (id, parent_id, kind, status, created_at, updated_at)
+                 VALUES (2, 1, 'child', 'succeeded', 0, 0);",
+            )
+            .unwrap();
+        }
+        let db = Database::open(&path).unwrap();
+        assert_eq!(db.schema_version().unwrap(), latest_version());
+        let n: i64 = db
+            .conn()
+            .query_row("SELECT count(*) FROM tasks", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(n, 2);
+        // New states and the self-reference survive the rebuild.
+        db.conn()
+            .execute(
+                "INSERT INTO tasks (parent_id, kind, status, created_at, updated_at)
+                 VALUES (1, 'plan', 'waiting_approval', 0, 0)",
+                [],
+            )
+            .unwrap();
+        assert!(
+            db.conn()
+                .execute(
+                    "INSERT INTO tasks (parent_id, kind, status, created_at, updated_at)
+                     VALUES (999, 'x', 'queued', 0, 0)",
+                    [],
+                )
+                .is_err()
+        );
+        let fk: Vec<String> = db
+            .conn()
+            .prepare("SELECT \"table\" FROM pragma_foreign_key_list('tasks')")
+            .unwrap()
+            .query_map([], |r| r.get(0))
+            .unwrap()
+            .collect::<std::result::Result<_, _>>()
+            .unwrap();
+        assert_eq!(fk, vec!["tasks".to_string()]);
+    }
+
+    #[test]
+    fn usage_ledger_and_steps_constraints() {
+        let db = Database::open_in_memory().unwrap();
+        let c = db.conn();
+        c.execute(
+            "INSERT INTO usage_ledger (ts, provider, model, task_class, duration_ms, outcome)
+             VALUES (0, 'ollama', 'qwen3:8b', 'simple_chat', 10, 'ok')",
+            [],
+        )
+        .unwrap();
+        assert!(
+            c.execute(
+                "INSERT INTO usage_ledger (ts, provider, model, task_class, duration_ms, outcome)
+                 VALUES (0, 'x', 'y', 'z', 1, 'success')",
+                [],
+            )
+            .is_err()
+        );
+        c.execute(
+            "INSERT INTO tasks (id, kind, status, created_at, updated_at)
+             VALUES (1, 'plan', 'running', 0, 0)",
+            [],
+        )
+        .unwrap();
+        let step = |idx: i64, risk: &str| {
+            c.execute(
+                "INSERT INTO task_steps (task_id, idx, title, risk, status)
+                 VALUES (1, ?1, 's', ?2, 'pending')",
+                rusqlite::params![idx, risk],
+            )
+        };
+        assert!(step(0, "MODIFYING").is_ok());
+        assert!(step(0, "LOW").is_err(), "duplicate idx");
+        assert!(step(1, "SUPER").is_err(), "bad risk");
     }
 
     #[test]

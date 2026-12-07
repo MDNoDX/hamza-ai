@@ -1,20 +1,22 @@
 import { StatusBadge, VirtualList } from "@hamza/ui";
 import type { CapabilityView } from "../ipc";
-import { NETWORK_LABEL, RISK_LABEL, presentStatus } from "../status";
+import { useI18n } from "../i18n";
+import { networkLabel, presentStatus, riskLabel } from "../status";
 
 export function CapabilityRow({ cap }: { cap: CapabilityView }) {
-  const s = presentStatus(cap.status);
+  const i18n = useI18n();
+  const s = presentStatus(cap.status, cap, i18n);
   return (
     <div className="cap-row" data-status={cap.status.status}>
       <div className="cap-row__text">
         <p className="cap-row__title">
-          {cap.title} <code className="cap-row__id">{cap.id}</code>
+          {i18n.capabilityTitle(cap.id, cap.title)} <code className="cap-row__id">{cap.id}</code>
         </p>
-        <p className="cap-row__desc">{cap.description}</p>
+        <p className="cap-row__desc">{i18n.capabilityDescription(cap.id, cap.description)}</p>
         <p className="cap-row__meta">
-          <span>{RISK_LABEL[cap.risk] ?? cap.risk}</span>
+          <span>{riskLabel(cap.risk, i18n)}</span>
           <span aria-hidden="true">·</span>
-          <span>{NETWORK_LABEL[cap.network] ?? cap.network}</span>
+          <span>{networkLabel(cap.network, i18n)}</span>
           {s.detail && (
             <>
               <span aria-hidden="true">·</span>

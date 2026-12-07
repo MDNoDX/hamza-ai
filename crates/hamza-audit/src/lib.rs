@@ -5,6 +5,11 @@
 //! tampering that bypasses the triggers (e.g. editing the file directly) is detected by
 //! [`AuditLog::verify_chain`]. This crate exposes no update or delete operation.
 //!
+//! The chain alone cannot see the newest rows being cut off or the file being swapped for an
+//! older copy (K12). [`AuditLog::append_anchored`] therefore also writes the chain head to an
+//! [`AnchorStore`] outside SQLite (the core uses the Keychain), and
+//! [`AuditLog::verify_chain_anchored`] checks the database against it.
+//!
 //! Callers must redact entries (`hamza_policy::redact_secrets`) before appending.
 
 use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, params};
@@ -20,6 +25,8 @@ pub enum AuditError {
     Sqlite(#[from] rusqlite::Error),
     #[error("could not encode targets: {0}")]
     Encode(#[from] serde_json::Error),
+    #[error(transparent)]
+    Anchor(#[from] AnchorError),
 }
 
 pub type Result<T> = std::result::Result<T, AuditError>;
@@ -86,6 +93,143 @@ pub enum ChainStatus {
     },
 }
 
+/// Chain status including the external anchor check (K12). Superset of [`ChainStatus`].
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case", tag = "status")]
+pub enum AnchoredChainStatus {
+    /// Chain verifies and matches the anchor. `anchored_seq < records` means the anchor lags
+    /// (crash or anchor-store failure after a commit); records after it are hash-linked but
+    /// not externally anchored.
+    Valid { records: u64, anchored_seq: i64 },
+    /// First sequence number whose hash or link does not verify.
+    Broken { at_seq: i64 },
+    /// The anchor names a record beyond the current head: newest rows were cut off, or the
+    /// database was replaced by an older copy.
+    Truncated { anchored_seq: i64, last_seq: i64 },
+    /// The record at the anchored seq has a different hash: the database was replaced or
+    /// rewritten and re-hashed.
+    AnchorMismatch { at_seq: i64 },
+    /// The chain verifies but has never been anchored (log created before K12). Call
+    /// [`AuditLog::initialize_anchor`] once to anchor the verified head.
+    Unanchored { records: u64 },
+}
+
+impl AnchoredChainStatus {
+    pub fn is_valid(&self) -> bool {
+        matches!(self, AnchoredChainStatus::Valid { .. })
+    }
+}
+
+/// Chain head stored outside SQLite (the core keeps it in the macOS Keychain) so that a
+/// rollback or truncation of the database file cannot roll it back too.
+///
+/// `seq = 0` with [`GENESIS_HASH`] anchors an empty log.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Anchor {
+    pub seq: i64,
+    pub hash: String,
+}
+
+impl Anchor {
+    pub fn genesis() -> Self {
+        Anchor {
+            seq: 0,
+            hash: GENESIS_HASH.to_owned(),
+        }
+    }
+
+    /// Storage encoding: `<seq>:<hash>`.
+    pub fn encode(&self) -> String {
+        format!("{}:{}", self.seq, self.hash)
+    }
+
+    /// Parse `<seq>:<hash>`; `seq` must be non-negative and `hash` 64 lowercase hex chars.
+    pub fn decode(s: &str) -> std::result::Result<Self, AnchorError> {
+        let (seq, hash) = s.split_once(':').ok_or(AnchorError::Malformed)?;
+        let seq: i64 = seq.parse().map_err(|_| AnchorError::Malformed)?;
+        let hex = |c: char| c.is_ascii_digit() || ('a'..='f').contains(&c);
+        if seq < 0 || hash.len() != 64 || !hash.chars().all(hex) {
+            return Err(AnchorError::Malformed);
+        }
+        Ok(Anchor {
+            seq,
+            hash: hash.to_owned(),
+        })
+    }
+}
+
+#[derive(Debug, Error)]
+pub enum AnchorError {
+    /// The backing store could not be read or written. The message must never contain
+    /// secret material.
+    #[error("anchor store unavailable: {0}")]
+    Unavailable(String),
+    #[error("stored audit anchor is malformed")]
+    Malformed,
+}
+
+/// Where the chain anchor lives. Object-safe; implementations must be thread-safe because
+/// the core shares one store across IPC handlers.
+pub trait AnchorStore: Send + Sync {
+    fn load(&self) -> std::result::Result<Option<Anchor>, AnchorError>;
+    fn store(&self, anchor: &Anchor) -> std::result::Result<(), AnchorError>;
+}
+
+/// In-memory anchor store for tests.
+#[derive(Debug, Default)]
+pub struct MemoryAnchorStore {
+    inner: std::sync::Mutex<Option<Anchor>>,
+}
+
+impl MemoryAnchorStore {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn with(anchor: Anchor) -> Self {
+        Self {
+            inner: std::sync::Mutex::new(Some(anchor)),
+        }
+    }
+}
+
+impl AnchorStore for MemoryAnchorStore {
+    fn load(&self) -> std::result::Result<Option<Anchor>, AnchorError> {
+        self.inner
+            .lock()
+            .map(|g| g.clone())
+            .map_err(|_| AnchorError::Unavailable("lock poisoned".into()))
+    }
+
+    fn store(&self, anchor: &Anchor) -> std::result::Result<(), AnchorError> {
+        let mut g = self
+            .inner
+            .lock()
+            .map_err(|_| AnchorError::Unavailable("lock poisoned".into()))?;
+        *g = Some(anchor.clone());
+        Ok(())
+    }
+}
+
+/// Result of [`AuditLog::append_anchored`]. The record is always committed.
+#[derive(Debug)]
+pub struct AnchoredAppend {
+    pub record: AuditRecord,
+    pub anchor: AnchorUpdate,
+}
+
+#[derive(Debug)]
+pub enum AnchorUpdate {
+    /// The anchor now names the new record.
+    Advanced,
+    /// The head before this append did not match the anchor (truncation, replaced DB) or
+    /// the log was never anchored; the anchor was left untouched. Run
+    /// [`AuditLog::verify_chain_anchored`] and surface the result.
+    Withheld,
+    /// Reading or writing the anchor failed; the anchor lags the head.
+    Failed(AnchorError),
+}
+
 pub struct AuditLog<'c> {
     conn: &'c Connection,
 }
@@ -96,66 +240,59 @@ impl<'c> AuditLog<'c> {
     }
 
     /// Append one record atomically and return it with its sequence number and hash.
+    ///
+    /// Does not touch the chain anchor; production callers use [`AuditLog::append_anchored`].
     pub fn append(&self, entry: &AuditEntry) -> Result<AuditRecord> {
-        let targets = serde_json::to_string(&entry.targets)?;
         // IMMEDIATE: take the write lock before reading the chain head.
         let tx = Transaction::new_unchecked(self.conn, TransactionBehavior::Immediate)?;
-        let head: Option<(i64, String)> = tx
-            .query_row(
-                "SELECT seq, hash FROM audit_log ORDER BY seq DESC LIMIT 1",
-                [],
-                |r| Ok((r.get(0)?, r.get(1)?)),
-            )
-            .optional()?;
-        let (seq, prev_hash) = match head {
-            Some((s, h)) => (s + 1, h),
-            None => (1, GENESIS_HASH.to_owned()),
-        };
-        let row = Row {
-            seq,
-            ts: entry.ts,
-            task_id: entry.task_id,
-            actor: entry.actor.clone(),
-            capability: entry.capability.clone(),
-            targets,
-            risk: entry.risk.clone(),
-            decision: entry.decision.as_str().to_owned(),
-            approved_by: entry.approved_by.clone(),
-            outcome: entry.outcome.clone(),
-            detail: entry.detail.clone(),
-        };
-        let hash = row.hash(&prev_hash);
-        tx.execute(
-            "INSERT INTO audit_log (seq, ts, task_id, actor, capability, targets, risk, decision,
-                                    approved_by, outcome, detail, prev_hash, hash)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
-            params![
-                row.seq,
-                row.ts,
-                row.task_id,
-                row.actor,
-                row.capability,
-                row.targets,
-                row.risk,
-                row.decision,
-                row.approved_by,
-                row.outcome,
-                row.detail,
-                prev_hash,
-                hash
-            ],
-        )?;
+        let (record, _) = insert_next(&tx, entry)?;
         tx.commit()?;
-        Ok(AuditRecord {
-            seq,
-            ts: row.ts,
-            actor: row.actor,
-            capability: row.capability,
-            risk: row.risk,
-            decision: row.decision,
-            outcome: row.outcome,
-            hash,
-        })
+        Ok(record)
+    }
+
+    /// Append one record and then move the chain anchor to it (K12).
+    ///
+    /// The record is committed to SQLite first; the anchor is written after the commit, so a
+    /// crash in between leaves the anchor one record behind, which verification accepts.
+    ///
+    /// The anchor only advances when the head before this append is consistent with the
+    /// stored anchor (or the log is empty and was never anchored). Otherwise the record is
+    /// still appended, so evidence is never dropped, but the anchor is left untouched
+    /// ([`AnchorUpdate::Withheld`]) and [`AuditLog::verify_chain_anchored`] keeps reporting
+    /// the problem. A broken or truncated chain is never re-anchored here.
+    ///
+    /// Callers must serialise appends (the core holds the connection behind a mutex);
+    /// concurrent appenders could otherwise store anchors out of order.
+    pub fn append_anchored(
+        &self,
+        entry: &AuditEntry,
+        anchors: &dyn AnchorStore,
+    ) -> Result<AnchoredAppend> {
+        let tx = Transaction::new_unchecked(self.conn, TransactionBehavior::Immediate)?;
+        // An unreadable anchor must not drop the record: append first, report afterwards.
+        let loaded = anchors.load();
+        let (record, prev_head) = insert_next(&tx, entry)?;
+        let consistent = match &loaded {
+            Err(_) => false,
+            Ok(None) => prev_head.is_none(),
+            Ok(Some(a)) => {
+                let head_seq = prev_head.as_ref().map_or(0, |(s, _)| *s);
+                (0..=head_seq).contains(&a.seq) && anchored_hash_matches(&tx, a)?
+            }
+        };
+        tx.commit()?;
+        let anchor = match loaded {
+            Err(e) => AnchorUpdate::Failed(e),
+            Ok(_) if !consistent => AnchorUpdate::Withheld,
+            Ok(_) => match anchors.store(&Anchor {
+                seq: record.seq,
+                hash: record.hash.clone(),
+            }) {
+                Ok(()) => AnchorUpdate::Advanced,
+                Err(e) => AnchorUpdate::Failed(e),
+            },
+        };
+        Ok(AnchoredAppend { record, anchor })
     }
 
     pub fn count(&self) -> Result<u64> {
@@ -223,6 +360,152 @@ impl<'c> AuditLog<'c> {
         }
         Ok(ChainStatus::Valid { records })
     }
+
+    /// Verify the hash chain and check it against the externally stored anchor (K12).
+    ///
+    /// Detects, in addition to [`AuditLog::verify_chain`]: tail truncation (head below the
+    /// anchor) and replacement of the database with an older or rewritten copy (record at
+    /// the anchored seq has a different hash). An anchor that lags the head is accepted as
+    /// long as the record it names still carries the anchored hash.
+    pub fn verify_chain_anchored(&self, anchors: &dyn AnchorStore) -> Result<AnchoredChainStatus> {
+        let anchor = anchors.load()?;
+        self.check_against(anchor.as_ref())
+    }
+
+    /// Anchor the current head of an existing, never-anchored log (first run after the
+    /// upgrade that introduced K12), but only if the chain verifies.
+    ///
+    /// Returns the status after the call: `Valid` if the anchor was written or was already
+    /// in place. Any other status (`Broken`, `Truncated`, `AnchorMismatch`) is returned
+    /// unchanged and nothing is written: a damaged chain is never silently re-anchored.
+    pub fn initialize_anchor(&self, anchors: &dyn AnchorStore) -> Result<AnchoredChainStatus> {
+        // Hold the write lock so the verified head cannot move before it is anchored.
+        let tx = Transaction::new_unchecked(self.conn, TransactionBehavior::Immediate)?;
+        let status = self.check_against(anchors.load()?.as_ref())?;
+        let AnchoredChainStatus::Unanchored { records } = status else {
+            tx.commit()?;
+            return Ok(status);
+        };
+        let anchor = head(&tx)?.map_or_else(Anchor::genesis, |(seq, hash)| Anchor { seq, hash });
+        anchors.store(&anchor)?;
+        tx.commit()?;
+        Ok(AnchoredChainStatus::Valid {
+            records,
+            anchored_seq: anchor.seq,
+        })
+    }
+
+    fn check_against(&self, anchor: Option<&Anchor>) -> Result<AnchoredChainStatus> {
+        let records = match self.verify_chain()? {
+            ChainStatus::Broken { at_seq } => return Ok(AnchoredChainStatus::Broken { at_seq }),
+            ChainStatus::Valid { records } => records,
+        };
+        let Some(anchor) = anchor else {
+            return Ok(AnchoredChainStatus::Unanchored { records });
+        };
+        // A valid chain is contiguous from seq 1, so the head seq equals the record count.
+        let last_seq = i64::try_from(records).unwrap_or(i64::MAX);
+        if anchor.seq < 0 {
+            return Ok(AnchoredChainStatus::AnchorMismatch { at_seq: anchor.seq });
+        }
+        if anchor.seq > last_seq {
+            return Ok(AnchoredChainStatus::Truncated {
+                anchored_seq: anchor.seq,
+                last_seq,
+            });
+        }
+        if !anchored_hash_matches(self.conn, anchor)? {
+            return Ok(AnchoredChainStatus::AnchorMismatch { at_seq: anchor.seq });
+        }
+        Ok(AnchoredChainStatus::Valid {
+            records,
+            anchored_seq: anchor.seq,
+        })
+    }
+}
+
+/// Insert the next record inside `tx`; returns it and the head it was linked to.
+fn insert_next(
+    tx: &Connection,
+    entry: &AuditEntry,
+) -> Result<(AuditRecord, Option<(i64, String)>)> {
+    let targets = serde_json::to_string(&entry.targets)?;
+    let prev_head = head(tx)?;
+    let (seq, prev_hash) = match &prev_head {
+        Some((s, h)) => (s + 1, h.clone()),
+        None => (1, GENESIS_HASH.to_owned()),
+    };
+    let row = Row {
+        seq,
+        ts: entry.ts,
+        task_id: entry.task_id,
+        actor: entry.actor.clone(),
+        capability: entry.capability.clone(),
+        targets,
+        risk: entry.risk.clone(),
+        decision: entry.decision.as_str().to_owned(),
+        approved_by: entry.approved_by.clone(),
+        outcome: entry.outcome.clone(),
+        detail: entry.detail.clone(),
+    };
+    let hash = row.hash(&prev_hash);
+    tx.execute(
+        "INSERT INTO audit_log (seq, ts, task_id, actor, capability, targets, risk, decision,
+                                approved_by, outcome, detail, prev_hash, hash)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
+        params![
+            row.seq,
+            row.ts,
+            row.task_id,
+            row.actor,
+            row.capability,
+            row.targets,
+            row.risk,
+            row.decision,
+            row.approved_by,
+            row.outcome,
+            row.detail,
+            prev_hash,
+            hash
+        ],
+    )?;
+    let record = AuditRecord {
+        seq,
+        ts: row.ts,
+        actor: row.actor,
+        capability: row.capability,
+        risk: row.risk,
+        decision: row.decision,
+        outcome: row.outcome,
+        hash,
+    };
+    Ok((record, prev_head))
+}
+
+fn head(conn: &Connection) -> Result<Option<(i64, String)>> {
+    Ok(conn
+        .query_row(
+            "SELECT seq, hash FROM audit_log ORDER BY seq DESC LIMIT 1",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()?)
+}
+
+/// Does the record at `anchor.seq` carry `anchor.hash`? Seq 0 is the genesis anchor of an
+/// empty log.
+fn anchored_hash_matches(conn: &Connection, anchor: &Anchor) -> Result<bool> {
+    if anchor.seq == 0 {
+        return Ok(anchor.hash == GENESIS_HASH);
+    }
+    let stored: Option<String> = conn
+        .query_row(
+            "SELECT hash FROM audit_log WHERE seq = ?1",
+            [anchor.seq],
+            |r| r.get(0),
+        )
+        .optional()?;
+    Ok(stored.as_deref() == Some(anchor.hash.as_str()))
 }
 
 struct Row {
@@ -398,5 +681,340 @@ mod tests {
         let mut e = entry(1);
         e.risk = "TRUST_ME".into();
         assert!(AuditLog::new(db.conn()).append(&e).is_err());
+    }
+
+    // ---- K12: external chain anchor ----
+
+    fn anchored(n: i64) -> (Database, MemoryAnchorStore) {
+        let db = Database::open_in_memory().unwrap();
+        let store = MemoryAnchorStore::new();
+        let log = AuditLog::new(db.conn());
+        for i in 1..=n {
+            let r = log.append_anchored(&entry(i), &store).unwrap();
+            assert!(matches!(r.anchor, AnchorUpdate::Advanced));
+        }
+        (db, store)
+    }
+
+    struct FailingStore;
+    impl AnchorStore for FailingStore {
+        fn load(&self) -> std::result::Result<Option<Anchor>, AnchorError> {
+            Ok(None)
+        }
+        fn store(&self, _: &Anchor) -> std::result::Result<(), AnchorError> {
+            Err(AnchorError::Unavailable("keychain locked".into()))
+        }
+    }
+
+    struct UnreadableStore;
+    impl AnchorStore for UnreadableStore {
+        fn load(&self) -> std::result::Result<Option<Anchor>, AnchorError> {
+            Err(AnchorError::Unavailable("keychain locked".into()))
+        }
+        fn store(&self, _: &Anchor) -> std::result::Result<(), AnchorError> {
+            Err(AnchorError::Unavailable("keychain locked".into()))
+        }
+    }
+
+    fn truncate_tail(db: &Database, keep: i64) {
+        // Simulate file-level tampering: drop the guard, cut the newest rows.
+        db.conn()
+            .execute_batch(&format!(
+                "DROP TRIGGER audit_log_no_delete; DELETE FROM audit_log WHERE seq > {keep};"
+            ))
+            .unwrap();
+    }
+
+    #[test]
+    fn anchored_appends_keep_anchor_in_step() {
+        let (db, store) = anchored(4);
+        let log = AuditLog::new(db.conn());
+        let head = log.recent(1).unwrap().remove(0);
+        assert_eq!(
+            store.load().unwrap(),
+            Some(Anchor {
+                seq: 4,
+                hash: head.hash
+            })
+        );
+        assert_eq!(
+            log.verify_chain_anchored(&store).unwrap(),
+            AnchoredChainStatus::Valid {
+                records: 4,
+                anchored_seq: 4
+            }
+        );
+        // The plain verifier is unchanged.
+        assert_eq!(
+            log.verify_chain().unwrap(),
+            ChainStatus::Valid { records: 4 }
+        );
+    }
+
+    #[test]
+    fn fresh_empty_log_is_unanchored_until_first_anchored_append() {
+        let db = Database::open_in_memory().unwrap();
+        let store = MemoryAnchorStore::new();
+        let log = AuditLog::new(db.conn());
+        assert_eq!(
+            log.verify_chain_anchored(&store).unwrap(),
+            AnchoredChainStatus::Unanchored { records: 0 }
+        );
+        let r = log.append_anchored(&entry(1), &store).unwrap();
+        assert!(matches!(r.anchor, AnchorUpdate::Advanced));
+        assert!(log.verify_chain_anchored(&store).unwrap().is_valid());
+    }
+
+    #[test]
+    fn tail_truncation_is_detected() {
+        let (db, store) = anchored(5);
+        truncate_tail(&db, 3);
+        let log = AuditLog::new(db.conn());
+        // The bare chain still looks fine: this is exactly the K12 gap.
+        assert_eq!(
+            log.verify_chain().unwrap(),
+            ChainStatus::Valid { records: 3 }
+        );
+        assert_eq!(
+            log.verify_chain_anchored(&store).unwrap(),
+            AnchoredChainStatus::Truncated {
+                anchored_seq: 5,
+                last_seq: 3
+            }
+        );
+    }
+
+    #[test]
+    fn truncation_to_empty_is_detected() {
+        let (db, store) = anchored(2);
+        truncate_tail(&db, 0);
+        assert_eq!(
+            AuditLog::new(db.conn())
+                .verify_chain_anchored(&store)
+                .unwrap(),
+            AnchoredChainStatus::Truncated {
+                anchored_seq: 2,
+                last_seq: 0
+            }
+        );
+    }
+
+    #[test]
+    fn appending_after_truncation_does_not_reanchor() {
+        let (db, store) = anchored(5);
+        let before = store.load().unwrap();
+        truncate_tail(&db, 3);
+        let log = AuditLog::new(db.conn());
+        let r = log.append_anchored(&entry(10), &store).unwrap();
+        assert_eq!(r.record.seq, 4);
+        assert!(matches!(r.anchor, AnchorUpdate::Withheld));
+        assert_eq!(store.load().unwrap(), before);
+        assert_eq!(
+            log.verify_chain_anchored(&store).unwrap(),
+            AnchoredChainStatus::Truncated {
+                anchored_seq: 5,
+                last_seq: 4
+            }
+        );
+        // Growing past the anchored seq with different records is still caught.
+        for i in 11..=12 {
+            let r = log.append_anchored(&entry(i), &store).unwrap();
+            assert!(matches!(r.anchor, AnchorUpdate::Withheld));
+        }
+        assert_eq!(
+            log.verify_chain_anchored(&store).unwrap(),
+            AnchoredChainStatus::AnchorMismatch { at_seq: 5 }
+        );
+        assert_eq!(store.load().unwrap(), before);
+    }
+
+    #[test]
+    fn database_replaced_by_older_copy_is_detected() {
+        let (_live, store) = anchored(5);
+        // An older copy of the same database: identical first three records.
+        let old = Database::open_in_memory().unwrap();
+        let old_log = AuditLog::new(old.conn());
+        for i in 1..=3 {
+            old_log.append(&entry(i)).unwrap();
+        }
+        assert_eq!(
+            old_log.verify_chain_anchored(&store).unwrap(),
+            AnchoredChainStatus::Truncated {
+                anchored_seq: 5,
+                last_seq: 3
+            }
+        );
+    }
+
+    #[test]
+    fn database_replaced_by_rewritten_chain_is_detected() {
+        let (_live, store) = anchored(5);
+        // A forged database with the same length and a valid (re-hashed) chain.
+        let forged = Database::open_in_memory().unwrap();
+        let forged_log = AuditLog::new(forged.conn());
+        for i in 1..=6 {
+            let mut e = entry(i);
+            e.outcome = "nothing happened".into();
+            forged_log.append(&e).unwrap();
+        }
+        assert_eq!(
+            forged_log.verify_chain().unwrap(),
+            ChainStatus::Valid { records: 6 }
+        );
+        assert_eq!(
+            forged_log.verify_chain_anchored(&store).unwrap(),
+            AnchoredChainStatus::AnchorMismatch { at_seq: 5 }
+        );
+    }
+
+    #[test]
+    fn anchor_lagging_by_one_after_crash_still_verifies() {
+        let (db, store) = anchored(3);
+        let log = AuditLog::new(db.conn());
+        // Crash between SQLite commit and anchor write == plain append.
+        log.append(&entry(4)).unwrap();
+        assert_eq!(
+            log.verify_chain_anchored(&store).unwrap(),
+            AnchoredChainStatus::Valid {
+                records: 4,
+                anchored_seq: 3
+            }
+        );
+        // The next anchored append catches the anchor up.
+        let r = log.append_anchored(&entry(5), &store).unwrap();
+        assert!(matches!(r.anchor, AnchorUpdate::Advanced));
+        assert_eq!(
+            log.verify_chain_anchored(&store).unwrap(),
+            AnchoredChainStatus::Valid {
+                records: 5,
+                anchored_seq: 5
+            }
+        );
+    }
+
+    #[test]
+    fn anchor_store_failure_keeps_the_record() {
+        let db = Database::open_in_memory().unwrap();
+        let log = AuditLog::new(db.conn());
+        let r = log.append_anchored(&entry(1), &FailingStore).unwrap();
+        assert!(matches!(r.anchor, AnchorUpdate::Failed(_)));
+        let r = log.append_anchored(&entry(2), &UnreadableStore).unwrap();
+        assert!(matches!(r.anchor, AnchorUpdate::Failed(_)));
+        assert_eq!(log.count().unwrap(), 2);
+        assert!(log.verify_chain_anchored(&UnreadableStore).is_err());
+    }
+
+    #[test]
+    fn unanchored_legacy_log_is_reported_and_initialized() {
+        let db = Database::open_in_memory().unwrap();
+        let store = MemoryAnchorStore::new();
+        let log = AuditLog::new(db.conn());
+        for i in 1..=3 {
+            log.append(&entry(i)).unwrap();
+        }
+        assert_eq!(
+            log.verify_chain_anchored(&store).unwrap(),
+            AnchoredChainStatus::Unanchored { records: 3 }
+        );
+        // An anchored append does not silently adopt an unverified legacy head.
+        let r = log.append_anchored(&entry(4), &store).unwrap();
+        assert!(matches!(r.anchor, AnchorUpdate::Withheld));
+        assert_eq!(store.load().unwrap(), None);
+
+        assert_eq!(
+            log.initialize_anchor(&store).unwrap(),
+            AnchoredChainStatus::Valid {
+                records: 4,
+                anchored_seq: 4
+            }
+        );
+        assert_eq!(store.load().unwrap().map(|a| a.seq), Some(4));
+        // Idempotent once anchored.
+        assert_eq!(
+            log.initialize_anchor(&store).unwrap(),
+            AnchoredChainStatus::Valid {
+                records: 4,
+                anchored_seq: 4
+            }
+        );
+        let r = log.append_anchored(&entry(5), &store).unwrap();
+        assert!(matches!(r.anchor, AnchorUpdate::Advanced));
+    }
+
+    #[test]
+    fn initializing_an_empty_log_anchors_genesis() {
+        let db = Database::open_in_memory().unwrap();
+        let store = MemoryAnchorStore::new();
+        let log = AuditLog::new(db.conn());
+        assert_eq!(
+            log.initialize_anchor(&store).unwrap(),
+            AnchoredChainStatus::Valid {
+                records: 0,
+                anchored_seq: 0
+            }
+        );
+        assert_eq!(store.load().unwrap(), Some(Anchor::genesis()));
+        let r = log.append_anchored(&entry(1), &store).unwrap();
+        assert!(matches!(r.anchor, AnchorUpdate::Advanced));
+    }
+
+    #[test]
+    fn broken_chain_is_not_reanchored() {
+        let db = Database::open_in_memory().unwrap();
+        let store = MemoryAnchorStore::new();
+        let log = AuditLog::new(db.conn());
+        for i in 1..=3 {
+            log.append(&entry(i)).unwrap();
+        }
+        db.conn()
+            .execute_batch(
+                "DROP TRIGGER audit_log_no_update;
+                 UPDATE audit_log SET outcome = 'nothing happened' WHERE seq = 2;",
+            )
+            .unwrap();
+        assert_eq!(
+            log.initialize_anchor(&store).unwrap(),
+            AnchoredChainStatus::Broken { at_seq: 2 }
+        );
+        assert_eq!(store.load().unwrap(), None);
+    }
+
+    #[test]
+    fn truncated_chain_is_not_reanchored() {
+        let (db, store) = anchored(5);
+        let before = store.load().unwrap();
+        truncate_tail(&db, 2);
+        assert_eq!(
+            AuditLog::new(db.conn()).initialize_anchor(&store).unwrap(),
+            AnchoredChainStatus::Truncated {
+                anchored_seq: 5,
+                last_seq: 2
+            }
+        );
+        assert_eq!(store.load().unwrap(), before);
+    }
+
+    #[test]
+    fn anchor_encoding_round_trips_and_rejects_garbage() {
+        let a = Anchor {
+            seq: 42,
+            hash: "ab".repeat(32),
+        };
+        assert_eq!(Anchor::decode(&a.encode()).unwrap(), a);
+        assert_eq!(
+            Anchor::decode(&Anchor::genesis().encode()).unwrap(),
+            Anchor::genesis()
+        );
+        for bad in [
+            "",
+            "42",
+            "x:".to_owned().as_str(),
+            &format!("-1:{}", "ab".repeat(32)),
+            &format!("1:{}", "AB".repeat(32)),
+            &format!("1:{}", "ab".repeat(31)),
+            &format!("1:{}:", "ab".repeat(32)),
+        ] {
+            assert!(Anchor::decode(bad).is_err(), "{bad:?}");
+        }
     }
 }

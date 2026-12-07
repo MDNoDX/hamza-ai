@@ -2,6 +2,7 @@ import { EmptyState, Skeleton, StatusBadge } from "@hamza/ui";
 import { pickCapabilities, useCore } from "../core";
 import { CapabilityPanel } from "../components/CapabilityPanel";
 import { PlugIcon } from "../components/icons";
+import { useI18n } from "../i18n";
 import type { Destination } from "../navigation";
 import { combinedStatus, presentStatus } from "../status";
 
@@ -11,13 +12,14 @@ import { combinedStatus, presentStatus } from "../status";
  */
 export function DestinationPage({ destination }: { destination: Destination }) {
   const { state } = useCore();
+  const { t } = useI18n();
   return (
     <div className="stack">
-      <p className="page__lead">{destination.summary}</p>
-      <section aria-label="Status" aria-busy={state.kind === "loading" || undefined}>
+      <p className="page__lead">{t(`destinations.${destination.id}.summary`)}</p>
+      <section aria-label={t("destinationPage.status")} aria-busy={state.kind === "loading" || undefined}>
         {state.kind === "loading" ? (
           <>
-            <span className="sr-only">Loading status…</span>
+            <span className="sr-only">{t("destinationPage.loading")}</span>
             <Skeleton height="120px" />
           </>
         ) : (
@@ -31,10 +33,18 @@ export function DestinationPage({ destination }: { destination: Destination }) {
 
 function DestinationStatus({ destination }: { destination: Destination }) {
   const { state } = useCore();
+  const i18n = useI18n();
+  const { t } = i18n;
+  const name = t(`destinations.${destination.id}.title`);
   if (state.kind !== "ready") {
     return (
-      <EmptyState title="Status unknown" icon={<PlugIcon size={18} />} level={2} footer={<StatusBadge tone="missing" label="Not connected" />}>
-        <p>Without the HAMZA core this window cannot tell what {destination.title} can do. Nothing here works yet.</p>
+      <EmptyState
+        title={t("destinationPage.unknownTitle")}
+        icon={<PlugIcon size={18} />}
+        level={2}
+        footer={<StatusBadge tone="missing" label={t("status.missing")} />}
+      >
+        <p>{t("destinationPage.unknownBody", { name })}</p>
       </EmptyState>
     );
   }
@@ -42,28 +52,34 @@ function DestinationStatus({ destination }: { destination: Destination }) {
   const status = combinedStatus(found.map((c) => c.status));
   if (!status) {
     return (
-      <EmptyState title="Not registered" icon={<PlugIcon size={18} />} level={2} footer={<StatusBadge tone="neutral" label="Not registered" />}>
-        <p>No capability for {destination.title} is registered in this build.</p>
+      <EmptyState
+        title={t("destinationPage.notRegisteredTitle")}
+        icon={<PlugIcon size={18} />}
+        level={2}
+        footer={<StatusBadge tone="neutral" label={t("common.notRegistered")} />}
+      >
+        <p>{t("destinationPage.notRegisteredBody", { name })}</p>
       </EmptyState>
     );
   }
-  const s = presentStatus(status);
+  const owner = found.find((c) => c.status === status) ?? null;
+  const s = presentStatus(status, owner, i18n);
   const title =
     status.status === "available"
-      ? `${destination.title} has a working capability`
+      ? t("destinationPage.availableTitle", { name })
       : status.status === "planned"
-        ? `${destination.title} is planned for Phase ${status.phase}`
+        ? t("destinationPage.plannedTitle", { name, phase: status.phase })
         : status.status === "missing"
-          ? `${destination.title} is not connected`
-          : `${destination.title} is unavailable`;
+          ? t("destinationPage.missingTitle", { name })
+          : t("destinationPage.blockedTitle", { name });
   const body =
     status.status === "available"
-      ? "The registry reports a capability here as available. Its screen arrives with the feature's phase."
+      ? t("destinationPage.availableBody")
       : status.status === "planned"
-        ? "It is not built yet. This page will fill in when the registry marks it available — until then nothing here pretends to work."
+        ? t("destinationPage.plannedBody")
         : status.status === "missing"
-          ? "Something it depends on is missing on this Mac."
-          : "It will not be offered on this hardware or license.";
+          ? t("destinationPage.missingBody")
+          : t("destinationPage.blockedBody");
   return (
     <EmptyState title={title} icon={<PlugIcon size={18} />} level={2} footer={<StatusBadge tone={s.tone} label={s.label} />}>
       <p>{body}</p>

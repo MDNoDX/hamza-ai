@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { en, uz } from "./i18n";
 import { ALL_DESTINATIONS, DESTINATIONS, SECTIONS, isDestinationId, sectionOf } from "./navigation";
 
 const catalog = readFileSync(
@@ -14,7 +15,11 @@ const registryIds = new Set(
 
 describe("navigation model", () => {
   it("has the 7 primary sections in rail order", () => {
-    expect(SECTIONS.map((s) => s.title)).toEqual(["Home", "Ask", "Tasks", "Studio", "Mac", "Projects", "Settings"]);
+    expect(SECTIONS.map((s) => s.id)).toEqual(["home", "ask", "tasks", "studio", "mac", "projects", "settings"]);
+    for (const s of SECTIONS) {
+      expect(uz.nav.sections[s.id]).toBeTruthy();
+      expect(en.nav.sections[s.id]).toBeTruthy();
+    }
   });
 
   it("covers the 23 destinations from spec §45 exactly once each", () => {
@@ -22,13 +27,11 @@ describe("navigation model", () => {
     const inSections = SECTIONS.flatMap((s) => s.destinations);
     expect(new Set(inSections).size).toBe(23);
     expect(inSections.sort()).toEqual(ALL_DESTINATIONS.map((d) => d.id).sort());
-    expect(ALL_DESTINATIONS.map((d) => d.title).sort()).toEqual(
-      [
-        "Home", "Ask HAMZA", "Live Voice", "Mac Control", "Storage", "Files", "Applications", "Browser",
-        "Creative Studio", "Image", "GIF", "Video", "Audio", "Documents", "Projects", "Research",
-        "Integrations", "Tasks", "Memory", "Skills", "Activity", "AI Models", "Settings",
-      ].sort(),
-    );
+    // Every destination has a title and summary in both languages.
+    for (const d of ALL_DESTINATIONS) {
+      expect(uz.destinations[d.id].title).toBeTruthy();
+      expect(en.destinations[d.id].summary).toBeTruthy();
+    }
   });
 
   it("puts each destination in the section it declares", () => {

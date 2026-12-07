@@ -1,5 +1,6 @@
 import { Button } from "@hamza/ui";
 import { useId, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useI18n } from "../i18n";
 import { SendIcon } from "../components/icons";
 
 export interface ComposerProps {
@@ -11,6 +12,7 @@ export interface ComposerProps {
 }
 
 export function Composer({ onSend, disabledReason, busy = false }: ComposerProps) {
+  const { t } = useI18n();
   const [text, setText] = useState("");
   const reasonId = useId();
   const canSend = Boolean(onSend) && !busy && text.trim().length > 0;
@@ -30,15 +32,15 @@ export function Composer({ onSend, disabledReason, busy = false }: ComposerProps
   };
 
   return (
-    <form className="composer" onSubmit={submit} aria-label="Message HAMZA">
+    <form className="composer" onSubmit={submit} aria-label={t("composer.formLabel")}>
       <label className="sr-only" htmlFor={`${reasonId}-input`}>
-        Message
+        {t("composer.inputLabel")}
       </label>
       <textarea
         id={`${reasonId}-input`}
         className="composer__input"
         rows={1}
-        placeholder="Ask HAMZA anything…"
+        placeholder={t("composer.placeholder")}
         value={text}
         onChange={(e) => setText(e.target.value)}
         onKeyDown={onKeyDown}
@@ -50,9 +52,9 @@ export function Composer({ onSend, disabledReason, busy = false }: ComposerProps
             {disabledReason}
           </p>
         ) : (
-          <p className="composer__hint">Enter to send · Shift+Enter for a new line</p>
+          <p className="composer__hint">{t("composer.hint")}</p>
         )}
-        <Button type="submit" variant="primary" size="sm" disabled={!canSend} aria-label="Send message">
+        <Button type="submit" variant="primary" size="sm" disabled={!canSend} aria-label={t("composer.sendAria")}>
           <SendIcon size={16} />
         </Button>
       </div>

@@ -1,13 +1,13 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { formatClock, formatLongDate, greeting, timeZoneLabel, useNow } from "./clock";
+import { formatClock, formatLongDate, greetingPeriod, timeZoneLabel, useNow } from "./clock";
 
-describe("greeting", () => {
+describe("greetingPeriod", () => {
   it("follows the hour of day", () => {
-    expect(greeting(3)).toBe("Good night");
-    expect(greeting(9)).toBe("Good morning");
-    expect(greeting(14)).toBe("Good afternoon");
-    expect(greeting(21)).toBe("Good evening");
+    expect(greetingPeriod(3)).toBe("night");
+    expect(greetingPeriod(9)).toBe("morning");
+    expect(greetingPeriod(14)).toBe("afternoon");
+    expect(greetingPeriod(21)).toBe("evening");
   });
 });
 

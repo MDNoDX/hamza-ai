@@ -1,5 +1,6 @@
 import { AppShell } from "./components/AppShell";
 import { CoreProvider } from "./core";
+import { I18nProvider } from "./i18n";
 import { DESTINATIONS, type DestinationId } from "./navigation";
 import { ActivityPage } from "./pages/ActivityPage";
 import { AskPage } from "./pages/AskPage";
@@ -26,10 +27,12 @@ function Page({ route }: { route: DestinationId }) {
 export function App() {
   const [route, navigate] = useRoute();
   return (
-    <CoreProvider>
-      <AppShell route={route} navigate={navigate}>
-        <Page route={route} />
-      </AppShell>
-    </CoreProvider>
+    <I18nProvider>
+      <CoreProvider>
+        <AppShell route={route} navigate={navigate}>
+          <Page route={route} />
+        </AppShell>
+      </CoreProvider>
+    </I18nProvider>
   );
 }

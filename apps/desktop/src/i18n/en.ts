@@ -1,0 +1,426 @@
+import type { Messages } from "./types";
+
+/** English catalog. Typed to the shape of `uz.ts`: a missing or extra key is a compile error. */
+export const en: Messages = {
+  common: {
+    loading: "Loading…",
+    notRegistered: "Not registered",
+    unknownError: "unknown error",
+  },
+
+  nav: {
+    skipLink: "Skip to content",
+    primary: "Primary",
+    brandHome: "HAMZA home",
+    sectionPages: "{section} pages",
+    shortcut: "{section} (⌘{n})",
+    sections: {
+      home: "Home",
+      ask: "Ask",
+      tasks: "Tasks",
+      studio: "Studio",
+      mac: "Mac",
+      projects: "Projects",
+      settings: "Settings",
+    },
+  },
+
+  destinations: {
+    home: { title: "Home", summary: "Your Mac and HAMZA at a glance — real data only." },
+    activity: { title: "Activity", summary: "Every action HAMZA records in its append-only audit log." },
+    ask: {
+      title: "Ask HAMZA",
+      summary: "Talk to a cloud or local model, with approvals for anything that acts.",
+    },
+    voice: { title: "Live Voice", summary: "Hands-free conversation with push-to-talk and barge-in." },
+    research: { title: "Research", summary: "Web research that opens real pages and cites them." },
+    memory: {
+      title: "Memory",
+      summary: "What HAMZA remembers about you and your projects — viewable and editable.",
+    },
+    tasks: { title: "Tasks", summary: "Running and queued jobs with progress and cancel." },
+    studio: { title: "Creative Studio", summary: "One place for image, GIF, video, audio and document work." },
+    image: { title: "Image", summary: "Local image generation and editing within the memory budget." },
+    gif: { title: "GIF", summary: "GIFs from video with exact size, frame rate and loop targets." },
+    video: { title: "Video", summary: "Transcripts, chapters and subtitles for your videos." },
+    audio: { title: "Audio", summary: "Recording, cleanup, loudness and text-to-speech." },
+    documents: { title: "Documents", summary: "PDF, Word, Excel and PowerPoint files, checked after rendering." },
+    mac: { title: "Mac Control", summary: "Live system metrics and app control through the native helper." },
+    storage: { title: "Storage", summary: "See what uses disk space and clean up reversibly." },
+    files: { title: "Files", summary: "Find and organise files without silent deletes." },
+    apps: { title: "Applications", summary: "Open, quit and inspect installed apps." },
+    browser: { title: "Browser", summary: "An automated browser that treats every page as untrusted data." },
+    projects: { title: "Projects", summary: "Your creative projects, kept non-destructive." },
+    settings: { title: "Settings", summary: "This build, its data folder and your interface preferences." },
+    models: { title: "AI Models", summary: "Cloud providers and local models with size, RAM and license." },
+    integrations: { title: "Integrations", summary: "Connected accounts with minimal scopes and one-click revoke." },
+    skills: { title: "Skills", summary: "Installed skills; generated ones run only after your approval." },
+  },
+
+  core: {
+    connecting: "Connecting…",
+    connected: "Core connected",
+    notConnected: "Core not connected",
+    error: "Core error",
+    refreshAria: "Refresh core status",
+    refresh: "Refresh",
+  },
+
+  coreNotice: {
+    notConnectedTitle: "Core not connected",
+    notConnectedBody:
+      "This window is running outside the HAMZA app, so there is no core to ask about {subject}. Start it with {command}.",
+    errorTitle: "Core error",
+    errorBadge: "Error",
+    subjects: {
+      capabilities: "capabilities",
+      auditLog: "the audit log",
+      thisBuild: "this build",
+      macMetrics: "Mac metrics",
+      activity: "activity",
+      roadmap: "the roadmap",
+      chat: "chat",
+    },
+  },
+
+  status: {
+    available: "Available",
+    missing: "Not connected",
+    planned: "Planned · Phase {phase}",
+    plannedShort: "Planned",
+    blocked: "Unavailable",
+    needs: "Needs {list}",
+  },
+
+  risk: {
+    READ_ONLY: "Read-only",
+    LOW: "Low risk",
+    MODIFYING: "Modifies data",
+    HIGH_IMPACT: "High impact",
+  },
+
+  network: {
+    offline: "Works offline",
+    optional: "Network optional",
+    required: "Needs network",
+  },
+
+  dependency: {
+    binary: "{name} program",
+    api_key: "{provider} API key",
+    worker: "{name} worker",
+    permission: "{name} permission",
+    model: "{id} model",
+  },
+
+  capabilities: {
+    core: {
+      audit: {
+        title: "Audit log",
+        description: "Append-only record of every action HAMZA takes, with hash-chain verification.",
+      },
+    },
+    chat: {
+      cloud: { title: "Cloud chat", description: "Chat with a cloud model using your own API key." },
+      local: { title: "Local chat", description: "Chat with a local model through Ollama." },
+    },
+    system: {
+      metrics: { title: "Mac metrics", description: "CPU, memory pressure, swap, disk and battery." },
+      time: { title: "Current time", description: "Current time and app info." },
+    },
+    storage: {
+      scan: { title: "Storage scan", description: "Find what uses disk space." },
+      cleanup: {
+        title: "Storage cleanup",
+        description: "Move approved items to Trash or quarantine, with restore.",
+      },
+    },
+    browser: {
+      research: { title: "Web research", description: "Search and read pages, report with citations." },
+    },
+    media: {
+      gif: { title: "GIF Studio", description: "Make GIFs from video with size/fps/loop targets." },
+    },
+    video: {
+      generate: {
+        title: "Local video generation",
+        description: "Text/image-to-video generation on this Mac.",
+        reason: "Not usable within 16 GB of unified memory.",
+      },
+      subtitles: {
+        title: "Transcripts and subtitles",
+        description: "Transcribe video, edit subtitles and export or burn them in.",
+      },
+    },
+    tasks: {
+      queue: {
+        title: "Task queue",
+        description: "Background jobs with progress, cancellation and resource limits.",
+      },
+    },
+    mac: {
+      apps: { title: "Applications", description: "List, open and quit apps through the native helper." },
+    },
+    projects: {
+      creative: {
+        title: "Creative projects",
+        description: "Non-destructive project files that reference your originals.",
+      },
+    },
+    image: {
+      generate: {
+        title: "Local image generation",
+        description: "Generate and edit images on this Mac within the memory budget.",
+      },
+    },
+    models: {
+      manage: {
+        title: "Model manager",
+        description: "Download local models after consent, showing size, RAM and license.",
+      },
+    },
+    audio: {
+      process: { title: "Audio tools", description: "Record, denoise, normalize and speak text aloud." },
+    },
+    voice: {
+      live: { title: "Live voice", description: "Push-to-talk conversation with barge-in." },
+    },
+    documents: {
+      office: { title: "Documents", description: "Read and produce PDF, DOCX, XLSX and PPTX files." },
+    },
+    memory: {
+      manage: { title: "Memory", description: "View, edit and export what HAMZA remembers." },
+    },
+    skills: {
+      manage: {
+        title: "Skills",
+        description: "Load skills and activate generated ones only after approval.",
+      },
+    },
+    integrations: {
+      connect: {
+        title: "Integrations",
+        description: "Connect accounts with minimal scopes; revoke at any time.",
+      },
+    },
+    notes: {
+      create: { title: "Create note", description: "Create a note in HAMZA's workspace folder." },
+    },
+  },
+
+  errors: {
+    provider_auth: "The provider rejected the key. Check your API key in Settings and enter it again.",
+    rate_limited: "The provider is temporarily limiting requests. Wait a moment and try again.",
+    network: "Could not reach the network. Check your internet connection and try again.",
+    timeout: "The reply did not arrive in time. Try again or pick another model.",
+    cancelled: "The action was cancelled. Start it again if you still need it.",
+    invalid_request: "The request was malformed. Change the text and send it again.",
+    model_not_found: "The selected model was not found. Pick another model in Settings.",
+    provider_unavailable: "The provider is down right now. Try again shortly or use another provider.",
+    bad_response: "The provider sent a reply HAMZA could not read. Try again.",
+    policy_denied: "The safety policy did not allow this action. Nothing was changed.",
+    approval_denied: "The action was not approved, so it did not run.",
+    tool_failed: "The tool could not finish. See the details on the Activity page.",
+    tool_timeout: "The tool ran too long and was stopped. Try again.",
+    invalid_plan: "The plan turned out to be invalid and did not run. Try rephrasing the request.",
+    budget_exceeded: "The spending limit was reached. Raise the limit in Settings or try later.",
+    no_eligible_model: "No suitable model for this task. Connect a provider or a local model in Settings.",
+    keychain: "Keychain failed. Check the macOS permission and try again.",
+    internal: "An internal error occurred. Restart the app; if it repeats, check the Activity page.",
+    unknown: "Unknown error. Try again.",
+  },
+
+  audit: {
+    listLabel: "Audit records",
+    decision: "decision: {decision}",
+    chain: {
+      valid: "Chain verified",
+      broken: "Chain broken at #{seq}",
+      truncated: "Chain truncated: {anchored} records expected, {last} found",
+      anchor_mismatch: "Record #{seq} does not match the Keychain anchor",
+      anchor_missing: "Keychain anchor missing ({records} records)",
+      anchor_unavailable: "Chain verified, but the Keychain anchor could not be read",
+    },
+  },
+
+  clock: {
+    greeting: {
+      night: "Good night",
+      morning: "Good morning",
+      afternoon: "Good afternoon",
+      evening: "Good evening",
+    },
+    zoneSource: "{zone} · from your Mac's clock",
+  },
+
+  home: {
+    hero: {
+      facts: "This build",
+      build: "Build",
+      database: "Database",
+      databaseValue: "Schema v{schema} · {journal} · {fts}",
+      ftsOn: "FTS5",
+      ftsOff: "no FTS5",
+      auditChain: "Audit chain",
+      core: "Core",
+      coreConnecting: "Connecting…",
+      coreError: "Error — see below",
+      coreNotConnected: "Not connected",
+    },
+    capabilities: {
+      title: "Capabilities",
+      description: "Counted from the capability registry. Nothing is shown as working until it is.",
+      loading: "Loading capabilities…",
+      ofTotal: "of {total} available",
+      meterItem: "{value} {label}",
+      workingNow: "Working now",
+      registryLink: "Full registry in Settings",
+    },
+    metrics: {
+      title: "Mac metrics",
+      loading: "Loading metrics status…",
+      notRegisteredBody: "This build's registry has no metrics capability.",
+      availableTitle: "Metrics capability is available",
+      availableBody: "This screen does not read metrics yet.",
+      notConnectedTitle: "Not connected yet",
+      notConnectedBody: "{description} HAMZA does not measure these yet, so no numbers are shown.",
+    },
+    activity: {
+      title: "Recent activity",
+      loading: "Loading activity…",
+      records: {
+        one: "{count} append-only record",
+        other: "{count} append-only records",
+      },
+      emptyTitle: "No activity yet",
+      emptyBody: "Actions HAMZA takes will be recorded here.",
+      open: "Open activity",
+    },
+    roadmap: {
+      title: "Coming next",
+      description: "Planned capabilities by roadmap phase, as the registry reports them.",
+      loading: "Loading roadmap…",
+      nothing: "Nothing is planned in this build's registry.",
+      phase: "Phase {phase}",
+    },
+  },
+
+  activity: {
+    lead: "Every action HAMZA records in its append-only, hash-chained audit log.",
+    title: "Audit log",
+    summary: {
+      one: "{count} record in total · showing the {recent} most recent",
+      other: "{count} records in total · showing the {recent} most recent",
+    },
+    loading: "Loading audit log…",
+    emptyTitle: "No activity yet",
+    emptyBody: "Actions HAMZA takes will be recorded here.",
+  },
+
+  ask: {
+    checking: "Checking chat status…",
+    noCore: "Not connected: the HAMZA core is not available in this window.",
+    noChat: "Not connected: no chat capability is registered in this build.",
+    notConnectedYet: "Not connected yet — {parts}.",
+    part: "{title}: {status}",
+    welcomeTitle: "Chat is not connected yet",
+    welcomeLead:
+      "This is where you will talk to HAMZA. No model is wired up in this build, so nothing you type is sent anywhere.",
+    loading: "Loading chat status…",
+    approvalsTitle: "Approvals before actions",
+    approvalsBody:
+      "When HAMZA wants to change something on your Mac, it will stop and show an approval card with the exact preview, the risk level and whether it can be undone. Nothing runs until you approve it.",
+  },
+
+  composer: {
+    formLabel: "Message HAMZA",
+    inputLabel: "Message",
+    placeholder: "Ask HAMZA anything…",
+    hint: "Enter to send · Shift+Enter for a new line",
+    sendAria: "Send message",
+  },
+
+  messages: {
+    listLabel: "Conversation",
+    you: "You",
+    assistant: "HAMZA",
+    said: "{who} said",
+    replying: "HAMZA is replying…",
+    failed: "Reply failed: {error}",
+    stopped: "Stopped.",
+  },
+
+  approval: {
+    needed: "Approval needed",
+    previewLabel: "Exact preview",
+    reversible: "Can be undone",
+    irreversible: "Cannot be undone",
+    deny: "Deny",
+    approveOnce: "Approve once",
+  },
+
+  destinationPage: {
+    status: "Status",
+    loading: "Loading status…",
+    unknownTitle: "Status unknown",
+    unknownBody:
+      "Without the HAMZA core this window cannot tell what {name} can do. Nothing here works yet.",
+    notRegisteredTitle: "Not registered",
+    notRegisteredBody: "No capability for {name} is registered in this build.",
+    availableTitle: "{name} has a working capability",
+    availableBody: "The registry reports a capability here as available. Its screen arrives with the feature's phase.",
+    plannedTitle: "{name} is planned for Phase {phase}",
+    plannedBody:
+      "It is not built yet. This page will fill in when the registry marks it available — until then nothing here pretends to work.",
+    missingTitle: "{name} is not connected",
+    missingBody: "Something it depends on is missing on this Mac.",
+    blockedTitle: "{name} is unavailable",
+    blockedBody: "It will not be offered on this hardware or license.",
+    panelTitle: "What powers this",
+    panelDescription: "Live status from HAMZA's capability registry.",
+    panelLoading: "Loading capability status…",
+    panelUnregistered: "The registry in this build has no entry for this capability.",
+  },
+
+  settings: {
+    build: {
+      title: "This build",
+      loading: "Loading build info…",
+      app: "App",
+      schema: "Database schema",
+      journal: "Journal mode",
+      fts: "Full-text search",
+      ftsOn: "FTS5 available",
+      ftsOff: "FTS5 missing",
+      dataDir: "Data folder",
+    },
+    registry: {
+      title: "Capability registry",
+      description: "Every capability this build knows about, with its live status.",
+      loading: "Loading registry…",
+      listLabel: "All capabilities",
+    },
+    motion: {
+      title: "Motion",
+      description: "Stored on this Mac only, in the interface.",
+      legend: "Motion preference",
+      systemLabel: "Follow macOS",
+      systemHintReduced: "macOS currently asks to reduce motion.",
+      systemHintAllowed: "macOS currently allows motion.",
+      reduceLabel: "Reduce motion",
+      reduceHint: "Turn off animation in HAMZA regardless of macOS.",
+    },
+    keyboard: {
+      title: "Keyboard",
+      moveBetween: "Move between sections in the sidebar",
+    },
+  },
+
+  language: {
+    title: "Language / Til",
+    description: "The interface language is stored on this Mac and changes immediately.",
+    legend: "Interface language",
+    uz: "Oʻzbekcha",
+    en: "English",
+  },
+};

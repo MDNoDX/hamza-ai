@@ -3,39 +3,38 @@ import { useCore } from "../core";
 import { AuditList } from "../components/AuditList";
 import { CapabilityPanel } from "../components/CapabilityPanel";
 import { CoreNotice } from "../components/CoreNotice";
+import { useI18n } from "../i18n";
+import { presentChain } from "../status";
 
 export function ActivityPage() {
   const { state } = useCore();
+  const i18n = useI18n();
+  const { t, plural } = i18n;
   const audit = state.kind === "ready" ? state.audit : null;
   return (
     <div className="stack">
-      <p className="page__lead">Every action HAMZA records in its append-only, hash-chained audit log.</p>
+      <p className="page__lead">{t("activity.lead")}</p>
       <Card
-        title="Audit log"
+        title={t("activity.title")}
         {...(audit
           ? {
-              description: `${audit.records} ${audit.records === 1 ? "record" : "records"} in total · showing the ${audit.recent.length} most recent`,
-              aside: (
-                <StatusBadge
-                  tone={audit.chain.state === "valid" ? "available" : "blocked"}
-                  label={audit.chain.state === "valid" ? "Chain verified" : `Chain broken at #${audit.chain.at_seq}`}
-                />
-              ),
+              description: plural("activity.summary", audit.records, { recent: audit.recent.length }),
+              aside: <StatusBadge {...presentChain(audit.chain, i18n)} />,
             }
           : {})}
         busy={state.kind === "loading"}
       >
         {state.kind === "loading" && (
           <>
-            <span className="sr-only">Loading audit log…</span>
+            <span className="sr-only">{t("activity.loading")}</span>
             <Skeleton lines={6} />
           </>
         )}
-        <CoreNotice state={state} subject="the audit log" />
+        <CoreNotice state={state} subject="auditLog" />
         {audit &&
           (audit.recent.length === 0 ? (
-            <EmptyState title="No activity yet">
-              <p>Actions HAMZA takes will be recorded here.</p>
+            <EmptyState title={t("activity.emptyTitle")}>
+              <p>{t("activity.emptyBody")}</p>
             </EmptyState>
           ) : (
             <AuditList records={audit.recent} maxHeight={520} />

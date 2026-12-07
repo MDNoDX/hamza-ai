@@ -2,75 +2,110 @@ import { Card, Skeleton } from "@hamza/ui";
 import { useCore } from "../core";
 import { CapabilityList } from "../components/CapabilityList";
 import { CoreNotice } from "../components/CoreNotice";
+import { LOCALES, useI18n } from "../i18n";
 import { SECTIONS } from "../navigation";
 import { useMotion, type MotionPreference } from "../motion";
 
 export function SettingsPage() {
   const { state } = useCore();
+  const { t } = useI18n();
   return (
     <div className="settings">
-      <Card title="This build" busy={state.kind === "loading"}>
+      <Card title={t("settings.build.title")} busy={state.kind === "loading"}>
         {state.kind === "loading" && (
           <>
-            <span className="sr-only">Loading build info…</span>
+            <span className="sr-only">{t("settings.build.loading")}</span>
             <Skeleton lines={4} />
           </>
         )}
-        <CoreNotice state={state} subject="this build" />
+        <CoreNotice state={state} subject="thisBuild" />
         {state.kind === "ready" && (
           <dl className="facts">
-            <dt>App</dt>
+            <dt>{t("settings.build.app")}</dt>
             <dd>
               {state.info.name} {state.info.version}
             </dd>
-            <dt>Database schema</dt>
-            <dd>v{state.info.schemaVersion}</dd>
-            <dt>Journal mode</dt>
+            <dt>{t("settings.build.schema")}</dt>
+            <dd>{`v${state.info.schemaVersion}`}</dd>
+            <dt>{t("settings.build.journal")}</dt>
             <dd>{state.info.journalMode.toUpperCase()}</dd>
-            <dt>Full-text search</dt>
-            <dd>{state.info.fts5 ? "FTS5 available" : "FTS5 missing"}</dd>
-            <dt>Data folder</dt>
+            <dt>{t("settings.build.fts")}</dt>
+            <dd>{state.info.fts5 ? t("settings.build.ftsOn") : t("settings.build.ftsOff")}</dd>
+            <dt>{t("settings.build.dataDir")}</dt>
             <dd>
               <code>{state.info.dataDir}</code>
             </dd>
           </dl>
         )}
       </Card>
+      <LanguageCard />
       <MotionCard />
       <ShortcutsCard />
       <Card
-        title="Capability registry"
-        description="Every capability this build knows about, with its live status."
+        title={t("settings.registry.title")}
+        description={t("settings.registry.description")}
         busy={state.kind === "loading"}
         className="settings__wide"
       >
         {state.kind === "loading" && (
           <>
-            <span className="sr-only">Loading registry…</span>
+            <span className="sr-only">{t("settings.registry.loading")}</span>
             <Skeleton lines={6} />
           </>
         )}
         <CoreNotice state={state} subject="capabilities" />
-        {state.kind === "ready" && <CapabilityList capabilities={state.capabilities} label="All capabilities" className="settings__registry" />}
+        {state.kind === "ready" && (
+          <CapabilityList
+            capabilities={state.capabilities}
+            label={t("settings.registry.listLabel")}
+            className="settings__registry"
+          />
+        )}
       </Card>
     </div>
   );
 }
 
+function LanguageCard() {
+  const { t, locale, setLocale } = useI18n();
+  return (
+    <Card title={t("language.title")} description={t("language.description")}>
+      <fieldset className="radio-group">
+        <legend className="sr-only">{t("language.legend")}</legend>
+        {LOCALES.map((value) => (
+          <label key={value} className="radio">
+            <input
+              type="radio"
+              name="locale"
+              value={value}
+              checked={locale === value}
+              onChange={() => setLocale(value)}
+            />
+            <span>
+              <span className="radio__label">{t(`language.${value}`)}</span>
+            </span>
+          </label>
+        ))}
+      </fieldset>
+    </Card>
+  );
+}
+
 function MotionCard() {
+  const { t } = useI18n();
   const { preference, setPreference, systemReduced } = useMotion();
   const options: { value: MotionPreference; label: string; hint: string }[] = [
     {
       value: "system",
-      label: "Follow macOS",
-      hint: systemReduced ? "macOS currently asks to reduce motion." : "macOS currently allows motion.",
+      label: t("settings.motion.systemLabel"),
+      hint: systemReduced ? t("settings.motion.systemHintReduced") : t("settings.motion.systemHintAllowed"),
     },
-    { value: "reduce", label: "Reduce motion", hint: "Turn off animation in HAMZA regardless of macOS." },
+    { value: "reduce", label: t("settings.motion.reduceLabel"), hint: t("settings.motion.reduceHint") },
   ];
   return (
-    <Card title="Motion" description="Stored on this Mac only, in the interface.">
+    <Card title={t("settings.motion.title")} description={t("settings.motion.description")}>
       <fieldset className="radio-group">
-        <legend className="sr-only">Motion preference</legend>
+        <legend className="sr-only">{t("settings.motion.legend")}</legend>
         {options.map((o) => (
           <label key={o.value} className="radio">
             <input
@@ -92,8 +127,9 @@ function MotionCard() {
 }
 
 function ShortcutsCard() {
+  const { t } = useI18n();
   return (
-    <Card title="Keyboard">
+    <Card title={t("settings.keyboard.title")}>
       <dl className="facts">
         {SECTIONS.map((s, i) => (
           <div key={s.id} className="facts__row">
@@ -101,7 +137,7 @@ function ShortcutsCard() {
               <kbd>⌘</kbd>
               <kbd>{i + 1}</kbd>
             </dt>
-            <dd>{s.title}</dd>
+            <dd>{t(`nav.sections.${s.id}`)}</dd>
           </div>
         ))}
         <div className="facts__row">
@@ -109,7 +145,7 @@ function ShortcutsCard() {
             <kbd>↑</kbd>
             <kbd>↓</kbd>
           </dt>
-          <dd>Move between sections in the sidebar</dd>
+          <dd>{t("settings.keyboard.moveBetween")}</dd>
         </div>
       </dl>
     </Card>

@@ -1,5 +1,6 @@
 import type { StatusTone } from "@hamza/ui";
-import type { CapabilityStatusView } from "@hamza/ipc-types";
+import type { CapabilityStatusView, ChainView, DependencyView } from "@hamza/ipc-types";
+import type { I18n } from "./i18n";
 
 export interface StatusPresentation {
   tone: StatusTone;
@@ -8,25 +9,52 @@ export interface StatusPresentation {
   detail: string | null;
 }
 
-function missingDetail(missing: string[]): string | null {
-  return missing.length > 0 ? `Needs ${missing.join(", ")}` : null;
+function missingDetail(missing: readonly DependencyView[], i18n: I18n): string | null {
+  if (missing.length === 0) return null;
+  return i18n.t("status.needs", { list: missing.map((d) => i18n.formatDependency(d)).join(", ") });
 }
 
 /** Map a registry status to what the UI may show. Never claims more than the registry. */
-export function presentStatus(status: CapabilityStatusView): StatusPresentation {
+export function presentStatus(status: CapabilityStatusView, cap: { id: string } | null, i18n: I18n): StatusPresentation {
   switch (status.status) {
     case "available":
-      return { tone: "available", label: "Available", detail: null };
+      return { tone: "available", label: i18n.t("status.available"), detail: null };
     case "missing":
-      return { tone: "missing", label: "Not connected", detail: missingDetail(status.missing) };
+      return { tone: "missing", label: i18n.t("status.missing"), detail: missingDetail(status.missing, i18n) };
     case "planned":
       return {
         tone: "planned",
-        label: `Planned · Phase ${status.phase}`,
-        detail: missingDetail(status.missing),
+        label: i18n.t("status.planned", { phase: status.phase }),
+        detail: missingDetail(status.missing, i18n),
       };
     case "blocked":
-      return { tone: "blocked", label: "Unavailable", detail: status.reason };
+      return {
+        tone: "blocked",
+        label: i18n.t("status.blocked"),
+        detail: cap ? i18n.blockedReason(cap.id, status.reason) : status.reason,
+      };
+  }
+}
+
+/** Audit chain integrity: only `valid` is presented as healthy. */
+export function presentChain(chain: ChainView, i18n: I18n): { tone: StatusTone; label: string } {
+  const { t } = i18n;
+  switch (chain.state) {
+    case "valid":
+      return { tone: "available", label: t("audit.chain.valid") };
+    case "broken":
+      return { tone: "blocked", label: t("audit.chain.broken", { seq: chain.at_seq }) };
+    case "truncated":
+      return {
+        tone: "blocked",
+        label: t("audit.chain.truncated", { anchored: chain.anchored_seq, last: chain.last_seq }),
+      };
+    case "anchor_mismatch":
+      return { tone: "blocked", label: t("audit.chain.anchor_mismatch", { seq: chain.at_seq }) };
+    case "anchor_missing":
+      return { tone: "blocked", label: t("audit.chain.anchor_missing", { records: chain.records }) };
+    case "anchor_unavailable":
+      return { tone: "missing", label: t("audit.chain.anchor_unavailable") };
   }
 }
 
@@ -78,15 +106,10 @@ export function combinedStatus(statuses: readonly CapabilityStatusView[]): Capab
   return statuses[0] ?? null;
 }
 
-export const RISK_LABEL: Record<string, string> = {
-  READ_ONLY: "Read-only",
-  LOW: "Low risk",
-  MODIFYING: "Modifies data",
-  HIGH_IMPACT: "High impact",
-};
+export function riskLabel(risk: string, i18n: I18n): string {
+  return i18n.tryT(`risk.${risk}`) ?? risk;
+}
 
-export const NETWORK_LABEL: Record<string, string> = {
-  offline: "Works offline",
-  optional: "Network optional",
-  required: "Needs network",
-};
+export function networkLabel(network: string, i18n: I18n): string {
+  return i18n.tryT(`network.${network}`) ?? network;
+}

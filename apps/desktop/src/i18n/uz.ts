@@ -1,0 +1,457 @@
+/**
+ * Uzbek (Latin) catalog — the SOURCE OF TRUTH for message keys. `en.ts` must have the same shape.
+ *
+ * Orthography: modern Uzbek Latin. Use oʻ / gʻ with U+02BB (ʻ) and the tutuq belgisi ʼ (U+02BC),
+ * e.g. "maʼlumot", "oʻchirish", "gʻoya". Never ASCII ' or ` or typographic quotes in these places.
+ * (quality.test.ts enforces it.)
+ *
+ * Plurals: a key `x.one` + `x.other` is a plural pair, used as `plural("x", n)`; `{count}` is
+ * filled in automatically. Placeholders are `{name}`; both languages must use the same ones.
+ *
+ * Glossary (keep wording consistent):
+ *   settings       = sozlamalar            capability  = imkoniyat
+ *   permission     = ruxsat                registry    = reyestr
+ *   approval       = tasdiq(lash)          core        = yadro
+ *   task           = vazifa                build       = versiya
+ *   activity       = faollik               audit log   = audit jurnali
+ *   model          = model                 record      = yozuv
+ *   provider       = provayder             risk        = xavf
+ *   connected      = ulangan               planned     = rejada
+ *   unavailable    = mavjud emas           memory      = xotira (HAMZA eslab qolgani)
+ *   storage        = disk                  skills      = koʻnikmalar
+ *   undo           = bekor qilish          helper      = yordamchi
+ * Terms kept as is: HAMZA, Ollama, Anthropic, API, macOS, Mac, Keychain, GIF, ID, URL, JSON,
+ * MCP, CPU, RAM, GPU, SQLite, WAL, FTS5 (see the allow-list in quality.test.ts).
+ */
+export const uz = {
+  common: {
+    loading: "Yuklanmoqda…",
+    notRegistered: "Roʻyxatda yoʻq",
+    unknownError: "nomaʼlum xato",
+  },
+
+  nav: {
+    skipLink: "Asosiy qismga oʻtish",
+    primary: "Asosiy",
+    brandHome: "HAMZA — bosh sahifa",
+    sectionPages: "{section} sahifalari",
+    shortcut: "{section} (⌘{n})",
+    sections: {
+      home: "Bosh sahifa",
+      ask: "Suhbat",
+      tasks: "Vazifalar",
+      studio: "Studiya",
+      mac: "Mac",
+      projects: "Loyihalar",
+      settings: "Sozlamalar",
+    },
+  },
+
+  destinations: {
+    home: { title: "Bosh sahifa", summary: "Mac va HAMZA bir qarashda — faqat haqiqiy maʼlumot." },
+    activity: { title: "Faollik", summary: "HAMZA faqat qoʻshiladigan audit jurnaliga yozgan har bir amal." },
+    ask: {
+      title: "HAMZA bilan suhbat",
+      summary: "Bulutli yoki mahalliy model bilan suhbat; biror narsani oʻzgartirishdan oldin tasdiq soʻraladi.",
+    },
+    voice: { title: "Jonli ovoz", summary: "Bosib gaplashish va gapni boʻlish imkoniyati bilan qoʻlsiz suhbat." },
+    research: { title: "Tadqiqot", summary: "Haqiqiy sahifalarni ochib, manba keltiradigan veb tadqiqot." },
+    memory: {
+      title: "Xotira",
+      summary: "HAMZA siz va loyihalaringiz haqida nimalarni eslab qolgan — koʻrish va tahrirlash mumkin.",
+    },
+    tasks: { title: "Vazifalar", summary: "Ishlayotgan va navbatdagi vazifalar: jarayon koʻrsatkichi va bekor qilish." },
+    studio: { title: "Ijodiy studiya", summary: "Rasm, GIF, video, audio va hujjat ishlari uchun yagona joy." },
+    image: { title: "Rasm", summary: "Xotira chegarasida mahalliy rasm yaratish va tahrirlash." },
+    gif: { title: "GIF", summary: "Videodan aniq oʻlcham, kadr tezligi va takrorlash maqsadi bilan GIF yaratish." },
+    video: { title: "Video", summary: "Videolaringiz uchun transkript, boblar va subtitrlar." },
+    audio: { title: "Audio", summary: "Yozib olish, tozalash, ovoz balandligini tekislash va matnni ovozga aylantirish." },
+    documents: { title: "Hujjatlar", summary: "PDF, Word, Excel va PowerPoint fayllari — tayyor boʻlgach tekshiriladi." },
+    mac: { title: "Mac boshqaruvi", summary: "Mahalliy yordamchi orqali tizim koʻrsatkichlari va ilovalarni boshqarish." },
+    storage: { title: "Disk", summary: "Disk joyini nima egallaganini koʻrish va qaytariladigan tarzda tozalash." },
+    files: { title: "Fayllar", summary: "Fayllarni indamay oʻchirmasdan topish va tartiblash." },
+    apps: { title: "Ilovalar", summary: "Oʻrnatilgan ilovalarni ochish, yopish va koʻrish." },
+    browser: { title: "Brauzer", summary: "Har bir sahifani ishonchsiz maʼlumot deb biladigan avtomatik brauzer." },
+    projects: { title: "Loyihalar", summary: "Ijodiy loyihalaringiz — asl fayllaringizga tegmaydi." },
+    settings: { title: "Sozlamalar", summary: "Ushbu versiya, uning maʼlumotlar jildi va interfeys sozlamalari." },
+    models: { title: "AI modellar", summary: "Bulutli provayderlar va mahalliy modellar — hajmi, RAM va litsenziyasi bilan." },
+    integrations: { title: "Integratsiyalar", summary: "Ulangan hisoblar: minimal ruxsatlar va bir bosishda bekor qilish." },
+    skills: { title: "Koʻnikmalar", summary: "Oʻrnatilgan koʻnikmalar; yaratilganlari faqat tasdiqingizdan keyin ishlaydi." },
+  },
+
+  core: {
+    connecting: "Ulanmoqda…",
+    connected: "Yadro ulangan",
+    notConnected: "Yadro ulanmagan",
+    error: "Yadro xatosi",
+    refreshAria: "Yadro holatini yangilash",
+    refresh: "Yangilash",
+  },
+
+  coreNotice: {
+    notConnectedTitle: "Yadro ulanmagan",
+    notConnectedBody:
+      "Bu oyna HAMZA ilovasidan tashqarida ishlayapti, shuning uchun {subject} haqida soʻraydigan yadro yoʻq. Ilovani {command} bilan ishga tushiring.",
+    errorTitle: "Yadro xatosi",
+    errorBadge: "Xato",
+    subjects: {
+      capabilities: "imkoniyatlar",
+      auditLog: "audit jurnali",
+      thisBuild: "ushbu versiya",
+      macMetrics: "Mac koʻrsatkichlari",
+      activity: "faollik",
+      roadmap: "yoʻl xaritasi",
+      chat: "suhbat",
+    },
+  },
+
+  status: {
+    available: "Mavjud",
+    missing: "Ulanmagan",
+    planned: "Rejada · {phase}-bosqich",
+    plannedShort: "Rejada",
+    blocked: "Mavjud emas",
+    needs: "Kerak: {list}",
+  },
+
+  risk: {
+    READ_ONLY: "Faqat oʻqish",
+    LOW: "Past xavf",
+    MODIFYING: "Maʼlumotni oʻzgartiradi",
+    HIGH_IMPACT: "Kuchli taʼsir",
+  },
+
+  network: {
+    offline: "Internetsiz ishlaydi",
+    optional: "Internet shart emas",
+    required: "Internet kerak",
+  },
+
+  dependency: {
+    binary: "{name} dasturi",
+    api_key: "{provider} API kaliti",
+    worker: "{name} ishchi jarayoni",
+    permission: "{name} ruxsati",
+    model: "{id} modeli",
+  },
+
+  capabilities: {
+    core: {
+      audit: {
+        title: "Audit jurnali",
+        description: "HAMZA bajargan har bir amalning oʻzgarmas yozuvi; zanjir yaxlitligi tekshiriladi.",
+      },
+    },
+    chat: {
+      cloud: { title: "Bulutli chat", description: "Oʻz API kalitingiz bilan bulutdagi model bilan suhbat." },
+      local: { title: "Mahalliy chat", description: "Ollama orqali mahalliy model bilan suhbat." },
+    },
+    system: {
+      metrics: {
+        title: "Mac koʻrsatkichlari",
+        description: "Protsessor (CPU), xotira bosimi, almashinuv xotirasi, disk va batareya.",
+      },
+      time: { title: "Joriy vaqt", description: "Joriy vaqt va ilova haqida maʼlumot." },
+    },
+    storage: {
+      scan: { title: "Diskni skanerlash", description: "Disk joyini nima egallaganini topish." },
+      cleanup: {
+        title: "Diskni tozalash",
+        description: "Tasdiqlangan elementlarni Savatga yoki karantinga koʻchirish; qayta tiklash mumkin.",
+      },
+    },
+    browser: {
+      research: { title: "Veb tadqiqot", description: "Sahifalarni qidirish va oʻqish, manbalar bilan hisobot berish." },
+    },
+    media: {
+      gif: {
+        title: "GIF studiyasi",
+        description: "Videodan oʻlcham, kadr tezligi va takrorlash maqsadlari bilan GIF yaratish.",
+      },
+    },
+    video: {
+      generate: {
+        title: "Mahalliy video yaratish",
+        description: "Matn yoki rasmdan shu kompyuterda video yaratish.",
+        reason: "16 GB birlashgan xotirada ishlatib boʻlmaydi.",
+      },
+      subtitles: {
+        title: "Transkriptlar va subtitrlar",
+        description: "Videoni matnga aylantirish, subtitrlarni tahrirlash va eksport qilish yoki videoga joylash.",
+      },
+    },
+    tasks: {
+      queue: {
+        title: "Vazifalar navbati",
+        description: "Jarayon koʻrsatkichi, bekor qilish va resurs chegaralari bilan fon vazifalari.",
+      },
+    },
+    mac: {
+      apps: { title: "Ilovalar", description: "Ilovalar roʻyxati, ularni ochish va yopish — mahalliy yordamchi orqali." },
+    },
+    projects: {
+      creative: {
+        title: "Ijodiy loyihalar",
+        description: "Asl fayllaringizga havola qiluvchi, ularni buzmaydigan loyiha fayllari.",
+      },
+    },
+    image: {
+      generate: {
+        title: "Mahalliy rasm yaratish",
+        description: "Xotira chegarasida shu kompyuterda rasm yaratish va tahrirlash.",
+      },
+    },
+    models: {
+      manage: {
+        title: "Modellar menejeri",
+        description: "Mahalliy modellarni rozilikdan keyin yuklab olish; hajmi, RAM va litsenziyasi koʻrsatiladi.",
+      },
+    },
+    audio: {
+      process: {
+        title: "Audio vositalari",
+        description: "Yozib olish, shovqinni kamaytirish, ovozni tekislash va matnni ovozda oʻqish.",
+      },
+    },
+    voice: {
+      live: { title: "Jonli ovoz", description: "Bosib gaplashish rejimida suhbat, gapni boʻlish imkoniyati bilan." },
+    },
+    documents: {
+      office: { title: "Hujjatlar", description: "PDF, DOCX, XLSX va PPTX fayllarni oʻqish va yaratish." },
+    },
+    memory: {
+      manage: { title: "Xotira", description: "HAMZA nimalarni eslab qolganini koʻrish, tahrirlash va eksport qilish." },
+    },
+    skills: {
+      manage: {
+        title: "Koʻnikmalar",
+        description: "Koʻnikmalarni yuklash; yaratilganlarini faqat tasdiqdan keyin yoqish.",
+      },
+    },
+    integrations: {
+      connect: {
+        title: "Integratsiyalar",
+        description: "Hisoblarni minimal ruxsatlar bilan ulash; istalgan vaqtda bekor qilish.",
+      },
+    },
+    notes: {
+      create: { title: "Qayd yaratish", description: "HAMZA ish jildida qayd yaratish." },
+    },
+  },
+
+  errors: {
+    provider_auth: "Provayder kalitni qabul qilmadi. Sozlamalarda API kalitini tekshirib, qayta kiriting.",
+    rate_limited: "Provayder soʻrovlarni vaqtincha cheklab qoʻydi. Birozdan soʻng qayta urinib koʻring.",
+    network: "Tarmoqqa ulanib boʻlmadi. Internet aloqasini tekshirib, qayta urinib koʻring.",
+    timeout: "Javob oʻz vaqtida kelmadi. Qayta urinib koʻring yoki boshqa modelni tanlang.",
+    cancelled: "Amal bekor qilindi. Kerak boʻlsa, uni qaytadan boshlang.",
+    invalid_request: "Soʻrov notoʻgʻri tuzilgan. Matnni oʻzgartirib, qayta yuboring.",
+    model_not_found: "Tanlangan model topilmadi. Sozlamalarda boshqa modelni tanlang.",
+    provider_unavailable: "Provayder hozir ishlamayapti. Birozdan soʻng yoki boshqa provayder bilan urinib koʻring.",
+    bad_response: "Provayderdan tushunarsiz javob keldi. Qayta urinib koʻring.",
+    policy_denied: "Xavfsizlik siyosati bu amalga ruxsat bermadi. Hech narsa oʻzgarmadi.",
+    approval_denied: "Amal tasdiqlanmadi, shuning uchun bajarilmadi.",
+    tool_failed: "Vosita ishni yakunlay olmadi. Tafsilotni Faollik sahifasidan koʻring.",
+    tool_timeout: "Vosita juda uzoq ishladi va toʻxtatildi. Qayta urinib koʻring.",
+    invalid_plan: "Reja yaroqsiz chiqdi va bajarilmadi. Soʻrovni boshqacha ifodalab koʻring.",
+    budget_exceeded: "Belgilangan xarajat chegarasiga yetildi. Chegarani Sozlamalarda oshiring yoki keyinroq urinib koʻring.",
+    no_eligible_model: "Bu vazifa uchun mos model yoʻq. Sozlamalarda provayderni yoki mahalliy modelni ulang.",
+    keychain: "Keychain bilan ishlashda xato. macOS ruxsatini tekshirib, qayta urinib koʻring.",
+    internal: "Ichki xato yuz berdi. Ilovani qayta ishga tushiring; takrorlansa, Faollik sahifasini koʻring.",
+    unknown: "Nomaʼlum xato. Qayta urinib koʻring.",
+  },
+
+  audit: {
+    listLabel: "Audit yozuvlari",
+    decision: "qaror: {decision}",
+    chain: {
+      valid: "Zanjir tekshirilgan",
+      broken: "Zanjir #{seq}-yozuvda uzilgan",
+      truncated: "Zanjir qirqilgan: {anchored} ta yozuv kutilgan, {last} tasi bor",
+      anchor_mismatch: "#{seq}-yozuv Keychain langariga mos kelmaydi",
+      anchor_missing: "Keychain langari yoʻq ({records} ta yozuv)",
+      anchor_unavailable: "Zanjir tekshirildi, ammo Keychain langarini oʻqib boʻlmadi",
+    },
+  },
+
+  clock: {
+    greeting: {
+      night: "Xayrli tun",
+      morning: "Xayrli tong",
+      afternoon: "Xayrli kun",
+      evening: "Xayrli kech",
+    },
+    zoneSource: "{zone} · Mac soatidan olingan",
+  },
+
+  home: {
+    hero: {
+      facts: "Ushbu versiya",
+      build: "Versiya",
+      database: "Maʼlumotlar bazasi",
+      databaseValue: "Sxema v{schema} · {journal} · {fts}",
+      ftsOn: "FTS5",
+      ftsOff: "FTS5 yoʻq",
+      auditChain: "Audit zanjiri",
+      core: "Yadro",
+      coreConnecting: "Ulanmoqda…",
+      coreError: "Xato — pastga qarang",
+      coreNotConnected: "Ulanmagan",
+    },
+    capabilities: {
+      title: "Imkoniyatlar",
+      description: "Imkoniyatlar reyestridan sanalgan. Ishlamaguncha hech narsa ishlayotgandek koʻrsatilmaydi.",
+      loading: "Imkoniyatlar yuklanmoqda…",
+      ofTotal: "{total} ta imkoniyatdan mavjud",
+      meterItem: "{value} {label}",
+      workingNow: "Hozir ishlayapti",
+      registryLink: "Reyestrning toʻliq roʻyxati — Sozlamalarda",
+    },
+    metrics: {
+      title: "Mac koʻrsatkichlari",
+      loading: "Koʻrsatkichlar holati yuklanmoqda…",
+      notRegisteredBody: "Bu versiya reyestrida koʻrsatkichlar imkoniyati yoʻq.",
+      availableTitle: "Koʻrsatkichlar imkoniyati mavjud",
+      availableBody: "Bu ekran hali koʻrsatkichlarni oʻqimaydi.",
+      notConnectedTitle: "Hali ulanmagan",
+      notConnectedBody: "{description} HAMZA buni hali oʻlchamaydi, shuning uchun raqamlar koʻrsatilmaydi.",
+    },
+    activity: {
+      title: "Soʻnggi faollik",
+      loading: "Faollik yuklanmoqda…",
+      records: {
+        one: "{count} ta oʻzgarmas yozuv",
+        other: "{count} ta oʻzgarmas yozuv",
+      },
+      emptyTitle: "Hali faollik yoʻq",
+      emptyBody: "HAMZA bajargan amallar shu yerda qayd etiladi.",
+      open: "Faollikni ochish",
+    },
+    roadmap: {
+      title: "Navbatdagi rejalar",
+      description: "Reyestr maʼlumotiga koʻra, bosqichlar boʻyicha rejalashtirilgan imkoniyatlar.",
+      loading: "Reja yuklanmoqda…",
+      nothing: "Bu versiya reyestrida rejalashtirilgan imkoniyat yoʻq.",
+      phase: "{phase}-bosqich",
+    },
+  },
+
+  activity: {
+    lead: "HAMZA qayd etgan har bir amal — faqat qoʻshiladigan, xesh-zanjirli audit jurnalida.",
+    title: "Audit jurnali",
+    summary: {
+      one: "Jami {count} ta yozuv · soʻnggi {recent} tasi koʻrsatilgan",
+      other: "Jami {count} ta yozuv · soʻnggi {recent} tasi koʻrsatilgan",
+    },
+    loading: "Audit jurnali yuklanmoqda…",
+    emptyTitle: "Hali faollik yoʻq",
+    emptyBody: "HAMZA bajargan amallar shu yerda qayd etiladi.",
+  },
+
+  ask: {
+    checking: "Chat holati tekshirilmoqda…",
+    noCore: "Ulanmagan: HAMZA yadrosi bu oynada mavjud emas.",
+    noChat: "Ulanmagan: bu versiyada chat imkoniyati roʻyxatdan oʻtmagan.",
+    notConnectedYet: "Hali ulanmagan — {parts}.",
+    part: "{title}: {status}",
+    welcomeTitle: "Chat hali ulanmagan",
+    welcomeLead:
+      "Bu yerda HAMZA bilan suhbatlashasiz. Bu versiyada hech qanday model ulanmagan, shuning uchun yozganingiz hech qayerga yuborilmaydi.",
+    loading: "Chat holati yuklanmoqda…",
+    approvalsTitle: "Amaldan oldin tasdiq",
+    approvalsBody:
+      "HAMZA Macʼingizda biror narsani oʻzgartirmoqchi boʻlsa, toʻxtab, tasdiq kartasini koʻrsatadi: aniq koʻrinish, xavf darajasi va bekor qilish mumkinligi. Siz tasdiqlamaguncha hech narsa bajarilmaydi.",
+  },
+
+  composer: {
+    formLabel: "HAMZAga xabar",
+    inputLabel: "Xabar",
+    placeholder: "HAMZAdan istalgan narsani soʻrang…",
+    hint: "Yuborish — Enter · Yangi qator — Shift+Enter",
+    sendAria: "Xabarni yuborish",
+  },
+
+  messages: {
+    listLabel: "Suhbat",
+    you: "Siz",
+    assistant: "HAMZA",
+    said: "{who} xabari",
+    replying: "HAMZA javob yozmoqda…",
+    failed: "Javob olinmadi: {error}",
+    stopped: "Toʻxtatildi.",
+  },
+
+  approval: {
+    needed: "Tasdiq kerak",
+    previewLabel: "Aniq koʻrinish",
+    reversible: "Bekor qilish mumkin",
+    irreversible: "Bekor qilib boʻlmaydi",
+    deny: "Rad etish",
+    approveOnce: "Bir marta tasdiqlash",
+  },
+
+  destinationPage: {
+    status: "Holat",
+    loading: "Holat yuklanmoqda…",
+    unknownTitle: "Holat nomaʼlum",
+    unknownBody:
+      "HAMZA yadrosisiz bu oyna «{name}» nima qila olishini bilolmaydi. Hozircha bu yerda hech narsa ishlamaydi.",
+    notRegisteredTitle: "Roʻyxatda yoʻq",
+    notRegisteredBody: "Bu versiyada «{name}» uchun imkoniyat roʻyxatdan oʻtmagan.",
+    availableTitle: "«{name}» uchun ishlaydigan imkoniyat bor",
+    availableBody: "Reyestr bu yerda imkoniyat mavjudligini bildiradi. Ekrani shu imkoniyat bosqichida keladi.",
+    plannedTitle: "«{name}» {phase}-bosqichga rejalashtirilgan",
+    plannedBody:
+      "U hali yaratilmagan. Reyestr uni mavjud deb belgilaganda bu sahifa toʻladi — shu paytgacha bu yerda hech narsa ishlayotgandek koʻrsatilmaydi.",
+    missingTitle: "«{name}» ulanmagan",
+    missingBody: "Unga kerak boʻlgan biror narsa bu kompyuterda yetishmayapti.",
+    blockedTitle: "«{name}» mavjud emas",
+    blockedBody: "U bu uskunada yoki litsenziya bilan taklif qilinmaydi.",
+    panelTitle: "Bu nimaga tayanadi",
+    panelDescription: "HAMZA imkoniyatlar reyestridan jonli holat.",
+    panelLoading: "Imkoniyatlar holati yuklanmoqda…",
+    panelUnregistered: "Bu versiya reyestrida bu imkoniyat uchun yozuv yoʻq.",
+  },
+
+  settings: {
+    build: {
+      title: "Ushbu versiya",
+      loading: "Versiya maʼlumoti yuklanmoqda…",
+      app: "Ilova",
+      schema: "Maʼlumotlar bazasi sxemasi",
+      journal: "Jurnal rejimi",
+      fts: "Toʻliq matnli qidiruv",
+      ftsOn: "FTS5 mavjud",
+      ftsOff: "FTS5 yoʻq",
+      dataDir: "Maʼlumotlar jildi",
+    },
+    registry: {
+      title: "Imkoniyatlar reyestri",
+      description: "Bu versiya biladigan barcha imkoniyatlar va ularning jonli holati.",
+      loading: "Reyestr yuklanmoqda…",
+      listLabel: "Barcha imkoniyatlar",
+    },
+    motion: {
+      title: "Harakat",
+      description: "Faqat shu kompyuterda, interfeys sozlamasi sifatida saqlanadi.",
+      legend: "Harakat sozlamasi",
+      systemLabel: "macOS sozlamasiga amal qilish",
+      systemHintReduced: "macOS hozir harakatni kamaytirishni soʻramoqda.",
+      systemHintAllowed: "macOS hozir harakatga ruxsat beradi.",
+      reduceLabel: "Harakatni kamaytirish",
+      reduceHint: "macOS sozlamasidan qatʼi nazar, HAMZAdagi animatsiyani oʻchiradi.",
+    },
+    keyboard: {
+      title: "Klaviatura",
+      moveBetween: "Yon paneldagi boʻlimlar orasida yurish",
+    },
+  },
+
+  language: {
+    title: "Til / Language",
+    description: "Interfeys tili shu kompyuterda saqlanadi va darhol almashadi.",
+    legend: "Interfeys tili",
+    uz: "Oʻzbekcha",
+    en: "English",
+  },
+};

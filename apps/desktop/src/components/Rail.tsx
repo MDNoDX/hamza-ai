@@ -1,4 +1,5 @@
 import { useRef, type KeyboardEvent } from "react";
+import { useI18n } from "../i18n";
 import { SECTIONS, type SectionId } from "../navigation";
 import { hrefFor } from "../router";
 import { BrandMark } from "./BrandMark";
@@ -6,6 +7,7 @@ import { SECTION_ICONS } from "./icons";
 
 /** Primary navigation. Arrow keys move between sections; ⌘1–⌘7 work from anywhere (AppShell). */
 export function Rail({ active }: { active: SectionId }) {
+  const { t } = useI18n();
   const listRef = useRef<HTMLUListElement>(null);
 
   const onKeyDown = (event: KeyboardEvent<HTMLUListElement>) => {
@@ -29,8 +31,8 @@ export function Rail({ active }: { active: SectionId }) {
   };
 
   return (
-    <nav className="rail" aria-label="Primary">
-      <a className="rail__brand" href={hrefFor("home")} aria-label="HAMZA home">
+    <nav className="rail" aria-label={t("nav.primary")}>
+      <a className="rail__brand" href={hrefFor("home")} aria-label={t("nav.brandHome")}>
         <BrandMark size={30} />
       </a>
       <ul className="rail__list" ref={listRef} onKeyDown={onKeyDown}>
@@ -45,12 +47,12 @@ export function Rail({ active }: { active: SectionId }) {
                 href={hrefFor(landing)}
                 aria-current={current ? "page" : undefined}
                 aria-keyshortcuts={`Meta+${i + 1}`}
-                title={`${section.title} (⌘${i + 1})`}
+                title={t("nav.shortcut", { section: t(`nav.sections.${section.id}`), n: i + 1 })}
               >
                 <span className="rail__icon">
                   <Icon size={20} />
                 </span>
-                <span className="rail__label">{section.title}</span>
+                <span className="rail__label">{t(`nav.sections.${section.id}`)}</span>
               </a>
             </li>
           );

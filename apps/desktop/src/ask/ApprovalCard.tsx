@@ -1,7 +1,8 @@
 import { Button, StatusBadge, type StatusTone } from "@hamza/ui";
 import { useId } from "react";
 import type { RiskLevelView } from "@hamza/ipc-types";
-import { RISK_LABEL } from "../status";
+import { useI18n } from "../i18n";
+import { riskLabel } from "../status";
 
 /**
  * UI-side shape of an approval request. Phase 4 replaces this with the ts-rs type emitted by
@@ -35,31 +36,33 @@ export interface ApprovalCardProps {
 }
 
 export function ApprovalCard({ request, onApprove, onDeny }: ApprovalCardProps) {
+  const i18n = useI18n();
+  const { t } = i18n;
   const titleId = useId();
   return (
     <section className="approval" data-risk={request.risk} aria-labelledby={titleId} role="group">
       <header className="approval__head">
         <div>
-          <p className="eyebrow">Approval needed</p>
+          <p className="eyebrow">{t("approval.needed")}</p>
           <h3 id={titleId} className="approval__title">
-            {request.capabilityTitle}
+            {i18n.capabilityTitle(request.capabilityId, request.capabilityTitle)}
           </h3>
         </div>
-        <StatusBadge tone={RISK_TONE[request.risk]} label={RISK_LABEL[request.risk] ?? request.risk} />
+        <StatusBadge tone={RISK_TONE[request.risk]} label={riskLabel(request.risk, i18n)} />
       </header>
       <p className="approval__summary">{request.summary}</p>
-      <pre className="approval__preview" aria-label="Exact preview">
+      <pre className="approval__preview" aria-label={t("approval.previewLabel")}>
         {request.preview}
       </pre>
       <p className="approval__meta">
-        <code>{request.capabilityId}</code> · {request.reversible ? "Can be undone" : "Cannot be undone"}
+        <code>{request.capabilityId}</code> · {request.reversible ? t("approval.reversible") : t("approval.irreversible")}
       </p>
       <div className="approval__actions">
         <Button variant="ghost" size="sm" disabled={!onDeny} onClick={() => onDeny?.(request.id)}>
-          Deny
+          {t("approval.deny")}
         </Button>
         <Button variant="primary" size="sm" disabled={!onApprove} onClick={() => onApprove?.(request.id)}>
-          Approve once
+          {t("approval.approveOnce")}
         </Button>
       </div>
     </section>

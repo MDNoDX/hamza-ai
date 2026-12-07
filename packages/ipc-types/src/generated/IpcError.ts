@@ -2,5 +2,7 @@
 
 /**
  * Error returned by every Tauri command. Messages are redacted before leaving the core.
+ * `code` is a stable machine-readable class (see `ErrorCode` in the UI catalog: `errors.<code>`);
+ * the UI shows a localized message for the code and may show `message` only as a detail.
  */
-export type IpcError = { message: string, };
+export type IpcError = { code: string, message: string, };

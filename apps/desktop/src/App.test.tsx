@@ -14,6 +14,10 @@ vi.mock("./ipc", () => ({
 }));
 
 import { App } from "./App";
+import { createI18n, en, uz } from "./i18n";
+
+const { t } = createI18n("uz");
+const plannedP = (n: number) => t("status.planned", { phase: n });
 
 const INFO = {
   name: "HAMZA",
@@ -39,7 +43,7 @@ const CAPS = [
     description: "Chat with a cloud model.",
     risk: "READ_ONLY",
     network: "required",
-    status: { status: "planned", phase: 4, missing: ["anthropic API key"] },
+    status: { status: "planned", phase: 4, missing: [{ kind: "api_key", provider: "anthropic" }] },
   },
   {
     id: "chat.local",
@@ -100,6 +104,8 @@ async function go(hash: string) {
 beforeEach(() => {
   vi.resetAllMocks();
   window.location.hash = "";
+  window.localStorage.clear();
+  document.documentElement.lang = "";
 });
 afterEach(cleanup);
 
@@ -107,26 +113,26 @@ describe("App shell", () => {
   it("shows the 7 primary sections and only the current section's secondary pages", async () => {
     connected();
     render(<App />);
-    const rail = screen.getByRole("navigation", { name: "Primary" });
+    const rail = screen.getByRole("navigation", { name: uz.nav.primary });
     const links = within(rail).getAllByRole("link").filter((a) => a.classList.contains("rail__link"));
-    expect(links.map((a) => a.textContent)).toEqual(["Home", "Ask", "Tasks", "Studio", "Mac", "Projects", "Settings"]);
-    expect(within(rail).getByRole("link", { name: /Home/, current: "page" })).toBeTruthy();
-    const tabs = screen.getByRole("navigation", { name: "Home pages" });
-    expect(within(tabs).getAllByRole("link").map((a) => a.textContent)).toEqual(["Home", "Activity"]);
-    expect(screen.queryByText("Storage")).toBeNull();
+    expect(links.map((a) => a.textContent)).toEqual(Object.values(uz.nav.sections));
+    expect(within(rail).getByRole("link", { name: new RegExp(uz.nav.sections.home), current: "page" })).toBeTruthy();
+    const tabs = screen.getByRole("navigation", { name: t("nav.sectionPages", { section: uz.nav.sections.home }) });
+    expect(within(tabs).getAllByRole("link").map((a) => a.textContent)).toEqual([uz.destinations.home.title, uz.destinations.activity.title]);
+    expect(screen.queryByText(uz.destinations.storage.title)).toBeNull();
 
     await go("#/storage");
-    expect(screen.getByRole("heading", { level: 1, name: "Storage" })).toBeTruthy();
-    const macTabs = screen.getByRole("navigation", { name: "Mac pages" });
-    expect(within(macTabs).getByRole("link", { name: "Storage", current: "page" })).toBeTruthy();
-    expect(screen.queryByRole("navigation", { name: "Home pages" })).toBeNull();
+    expect(screen.getByRole("heading", { level: 1, name: uz.destinations.storage.title })).toBeTruthy();
+    const macTabs = screen.getByRole("navigation", { name: t("nav.sectionPages", { section: uz.nav.sections.mac }) });
+    expect(within(macTabs).getByRole("link", { name: uz.destinations.storage.title, current: "page" })).toBeTruthy();
+    expect(screen.queryByRole("navigation", { name: t("nav.sectionPages", { section: uz.nav.sections.home }) })).toBeNull();
   });
 
   it("hides secondary tabs for single-page sections", async () => {
     connected();
     render(<App />);
     await go("#/tasks");
-    expect(screen.queryByRole("navigation", { name: "Tasks pages" })).toBeNull();
+    expect(screen.queryByRole("navigation", { name: t("nav.sectionPages", { section: uz.nav.sections.tasks }) })).toBeNull();
   });
 
   it("switches sections with ⌘ + number", async () => {
@@ -137,7 +143,7 @@ describe("App shell", () => {
       window.dispatchEvent(new HashChangeEvent("hashchange"));
     });
     expect(window.location.hash).toBe("#/mac");
-    expect(screen.getByRole("heading", { level: 1, name: "Mac Control" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: uz.destinations.mac.title })).toBeTruthy();
   });
 });
 
@@ -145,8 +151,8 @@ describe("Home", () => {
   it("outside Tauri: real clock, honest not-connected states, no IPC calls", async () => {
     mocks.isTauri.mockReturnValue(false);
     render(<App />);
-    expect((await screen.findAllByText("Core not connected")).length).toBeGreaterThan(0);
-    expect(screen.getByText(/from your Mac's clock/)).toBeTruthy();
+    expect((await screen.findAllByText(uz.coreNotice.notConnectedTitle)).length).toBeGreaterThan(0);
+    expect(screen.getByText(new RegExp(uz.clock.zoneSource.split("· ")[1] ?? ""))).toBeTruthy();
     expect(screen.getByText(new Date().getFullYear().toString(), { exact: false })).toBeTruthy();
     expect(mocks.appInfo).not.toHaveBeenCalled();
   });
@@ -154,31 +160,32 @@ describe("Home", () => {
   it("shows registry counts, audit data and no fabricated metrics", async () => {
     connected();
     render(<App />);
-    expect(await screen.findByText("of 6 available")).toBeTruthy();
-    expect(screen.getByRole("img", { name: "1 Available, 0 Not connected, 4 Planned, 1 Unavailable" })).toBeTruthy();
-    expect(screen.getByText("Chain verified")).toBeTruthy();
+    expect(await screen.findByText(t("home.capabilities.ofTotal", { total: 6 }))).toBeTruthy();
+    expect(screen.getByRole("img", { name: [`1 ${uz.status.available}`, `0 ${uz.status.missing}`, `4 ${uz.status.plannedShort}`, `1 ${uz.status.blocked}`].join(", ") })).toBeTruthy();
+    expect(screen.getAllByText(uz.audit.chain.valid).length).toBeGreaterThan(0);
     expect(screen.getByText("core.start")).toBeTruthy();
     expect(screen.getByText("HAMZA 0.1.0")).toBeTruthy();
 
-    const metrics = screen.getByRole("region", { name: "Mac metrics" });
-    expect(within(metrics).getByText("Planned · Phase 5")).toBeTruthy();
-    expect(within(metrics).getByText(/no numbers are shown/)).toBeTruthy();
+    const metrics = screen.getByRole("region", { name: uz.home.metrics.title });
+    expect(within(metrics).getByText(plannedP(5))).toBeTruthy();
+    expect(within(metrics).getByText(/raqamlar koʻrsatilmaydi/)).toBeTruthy();
     expect(within(metrics).queryByText(/\d+\s?%/)).toBeNull();
     expect(within(metrics).queryByText(/GB/)).toBeNull();
 
-    const roadmap = screen.getByRole("region", { name: "Coming next" });
-    expect(within(roadmap).getByText("Phase 4")).toBeTruthy();
-    expect(within(roadmap).getByText("Cloud chat · Local chat")).toBeTruthy();
-    expect(within(roadmap).getByText("Unavailable")).toBeTruthy();
+    const roadmap = screen.getByRole("region", { name: uz.home.roadmap.title });
+    expect(within(roadmap).getByText(t("home.roadmap.phase", { phase: 4 }))).toBeTruthy();
+    expect(within(roadmap).getByText(`${uz.capabilities.chat.cloud.title} · ${uz.capabilities.chat.local.title}`)).toBeTruthy();
+    expect(within(roadmap).getByText(uz.status.blocked)).toBeTruthy();
   });
 
-  it("shows the core error message when a command fails", async () => {
+  it("shows a localized message for the error code and the raw message only as detail", async () => {
     mocks.isTauri.mockReturnValue(true);
-    mocks.appInfo.mockRejectedValue(new Error("database locked"));
+    mocks.appInfo.mockRejectedValue(Object.assign(new Error("database locked"), { code: "internal" }));
     mocks.capabilities.mockResolvedValue([]);
     mocks.auditSummary.mockResolvedValue(AUDIT);
     render(<App />);
-    expect((await screen.findAllByRole("alert"))[0]?.textContent).toBe("database locked");
+    expect((await screen.findAllByRole("alert"))[0]?.textContent).toBe(uz.errors.internal);
+    expect(screen.getAllByText("database locked").length).toBeGreaterThan(0);
   });
 });
 
@@ -187,10 +194,14 @@ describe("Ask HAMZA", () => {
     connected();
     render(<App />);
     await go("#/ask");
-    expect(await screen.findByRole("heading", { name: "Chat is not connected yet" })).toBeTruthy();
-    expect(screen.getByText("Not connected yet — Cloud chat: Planned · Phase 4 · Local chat: Planned · Phase 4.")).toBeTruthy();
-    fireEvent.change(screen.getByLabelText("Message"), { target: { value: "hello" } });
-    expect((screen.getByRole("button", { name: "Send message" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(await screen.findByRole("heading", { name: uz.ask.welcomeTitle })).toBeTruthy();
+    expect(screen.getByText(
+        t("ask.notConnectedYet", {
+          parts: `${uz.capabilities.chat.cloud.title}: ${plannedP(4)} · ${uz.capabilities.chat.local.title}: ${plannedP(4)}`,
+        }),
+      )).toBeTruthy();
+    fireEvent.change(screen.getByLabelText(uz.composer.inputLabel), { target: { value: "hello" } });
+    expect((screen.getByRole("button", { name: uz.composer.sendAria }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.queryByRole("log")).toBeNull();
   });
 });
@@ -200,21 +211,21 @@ describe("Destination pages", () => {
     connected();
     render(<App />);
     await go("#/storage");
-    expect(await screen.findByRole("heading", { level: 2, name: "Storage is planned for Phase 5" })).toBeTruthy();
-    const panel = screen.getByRole("region", { name: "What powers this" });
-    expect(within(panel).getByText("Storage scan")).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 2, name: t("destinationPage.plannedTitle", { name: uz.destinations.storage.title, phase: 5 }) })).toBeTruthy();
+    const panel = screen.getByRole("region", { name: uz.destinationPage.panelTitle });
+    expect(within(panel).getByText(uz.capabilities.storage.scan.title)).toBeTruthy();
     // storage.cleanup is not in the mocked registry: shown as not registered, not available.
     expect(within(panel).getByText("storage.cleanup")).toBeTruthy();
-    expect(within(panel).getByText("Not registered")).toBeTruthy();
-    expect(within(panel).queryByText("Available")).toBeNull();
+    expect(within(panel).getByText(uz.common.notRegistered)).toBeTruthy();
+    expect(within(panel).queryByText(uz.status.available)).toBeNull();
   });
 
   it("shows an unavailable capability as unavailable", async () => {
     connected();
     render(<App />);
     await go("#/video");
-    expect(await screen.findByText("Local video generation")).toBeTruthy();
-    expect(screen.getAllByText("Unavailable").length).toBeGreaterThan(0);
+    expect(await screen.findByText(uz.capabilities.video.generate.title)).toBeTruthy();
+    expect(screen.getAllByText(uz.status.blocked).length).toBeGreaterThan(0);
   });
 });
 
@@ -223,12 +234,50 @@ describe("Settings", () => {
     connected();
     render(<App />);
     await go("#/settings");
-    const list = await screen.findByRole("list", { name: "All capabilities" });
+    const list = await screen.findByRole("list", { name: uz.settings.registry.listLabel });
     expect(within(list).getAllByRole("listitem").length).toBe(CAPS.length);
-    const reduce = screen.getByRole("radio", { name: /Reduce motion/ });
+    const reduce = screen.getByRole("radio", { name: new RegExp(uz.settings.motion.reduceLabel) });
     fireEvent.click(reduce);
     expect(document.documentElement.dataset.motion).toBe("reduce");
-    fireEvent.click(screen.getByRole("radio", { name: /Follow macOS/ }));
+    fireEvent.click(screen.getByRole("radio", { name: new RegExp(uz.settings.motion.systemLabel) }));
     expect(document.documentElement.dataset.motion).toBeUndefined();
+  });
+});
+
+describe("Language", () => {
+  it("defaults to Uzbek on a fresh profile and sets <html lang>", async () => {
+    connected();
+    render(<App />);
+    await screen.findByText(t("home.capabilities.ofTotal", { total: 6 }));
+    expect(document.documentElement.lang).toBe("uz");
+  });
+
+  it("switches uz -> en -> uz from Settings, persists the choice and re-renders at once", async () => {
+    connected();
+    render(<App />);
+    await go("#/settings");
+    expect(await screen.findByRole("heading", { level: 1, name: uz.destinations.settings.title })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("radio", { name: "English" }));
+    expect(screen.getByRole("heading", { level: 1, name: en.destinations.settings.title })).toBeTruthy();
+    expect(screen.getByRole("navigation", { name: en.nav.primary })).toBeTruthy();
+    expect(document.documentElement.lang).toBe("en");
+    expect(window.localStorage.getItem("hamza.locale")).toBe("en");
+    // Capability text comes from the catalog by id, so the registry reads English too.
+    const list = screen.getByRole("list", { name: en.settings.registry.listLabel });
+    expect(within(list).getAllByText(en.capabilities.video.generate.title).length).toBeGreaterThan(0);
+
+    fireEvent.click(screen.getByRole("radio", { name: new RegExp(uz.language.uz) }));
+    expect(screen.getByRole("heading", { level: 1, name: uz.destinations.settings.title })).toBeTruthy();
+    expect(document.documentElement.lang).toBe("uz");
+    expect(window.localStorage.getItem("hamza.locale")).toBe("uz");
+  });
+
+  it("starts in the stored locale", async () => {
+    window.localStorage.setItem("hamza.locale", "en");
+    connected();
+    render(<App />);
+    expect(await screen.findByText("of 6 available")).toBeTruthy();
+    expect(document.documentElement.lang).toBe("en");
   });
 });

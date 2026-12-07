@@ -13,19 +13,27 @@ export function isTauri(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 }
 
-function toMessage(error: unknown): string {
-  if (typeof error === "object" && error !== null && "message" in error) {
-    const message = (error as IpcError).message;
-    if (typeof message === "string") return message;
-  }
-  return String(error);
+function isIpcError(error: unknown): error is IpcError {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    typeof (error as IpcError).message === "string" &&
+    typeof (error as IpcError).code === "string"
+  );
+}
+
+/** Error thrown by every command: `code` selects the localized text, `message` is detail only. */
+function toError(error: unknown): Error & { code: string } {
+  if (isIpcError(error)) return Object.assign(new Error(error.message), { code: error.code });
+  const message = error instanceof Error ? error.message : String(error);
+  return Object.assign(new Error(message), { code: "unknown" });
 }
 
 async function call<T>(command: string, args?: Record<string, unknown>): Promise<T> {
   try {
     return await invoke<T>(command, args);
   } catch (error) {
-    throw new Error(toMessage(error));
+    throw toError(error);
   }
 }
 

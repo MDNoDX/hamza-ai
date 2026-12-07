@@ -12,9 +12,12 @@ hamza-audit.workspace = true
 hamza-db.workspace = true
 hamza-policy.workspace = true
 hamza-tools.workspace = true
+security-framework.workspace = true
 serde.workspace = true
 thiserror.workspace = true
 ts-rs.workspace = true
+# Wipes secret buffers on drop (MIT OR Apache-2.0; already in the lockfile via transitive deps).
+zeroize = "1"
 
 [dev-dependencies]
 tempfile.workspace = true

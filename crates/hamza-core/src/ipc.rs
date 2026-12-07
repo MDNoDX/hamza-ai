@@ -36,14 +36,33 @@ pub enum NetworkNeedView {
     Required,
 }
 
+/// A missing dependency, structured so the UI can localize the label itself.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "snake_case", tag = "kind")]
+#[ts(export)]
+pub enum DependencyView {
+    Binary { name: String },
+    ApiKey { provider: String },
+    Worker { name: String },
+    Permission { name: String },
+    Model { id: String },
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "snake_case", tag = "status")]
 #[ts(export)]
 pub enum CapabilityStatusView {
     Available,
-    Missing { missing: Vec<String> },
-    Planned { phase: u8, missing: Vec<String> },
-    Blocked { reason: String },
+    Missing {
+        missing: Vec<DependencyView>,
+    },
+    Planned {
+        phase: u8,
+        missing: Vec<DependencyView>,
+    },
+    Blocked {
+        reason: String,
+    },
 }
 
 #[derive(Debug, Clone, Serialize, TS)]
@@ -74,8 +93,18 @@ pub struct AuditRecordView {
 #[serde(rename_all = "snake_case", tag = "state")]
 #[ts(export)]
 pub enum ChainView {
+    /// Hash chain verifies and its head is anchored in the Keychain (K12).
     Valid,
+    /// A record's hash or link does not verify (edited rows).
     Broken { at_seq: i64 },
+    /// Fewer records than the Keychain anchor says (tail cut or older database copy).
+    Truncated { anchored_seq: i64, last_seq: i64 },
+    /// The record at the anchored position differs (database replaced or rewritten).
+    AnchorMismatch { at_seq: i64 },
+    /// The log was anchored before, but the Keychain anchor is gone.
+    AnchorMissing { records: u64 },
+    /// The Keychain anchor could not be read (e.g. access denied); integrity unknown.
+    AnchorUnavailable,
 }
 
 #[derive(Debug, Clone, Serialize, TS)]
@@ -88,8 +117,11 @@ pub struct AuditSummary {
 }
 
 /// Error returned by every Tauri command. Messages are redacted before leaving the core.
+/// `code` is a stable machine-readable class (see `ErrorCode` in the UI catalog: `errors.<code>`);
+/// the UI shows a localized message for the code and may show `message` only as a detail.
 #[derive(Debug, Clone, Serialize, TS)]
 #[ts(export)]
 pub struct IpcError {
+    pub code: String,
     pub message: String,
 }

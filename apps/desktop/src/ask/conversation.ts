@@ -10,8 +10,10 @@ export interface Message {
   role: Role;
   text: string;
   status: MessageStatus;
-  /** Error text for status "error". */
+  /** Error detail for status "error" (technical; shown only when there is no code). */
   error?: string;
+  /** `IpcError.code` / provider error class; selects the localized `errors.<code>` text. */
+  errorCode?: string;
 }
 
 export type ConversationEvent =
@@ -19,7 +21,7 @@ export type ConversationEvent =
   | { type: "assistant-start"; id: string }
   | { type: "assistant-delta"; id: string; text: string }
   | { type: "assistant-done"; id: string }
-  | { type: "assistant-error"; id: string; message: string }
+  | { type: "assistant-error"; id: string; message: string; code?: string }
   | { type: "assistant-cancel"; id: string };
 
 export interface Conversation {
@@ -54,7 +56,12 @@ export function conversationReducer(state: Conversation, event: ConversationEven
     case "assistant-done":
       return update(state, event.id, (m) => ({ ...m, status: "complete" }));
     case "assistant-error":
-      return update(state, event.id, (m) => ({ ...m, status: "error", error: event.message }));
+      return update(state, event.id, (m) => ({
+        ...m,
+        status: "error",
+        error: event.message,
+        ...(event.code ? { errorCode: event.code } : {}),
+      }));
     case "assistant-cancel":
       return update(state, event.id, (m) => ({ ...m, status: "cancelled" }));
   }

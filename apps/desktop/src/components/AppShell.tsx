@@ -1,21 +1,23 @@
 import { Button, StatusBadge } from "@hamza/ui";
 import { useEffect, useRef, type ReactNode } from "react";
 import { useCore, type CoreState } from "../core";
-import { DESTINATIONS, SECTIONS, sectionOf, type DestinationId } from "../navigation";
+import { useI18n } from "../i18n";
+import { SECTIONS, sectionOf, type DestinationId } from "../navigation";
 import { RefreshIcon } from "./icons";
 import { Rail } from "./Rail";
 import { SectionTabs } from "./SectionTabs";
 
-function coreBadge(state: CoreState) {
+function CoreBadge({ state }: { state: CoreState }) {
+  const { t } = useI18n();
   switch (state.kind) {
     case "loading":
-      return <StatusBadge tone="neutral" label="Connecting…" />;
+      return <StatusBadge tone="neutral" label={t("core.connecting")} />;
     case "ready":
-      return <StatusBadge tone="available" label="Core connected" />;
+      return <StatusBadge tone="available" label={t("core.connected")} />;
     case "not-connected":
-      return <StatusBadge tone="missing" label="Core not connected" />;
+      return <StatusBadge tone="missing" label={t("core.notConnected")} />;
     case "error":
-      return <StatusBadge tone="blocked" label="Core error" />;
+      return <StatusBadge tone="blocked" label={t("core.error")} />;
   }
 }
 
@@ -29,7 +31,8 @@ export function AppShell({
   children: ReactNode;
 }) {
   const { state, reload } = useCore();
-  const destination = DESTINATIONS[route];
+  const { t } = useI18n();
+  const title = t(`destinations.${route}.title`);
   const section = sectionOf(route);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const firstRender = useRef(true);
@@ -41,8 +44,8 @@ export function AppShell({
       return;
     }
     headingRef.current?.focus();
-    document.title = route === "home" ? "HAMZA" : `${destination.title} · HAMZA`;
-  }, [route, destination.title]);
+    document.title = route === "home" ? "HAMZA" : `${title} · HAMZA`;
+  }, [route, title]);
 
   // ⌘1–⌘7 jump between sections.
   useEffect(() => {
@@ -66,7 +69,7 @@ export function AppShell({
         e.preventDefault();
         headingRef.current?.focus();
       }}>
-        Skip to content
+        {t("nav.skipLink")}
       </a>
       <div className="shell__ambient" aria-hidden="true" />
       <Rail active={section.id} />
@@ -74,17 +77,17 @@ export function AppShell({
         <header className="topbar">
           <div className="topbar__titles">
             {section.destinations.length > 1 && route !== section.destinations[0] && (
-              <p className="topbar__crumb">{section.title}</p>
+              <p className="topbar__crumb">{t(`nav.sections.${section.id}`)}</p>
             )}
             <h1 className="topbar__title" ref={headingRef} tabIndex={-1}>
-              {destination.title}
+              {title}
             </h1>
           </div>
           <div className="topbar__actions">
-            {coreBadge(state)}
-            <Button variant="ghost" size="sm" onClick={reload} aria-label="Refresh core status">
+            <CoreBadge state={state} />
+            <Button variant="ghost" size="sm" onClick={reload} aria-label={t("core.refreshAria")}>
               <RefreshIcon size={16} />
-              <span className="topbar__refresh-label">Refresh</span>
+              <span className="topbar__refresh-label">{t("core.refresh")}</span>
             </Button>
           </div>
         </header>
