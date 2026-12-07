@@ -38,6 +38,13 @@
 .hz-button--primary:hover:not(:disabled) {
   background: var(--hz-color-accent-strong);
 }
+/* Disabled primary must not read as an active call to action. */
+.hz-button--primary:disabled {
+  opacity: 1;
+  background: var(--hz-color-surface);
+  border-color: var(--hz-color-border);
+  color: var(--hz-color-text-subtle);
+}
 .hz-button--secondary {
   background: var(--hz-color-surface);
   border-color: var(--hz-color-border);

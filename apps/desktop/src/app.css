@@ -779,6 +779,11 @@ textarea:focus-visible,
   margin-top: 3px;
   accent-color: var(--hz-color-accent);
 }
+/* WebKit draws no visible ring on a focused native radio; show it on the whole option. */
+.radio:has(input:focus-visible) {
+  outline: 2px solid var(--hz-color-focus);
+  outline-offset: 2px;
+}
 .radio__label {
   display: block;
   font-weight: var(--hz-weight-medium);

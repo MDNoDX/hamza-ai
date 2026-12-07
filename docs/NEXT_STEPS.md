@@ -9,13 +9,20 @@
 ## Phase 2 leftovers (small)
 1. ~~Run CI on GitHub~~ — done: run 47654228918 on `ccf3013` green (build/lint/test on macOS,
    license gate, secret scan). Other action versions in `ci.yml` still not checked against latest.
-2. Replace the default Tauri icons with a HAMZA icon (`pnpm tauri icon <1024px png>`).
+2. ~~Replace the default Tauri icons~~ — done in Phase 3 (`8188821`).
 3. Optional: use Node 24 LTS locally (Node 23 works but jsdom declares it unsupported).
 
-## Phase 3 — Interface (next session)
-See `PRODUCT_ROADMAP.md` Phase 3: app shell + contextual navigation, Home dashboard (real
-time/date, "not connected" placeholders), Ask HAMZA workspace, capability-status components,
-empty/loading states. Build on `packages/ui` tokens and `apps/desktop/src/status.ts`.
+## Phase 3 — leftovers
+1. Owner: approve pushing the Phase 3 commits, then confirm CI is green on GitHub.
+2. Toggle macOS System Settings → Accessibility → Display → Reduce motion once and confirm the
+   app follows it (only the in-app override was exercised).
+3. Quick VoiceOver pass over the rail, tabs, composer and status badges.
+4. Rebuild the ad-hoc DMG to check the new icon in Finder/Dock.
+
+## Carry into Phase 4
+- Wire Ask HAMZA: pass `onSend` to `Composer`, dispatch `conversationReducer` events from the
+  streaming provider, render `ApprovalCard` from a ts-rs approval DTO (replace the UI-side
+  `ApprovalRequest` type).
 
 ## Carry into Phase 4 (from Phase 2 findings)
 - Grant persistence API on the existing `grants` table (only user-origin grants; DB CHECK

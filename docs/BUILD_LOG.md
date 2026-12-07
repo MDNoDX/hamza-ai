@@ -64,3 +64,45 @@
   computed `<root>^..HEAD` on the first push, git errored, 0 bytes scanned (not a finding).
 - Fix `ccf3013`: install gitleaks 8.30.1 from GitHub releases with SHA-256 checksum check, run
   `gitleaks git --redact --exit-code 1 .` over full history. CI run 47654228918: all jobs ✅.
+
+## 2026-12-06/07 — Session 3: Phase 3 Interface
+- Commits: `0194a43` (shell, navigation, Home, Ask, status components), `8188821` (icons),
+  plus the closing commit with fixes and docs. Local only — not pushed.
+- Shell: 88 px rail with the 7 primary sections; secondary tabs only for the current section
+  (23 destinations from spec §45); hash router; ⌘1–⌘7, ↑/↓ in the rail, skip link, focus moves
+  to the page heading after navigation.
+- Home (real data only): live clock/date/time zone from the OS, build facts (`app_info`),
+  status counts and "coming next" by phase from the registry, audit summary. Mac metrics card is
+  an honest "Not connected yet · Planned · Phase 5" — no numbers.
+- Ask HAMZA: streaming-ready conversation reducer (tested), virtualized message log,
+  composer whose send button stays disabled (no handler until Phase 4, reason text from the
+  registry), `ApprovalCard` component (tested, not rendered with sample data anywhere).
+- Other destinations: generic page with the combined registry status + "What powers this".
+  Settings: build facts, full registry (virtualized), keyboard list, motion preference.
+- `packages/ui`: EmptyState, Skeleton, VirtualList, `busy` on Card, extra tokens (all colors in
+  `app.css` moved to tokens), `motion.css`; reduced-motion zeroes durations for the OS setting and
+  for `data-motion="reduce"`.
+- Registry: 13 planned capabilities added (P-11). IPC types unchanged.
+- Icon: `assets/brand/hamza-icon.svg` → 1024 px PNG rendered with headless Chrome →
+  `pnpm tauri icon`; Android/iOS outputs removed.
+- Checks: `cargo clippy --workspace --all-targets -D warnings` clean; `cargo test --workspace`
+  73 passed; IPC bindings unchanged; `pnpm typecheck` clean; `pnpm test` 130 passed (ui 81,
+  desktop 49); script tests 3 passed; `pnpm license-scan` ok (6 prod packages);
+  `cargo deny check licenses bans sources` ok; `pnpm build` ok.
+- Visual review in `pnpm tauri dev` against the real core (screenshots in
+  `docs/screenshots/phase3/`, taken with `screencapture -l` on the window; navigation driven by
+  keystrokes): Home shows 1 of 21 available, schema v1 · WAL · FTS5, audit chain verified;
+  Ask shows "Needs anthropic API key" for cloud chat and no missing deps for local chat (ollama
+  found by the real probe); Mac Control and Settings render registry statuses.
+- Reduced motion: selected "Reduce motion" with the keyboard; two captures 4 s apart differed by
+  0.0 in a background region (ambient light stopped) vs. a visible change with motion on.
+- Found and fixed during the review: disabled primary button looked active (now neutral
+  surface); focused native radio had no visible ring in WebKit (ring now on the whole option).
+- Not verified: the macOS-level Reduce Motion setting itself (only the in-app override was
+  exercised on the Mac; the media query path is covered by CSS and token tests); VoiceOver;
+  measured contrast of composited colours beyond the token tests; Home's lower cards (activity,
+  coming next) were not captured on screen (covered by tests); CI run on GitHub; DMG rebuild with
+  the new icon; light theme (none).
+- Observed: an older `/Applications/HAMZA.app` was running during the session (from Phase 2);
+  left untouched. A first attempt to use the computer-use tool for screenshots ended the
+  session, so screenshots used `screencapture` instead.
