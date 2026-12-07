@@ -1,5 +1,8 @@
 # Product Roadmap
 
+> **Superseded for Phases 4+ on 2026-12-07** by `UPDATED_MASTER_ROADMAP.md` (expansion directive).
+> This file keeps the history of Phases 0–3 and the original exit checks.
+
 Each phase ends with an exit check. A phase is done only when its exit checks pass on the real Mac.
 Suggested session split: one Claude Code session per phase (or per independent workstream inside a
 phase); each session ends by updating PROJECT_STATUS / BUILD_LOG / NEXT_STEPS.

@@ -15,6 +15,7 @@ happened. Never mark unfinished work done. Record decisions in `docs/DECISIONS.m
 
 ## Non-negotiables
 - No fake functionality: UI shows capability status from the capability registry only.
+- Uzbek-first: default locale `uz`, secondary `en`; no hard-coded UI strings (centralized keys).
 - Feature statuses: PLANNED · RESEARCHING · ARCHITECTURE_APPROVED · IN_DEVELOPMENT · IMPLEMENTED ·
   TESTED · VERIFIED · BLOCKED · UNAVAILABLE. VERIFIED = full workflow works on the real Mac.
 - Every tool call goes through `hamza-policy` (risk levels, grants, taint). Never add a bypass.
@@ -27,7 +28,9 @@ happened. Never mark unfinished work done. Record decisions in `docs/DECISIONS.m
 ## Where things are
 - Decisions: `docs/TECHNOLOGY_DECISIONS.md` (D1–D30) · Architecture: `docs/ARCHITECTURE.md`
 - Security: `docs/SECURITY_ARCHITECTURE.md` · Performance: `docs/PERFORMANCE_STRATEGY.md`
-- Roadmap & exit checks: `docs/PRODUCT_ROADMAP.md`
+- Roadmap: `docs/UPDATED_MASTER_ROADMAP.md` (authoritative from Phase 4) · Expansion: `docs/EXPANDED_PRODUCT_REQUIREMENTS.md`
+- Current phase: `docs/PHASE_04_PLAN.md`, `PHASE_04_STATUS.md`, `PHASE_04_NEXT_STEPS.md` · Baseline: `docs/PHASE_01_03_BASELINE.md`
+- Designs for later phases: `VOICE_AND_ORB_DESIGN.md`, `BACKGROUND_AGENT_ARCHITECTURE.md`, `MULTI_DEVICE_ARCHITECTURE.md`, `AI_PROVIDER_CATALOG.md`
 
 ## Conventions
 - Code, comments, commits in English. Rust: `cargo fmt`, `clippy -D warnings`. TS: strict mode.

@@ -1,5 +1,7 @@
 # Next Steps
 
+> From 2026-12-07 the active phase is tracked in `PHASE_04_NEXT_STEPS.md`; phase order in `UPDATED_MASTER_ROADMAP.md`.
+
 ## Waiting on the owner
 1. Answer open questions: Apple Developer Program membership; commercial intent; HAMZA's own
    license; which cloud provider keys come first.
