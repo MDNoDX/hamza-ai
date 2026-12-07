@@ -1,7 +1,27 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main",
-  "description": "Main window: HAMZA's read-only core queries only. No fs, shell, http or opener access.",
-  "windows": ["main"],
-  "permissions": ["allow-app-info", "allow-capabilities", "allow-audit-summary"]
+  "description": "Main window: HAMZA core commands only (queries, chat runs, approvals, provider settings). No fs, shell, http or opener access.",
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "allow-app-info",
+    "allow-capabilities",
+    "allow-audit-summary",
+    "allow-chat-send",
+    "allow-chat-cancel",
+    "allow-chat-pause",
+    "allow-chat-instruct",
+    "allow-chat-reset",
+    "allow-approval-respond",
+    "allow-providers-list",
+    "allow-provider-set-key",
+    "allow-provider-remove-key",
+    "allow-provider-test",
+    "allow-provider-set-budget",
+    "allow-provider-set-enabled",
+    "allow-usage-recent",
+    "allow-tasks-recent"
+  ]
 }

@@ -1,6 +1,24 @@
 // Only these app commands exist for the frontend; each must also be allowed in
 // capabilities/main.json. Keep this list in sync with `generate_handler!` in lib.rs.
-const COMMANDS: &[&str] = &["app_info", "capabilities", "audit_summary"];
+const COMMANDS: &[&str] = &[
+    "app_info",
+    "capabilities",
+    "audit_summary",
+    "chat_send",
+    "chat_cancel",
+    "chat_pause",
+    "chat_instruct",
+    "chat_reset",
+    "approval_respond",
+    "providers_list",
+    "provider_set_key",
+    "provider_remove_key",
+    "provider_test",
+    "provider_set_budget",
+    "provider_set_enabled",
+    "usage_recent",
+    "tasks_recent",
+];
 
 fn main() {
     tauri_build::try_build(

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-usage-recent"
+description = "Enables the usage_recent command without any pre-configured scope."
+commands.allow = ["usage_recent"]
+
+[[permission]]
+identifier = "deny-usage-recent"
+description = "Denies the usage_recent command without any pre-configured scope."
+commands.deny = ["usage_recent"]

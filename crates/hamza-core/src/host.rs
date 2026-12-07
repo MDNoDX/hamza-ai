@@ -1,0 +1,431 @@
+//! `AgentHost` implementation (grants, approvals, audit, UI events, usage ledger, tasks) and
+//! `RoutedProvider` (router plan + fallback behind the agent's single `Provider`).
+
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use async_trait::async_trait;
+use hamza_agent::{
+    AgentAuditEvent, AgentEvent, AgentHost, ApprovalDecision, ApprovalRequest, AuditDecisionKind,
+    GrantProposal, HostError, StepUpdate, UsageRecord,
+};
+use hamza_audit::{AuditDecision, AuditEntry};
+use hamza_policy::{Grant, GrantOrigin, redact_secrets};
+use hamza_providers::{
+    Attempt, ChatRequest, ChatStream, FallbackPolicy, ModelRef, Provider, ProviderError, RoutePlan,
+    estimate_cost, run_with_fallback,
+};
+use hamza_tasks::{NewStep, NewTask, TaskErrorInfo, TaskStatus, TaskStore};
+use tokio::sync::oneshot;
+use tokio_util::sync::CancellationToken;
+
+use crate::chat::EventSink;
+use crate::ipc::ChatEventView;
+use crate::ledger::{self, LedgerEntry};
+use crate::{CoreError, Inner, grants};
+
+fn host_err(e: impl std::fmt::Display) -> HostError {
+    HostError(redact_secrets(&e.to_string()).into_owned())
+}
+
+/// Which model actually served the last request, and how it got there.
+#[derive(Debug, Clone)]
+pub(crate) struct Served {
+    pub served_by: Option<ModelRef>,
+    pub attempts: Vec<Attempt>,
+    pub retries: u32,
+}
+
+/// The agent sees one provider; behind it the router's plan is tried in order (primary, then
+/// fallbacks of the same or a stricter privacy tier — the router never offers a less private
+/// one).
+pub(crate) struct RoutedProvider {
+    plan: RoutePlan,
+    inner: Arc<Inner>,
+    last: Mutex<Option<Served>>,
+}
+
+impl RoutedProvider {
+    pub fn new(plan: RoutePlan, inner: Arc<Inner>) -> Self {
+        Self {
+            plan,
+            inner,
+            last: Mutex::new(None),
+        }
+    }
+
+    fn take_last(&self) -> Option<Served> {
+        self.last.lock().ok().and_then(|mut l| l.take())
+    }
+
+    fn set_last(&self, served: Served) {
+        if let Ok(mut l) = self.last.lock() {
+            *l = Some(served);
+        }
+    }
+}
+
+#[async_trait]
+impl Provider for RoutedProvider {
+    fn id(&self) -> &str {
+        &self.plan.primary.provider
+    }
+
+    async fn chat(&self, req: ChatRequest) -> Result<ChatStream, ProviderError> {
+        let inner = self.inner.clone();
+        let get = move |id: &str| inner.build_provider(id);
+        match run_with_fallback(&self.plan, get, &req, FallbackPolicy::default()).await {
+            Ok(o) => {
+                self.set_last(Served {
+                    served_by: Some(o.served_by),
+                    attempts: o.attempts,
+                    retries: o.retries,
+                });
+                Ok(o.stream)
+            }
+            Err(e) => {
+                self.set_last(Served {
+                    served_by: None,
+                    attempts: e.attempts,
+                    retries: e.retries,
+                });
+                Err(e.last)
+            }
+        }
+    }
+
+    async fn list_models(&self) -> Result<Vec<String>, ProviderError> {
+        Ok(Vec::new())
+    }
+}
+
+/// The host of one chat run.
+pub(crate) struct CoreHost {
+    inner: Arc<Inner>,
+    sink: EventSink,
+    routed: Arc<RoutedProvider>,
+    /// False when the audit chain or its Keychain anchor failed verification at run start:
+    /// grants are ignored and every approval is refused (fail closed, P-21).
+    integrity_ok: bool,
+}
+
+impl CoreHost {
+    pub fn new(
+        inner: Arc<Inner>,
+        sink: EventSink,
+        routed: Arc<RoutedProvider>,
+        integrity_ok: bool,
+    ) -> Self {
+        Self {
+            inner,
+            sink,
+            routed,
+            integrity_ok,
+        }
+    }
+
+    fn with_tasks<T>(
+        &self,
+        f: impl FnOnce(&TaskStore<'_>) -> Result<T, hamza_tasks::TaskStoreError>,
+    ) -> Result<T, HostError> {
+        let db = self.inner.db().map_err(host_err)?;
+        f(&TaskStore::new(db.conn())).map_err(host_err)
+    }
+}
+
+/// `AgentEvent` → `ChatEventView` (same JSON shape; the view adds TS bindings).
+pub(crate) fn to_view(event: &AgentEvent) -> ChatEventView {
+    serde_json::to_value(event)
+        .and_then(serde_json::from_value)
+        .unwrap_or_else(|e| ChatEventView::Error {
+            code: "internal".into(),
+            message: format!("event conversion failed: {e}"),
+        })
+}
+
+fn decision(kind: AuditDecisionKind) -> AuditDecision {
+    match kind {
+        AuditDecisionKind::Auto => AuditDecision::Auto,
+        AuditDecisionKind::Asked => AuditDecision::Asked,
+        AuditDecisionKind::Approved => AuditDecision::Approved,
+        AuditDecisionKind::Denied => AuditDecision::Denied,
+    }
+}
+
+#[async_trait]
+impl AgentHost for CoreHost {
+    fn grants(&self) -> Vec<Grant> {
+        if !self.integrity_ok {
+            return Vec::new();
+        }
+        let now = self.now_unix();
+        match self.inner.db() {
+            Ok(db) => grants::load_active(db.conn(), now).unwrap_or_else(|e| {
+                eprintln!("hamza: could not load grants: {e}");
+                Vec::new()
+            }),
+            Err(_) => Vec::new(),
+        }
+    }
+
+    async fn request_approval(
+        &self,
+        request: ApprovalRequest,
+        cancel: CancellationToken,
+    ) -> ApprovalDecision {
+        if !self.integrity_ok {
+            return ApprovalDecision::Deny;
+        }
+        let (tx, rx) = oneshot::channel();
+        let id = request.approval_id.clone();
+        if !self.inner.chat.add_approval(&id, tx) {
+            return ApprovalDecision::Deny;
+        }
+        let decision = tokio::select! {
+            d = rx => d.unwrap_or(ApprovalDecision::Deny),
+            () = cancel.cancelled() => ApprovalDecision::Deny,
+        };
+        self.inner.chat.remove_approval(&id);
+        decision
+    }
+
+    fn create_grant_from_approval(
+        &self,
+        approval_id: &str,
+        proposal: &GrantProposal,
+    ) -> Result<(), HostError> {
+        if !self.integrity_ok {
+            return Err(HostError("audit integrity check failed".into()));
+        }
+        let grant = Grant::new(
+            proposal.capability.clone(),
+            proposal.scope.clone(),
+            proposal.max_risk,
+            None,
+            GrantOrigin::UserApproval,
+        )
+        .map_err(host_err)?;
+        let now = self.now_unix();
+        {
+            let db = self.inner.db().map_err(host_err)?;
+            grants::insert(db.conn(), &grant, now).map_err(host_err)?;
+        }
+        self.inner
+            .record(AuditEntry {
+                ts: now,
+                task_id: None,
+                actor: "user".into(),
+                capability: "policy.grant_create".into(),
+                targets: vec![proposal.capability.clone()],
+                risk: proposal.max_risk.as_str().into(),
+                decision: AuditDecision::Approved,
+                approved_by: Some("user".into()),
+                outcome: format!("grant created from approval {approval_id}"),
+                detail: Some(format!("{:?}", proposal.scope)),
+            })
+            .map_err(host_err)
+    }
+
+    fn audit(&self, event: AgentAuditEvent) -> Result<(), HostError> {
+        self.inner
+            .record(AuditEntry {
+                ts: self.now_unix(),
+                task_id: event.task_id,
+                actor: event.actor,
+                capability: event.capability,
+                targets: event.targets,
+                risk: event.risk.as_str().into(),
+                decision: decision(event.decision),
+                approved_by: event.approved_by,
+                outcome: event.outcome,
+                detail: event.detail,
+            })
+            .map_err(host_err)
+    }
+
+    fn emit(&self, event: AgentEvent) {
+        (self.sink)(to_view(&event));
+    }
+
+    fn record_usage(&self, record: UsageRecord) {
+        let served = self.routed.take_last();
+        let (provider, model) = match served.as_ref().and_then(|s| s.served_by.clone()) {
+            Some(m) => (m.provider, m.model),
+            None => {
+                // Failed before any model answered: attribute to the last model tried.
+                match served.as_ref().and_then(|s| s.attempts.last()) {
+                    Some(a) => (a.provider.clone(), a.model.clone()),
+                    None => (record.provider.clone(), record.model.clone()),
+                }
+            }
+        };
+        let cost = self
+            .inner
+            .providers
+            .with_registry(|r| {
+                r.model(&provider, &model)
+                    .and_then(|m| estimate_cost(m, &record.usage))
+            })
+            .flatten();
+        let entry = LedgerEntry {
+            ts: self.now_unix(),
+            task_id: record.task_id,
+            provider,
+            model,
+            task_class: record.task_class,
+            usage: record.usage,
+            cost_usd_micros: cost.as_ref().map(|c| c.usd_micros),
+            pricing_source: cost.map(|c| c.pricing_source),
+            duration_ms: record.duration_ms,
+            first_token_ms: record.first_token_ms,
+            retries: served.as_ref().map_or(0, |s| s.retries),
+            fallback_history: served.map(|s| s.attempts).unwrap_or_default(),
+            outcome: record.outcome.as_str(),
+            error_code: record.error_code,
+        };
+        let result = self
+            .inner
+            .db()
+            .and_then(|db| ledger::insert(db.conn(), &entry).map_err(CoreError::from));
+        if let Err(e) = result {
+            eprintln!("hamza: usage ledger write failed: {e}");
+        }
+    }
+
+    fn create_task(&self, task: NewTask) -> Result<i64, HostError> {
+        self.with_tasks(|s| s.create(&task))
+    }
+
+    fn save_plan(&self, task_id: i64, steps: Vec<NewStep>) -> Result<(), HostError> {
+        self.with_tasks(|s| s.save_plan(task_id, &steps))
+    }
+
+    fn set_task_status(
+        &self,
+        task_id: i64,
+        status: TaskStatus,
+        error: Option<TaskErrorInfo>,
+    ) -> Result<(), HostError> {
+        self.with_tasks(|s| s.set_status(task_id, status, error.as_ref()))
+    }
+
+    fn set_step_status(&self, task_id: i64, idx: u32, update: StepUpdate) -> Result<(), HostError> {
+        self.with_tasks(|s| {
+            s.set_step_status(
+                task_id,
+                idx,
+                update.status,
+                update.output.as_ref(),
+                update.error.as_ref(),
+            )?;
+            if update.extra_attempts > 0 {
+                s.add_step_attempts(task_id, idx, update.extra_attempts)?;
+            }
+            Ok(())
+        })
+    }
+}
+
+/// How long `provider_test` may take.
+pub(crate) const PROVIDER_TEST_TIMEOUT: Duration = Duration::from_secs(15);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use hamza_agent::{PlanStepView, ToolPreview};
+    use hamza_policy::RiskLevel;
+    use hamza_tasks::StepStatus;
+
+    #[test]
+    fn every_agent_event_converts_to_its_view() {
+        let events = vec![
+            AgentEvent::TextDelta {
+                text: "Salom".into(),
+            },
+            AgentEvent::ToolProposed {
+                call_id: "c".into(),
+                tool: "system_time".into(),
+                capability: "system.time".into(),
+                risk: RiskLevel::ReadOnly,
+                task_id: Some(1),
+                step_idx: Some(0),
+            },
+            AgentEvent::ApprovalRequested {
+                approval_id: "a".into(),
+                call_id: "c".into(),
+                tool: "notes_create".into(),
+                capability: "notes.create".into(),
+                risk: RiskLevel::HighImpact,
+                preview: ToolPreview {
+                    summary: "s".into(),
+                    details: vec!["d".into()],
+                    targets: vec!["/t".into()],
+                },
+                reasons: vec!["r".into()],
+                can_always_allow: false,
+                task_id: None,
+                step_idx: None,
+            },
+            AgentEvent::ApprovalResolved {
+                approval_id: "a".into(),
+                approved: true,
+                always_allow: false,
+            },
+            AgentEvent::ToolStarted {
+                call_id: "c".into(),
+                tool: "t".into(),
+            },
+            AgentEvent::ToolFinished {
+                call_id: "c".into(),
+                tool: "t".into(),
+                ok: false,
+                summary: "x".into(),
+                error_code: Some("tool_failed".into()),
+            },
+            AgentEvent::PlanCreated {
+                task_id: 3,
+                goal: "g".into(),
+                steps: vec![PlanStepView {
+                    idx: 0,
+                    title: "t".into(),
+                    tool: "system_time".into(),
+                    risk: RiskLevel::Modifying,
+                    depends_on: vec![],
+                }],
+            },
+            AgentEvent::StepStatus {
+                task_id: 3,
+                idx: 0,
+                status: StepStatus::WaitingApproval,
+            },
+            AgentEvent::InstructionReceived { text: "i".into() },
+            AgentEvent::Usage {
+                provider: "p".into(),
+                model: "m".into(),
+                input_tokens: Some(1),
+                output_tokens: None,
+                cached_input_tokens: Some(2),
+                cache_write_tokens: None,
+            },
+            AgentEvent::Error {
+                code: "network".into(),
+                message: "m".into(),
+            },
+            AgentEvent::Done {
+                stop_reason: "end_turn".into(),
+            },
+        ];
+        for e in &events {
+            let view = to_view(e);
+            assert!(
+                !matches!(&view, ChatEventView::Error { code, .. } if code == "internal"),
+                "{e:?} did not convert"
+            );
+            // Same JSON both ways (the UI relies on the agent's shape).
+            assert_eq!(
+                serde_json::to_value(e).unwrap(),
+                serde_json::to_value(&view).unwrap()
+            );
+        }
+    }
+}

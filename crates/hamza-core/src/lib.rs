@@ -1,28 +1,45 @@
-//! HAMZA core: owns the database, capability registry, policy engine and audit log, and
-//! exposes the read-only queries the UI is allowed to make in Phase 2.
+//! HAMZA core: owns the database, capability registry, policy engine, audit log, provider
+//! service and agent runs. The Tauri shell is a thin wrapper around [`AppCore`].
 
+mod chat;
+mod grants;
+mod host;
 pub mod ipc;
 pub mod keychain;
+mod ledger;
+mod providers;
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 
+use hamza_agent::ToolRegistry;
+use hamza_agent::tools::{NotesCreateTool, SystemTimeTool};
 use hamza_audit::{
     AnchorStore, AnchorUpdate, AnchoredChainStatus, AuditDecision, AuditEntry, AuditError, AuditLog,
 };
 use hamza_db::Database;
 use hamza_policy::{PathGuard, PolicyEngine, RiskLevel, redact_secrets};
-use hamza_tools::{CapabilityRegistry, CapabilityStatus, NetworkNeed, RegistryError, SystemProbe};
+use hamza_tools::{
+    CLOUD_PROVIDER, CapabilityRegistry, CapabilityStatus, Dependency, DependencyProbe, LOCAL_MODEL,
+    NetworkNeed, RegistryError, SystemProbe,
+};
 use thiserror::Error;
 
+use crate::chat::ChatState;
 use crate::ipc::{
     AppInfo, AuditRecordView, AuditSummary, CapabilityStatusView, CapabilityView, ChainView,
     DependencyView, IpcError, NetworkNeedView, RiskLevelView,
 };
 use crate::keychain::{KeychainStore, SecretAnchorStore, SecretStore};
+use crate::providers::{ProviderService, ProviderSettings};
+
+pub use crate::chat::EventSink;
 
 pub const APP_NAME: &str = "HAMZA";
 pub const DB_FILE: &str = "hamza.db";
+/// Folder (inside the data dir) where tools may write, e.g. `workspace/notes`.
+pub const WORKSPACE_DIR: &str = "workspace";
 /// Non-secret marker: set once the audit chain has been anchored in the Keychain, so a later
 /// missing anchor is reported as suspicious instead of silently re-initialized (K12).
 const ANCHORED_SINCE_SETTING: &str = "audit.anchored_since";
@@ -38,30 +55,76 @@ pub enum CoreError {
     #[error(transparent)]
     Db(#[from] hamza_db::DbError),
     #[error(transparent)]
+    Sqlite(#[from] hamza_db::rusqlite::Error),
+    #[error(transparent)]
     Audit(#[from] hamza_audit::AuditError),
     #[error(transparent)]
     Registry(#[from] RegistryError),
+    #[error(transparent)]
+    Providers(#[from] hamza_providers::RegistryError),
+    #[error(transparent)]
+    Tools(#[from] hamza_agent::RegistryError),
+    #[error(transparent)]
+    Keychain(#[from] keychain::KeychainError),
+    /// A typed, user-facing failure (`code` is the UI's `errors.<code>` key).
+    #[error("{code}: {message}")]
+    Coded { code: &'static str, message: String },
     #[error("internal lock poisoned")]
     Poisoned,
+}
+
+impl CoreError {
+    pub fn coded(code: &'static str, message: impl Into<String>) -> Self {
+        CoreError::Coded {
+            code,
+            message: message.into(),
+        }
+    }
+
+    pub fn code(&self) -> &'static str {
+        match self {
+            CoreError::Coded { code, .. } => code,
+            CoreError::Keychain(_) => "keychain",
+            _ => "internal",
+        }
+    }
 }
 
 impl From<CoreError> for IpcError {
     fn from(e: CoreError) -> Self {
         IpcError {
-            code: "internal".into(),
+            code: e.code().into(),
             message: redact_secrets(&e.to_string()).into_owned(),
         }
     }
 }
 
-pub struct AppCore {
+/// Shared state behind [`AppCore`] (also used by agent hosts running on other tasks). Its
+/// fields are private; it is public only because `AppCore` derefs to it.
+pub struct Inner {
     db: Mutex<Database>,
     registry: CapabilityRegistry,
-    policy: PolicyEngine,
+    policy: Arc<PolicyEngine>,
     probe: SystemProbe,
     data_dir: PathBuf,
     secrets: Arc<dyn SecretStore>,
     anchors: Box<dyn AnchorStore>,
+    providers: ProviderService,
+    tools: Arc<ToolRegistry>,
+    chat: ChatState,
+}
+
+/// The application core. Cheap to clone (shared state).
+#[derive(Clone)]
+pub struct AppCore {
+    inner: Arc<Inner>,
+}
+
+impl std::ops::Deref for AppCore {
+    type Target = Inner;
+    fn deref(&self) -> &Inner {
+        &self.inner
+    }
 }
 
 impl AppCore {
@@ -78,15 +141,37 @@ impl AppCore {
         secrets: Arc<dyn SecretStore>,
     ) -> Result<Self, CoreError> {
         create_private_dir(data_dir)?;
+        let workspace = data_dir.join(WORKSPACE_DIR);
+        create_private_dir(&workspace)?;
         let db = Database::open(&data_dir.join(DB_FILE))?;
+        let recovered = hamza_tasks::TaskStore::new(db.conn())
+            .recover_interrupted()
+            .map_err(|e| CoreError::coded("internal", e.to_string()))?;
+        let custom = providers::load_custom_entries(db.conn())?;
+        // Tools may write only inside the workspace; the rest of HAMZA's data dir (database,
+        // WAL) is a protected root for them.
+        let guard = PathGuard::macos_defaults(home)
+            .protect(data_dir)
+            .except(&workspace);
+        let mut tools = ToolRegistry::new();
+        tools.register(Arc::new(SystemTimeTool::new(
+            APP_NAME,
+            env!("CARGO_PKG_VERSION"),
+        )))?;
+        tools.register(Arc::new(NotesCreateTool::new(workspace.join("notes"))))?;
         let core = Self {
-            db: Mutex::new(db),
-            registry: CapabilityRegistry::with_builtins()?,
-            policy: PolicyEngine::new(PathGuard::macos_defaults(home)),
-            probe: SystemProbe::from_env(),
-            data_dir: data_dir.to_path_buf(),
-            anchors: Box::new(SecretAnchorStore::new(secrets.clone())),
-            secrets,
+            inner: Arc::new(Inner {
+                db: Mutex::new(db),
+                registry: CapabilityRegistry::with_builtins()?,
+                policy: Arc::new(PolicyEngine::new(guard)),
+                probe: SystemProbe::from_env(),
+                data_dir: data_dir.to_path_buf(),
+                anchors: Box::new(SecretAnchorStore::new(secrets.clone())),
+                secrets,
+                providers: ProviderService::new(custom)?,
+                tools: Arc::new(tools),
+                chat: ChatState::default(),
+            }),
         };
         let integrity = core.startup_integrity()?;
         if integrity != ChainView::Valid {
@@ -112,54 +197,18 @@ impl AppCore {
             risk: RiskLevel::ReadOnly.as_str().into(),
             decision: AuditDecision::Auto,
             approved_by: None,
-            outcome: format!("started {APP_NAME} {}", env!("CARGO_PKG_VERSION")),
+            outcome: format!(
+                "started {APP_NAME} {}; recovered {} interrupted task(s)",
+                env!("CARGO_PKG_VERSION"),
+                recovered.tasks_failed.len()
+            ),
             detail: None,
         })?;
         Ok(core)
     }
 
-    pub fn policy(&self) -> &PolicyEngine {
-        &self.policy
-    }
-
-    pub fn secrets(&self) -> &Arc<dyn SecretStore> {
-        &self.secrets
-    }
-
-    /// Verify the audit chain against the Keychain anchor at startup. A never-anchored log is
-    /// anchored once (first run after upgrade); every other problem is reported, never repaired.
-    fn startup_integrity(&self) -> Result<ChainView, CoreError> {
-        let db = self.db()?;
-        let log = AuditLog::new(db.conn());
-        let anchored_before = db.get_setting(ANCHORED_SINCE_SETTING)?.is_some();
-        let status = match log.verify_chain_anchored(&*self.anchors) {
-            Ok(AnchoredChainStatus::Unanchored { .. }) if !anchored_before => {
-                match log.initialize_anchor(&*self.anchors) {
-                    Ok(s) => s,
-                    Err(AuditError::Anchor(_)) => return Ok(ChainView::AnchorUnavailable),
-                    Err(e) => return Err(e.into()),
-                }
-            }
-            Ok(s) => s,
-            Err(AuditError::Anchor(_)) => return Ok(ChainView::AnchorUnavailable),
-            Err(e) => return Err(e.into()),
-        };
-        if status.is_valid() && !anchored_before {
-            db.set_setting(ANCHORED_SINCE_SETTING, &hamza_db::now_unix().to_string())?;
-        }
-        Ok(chain_view(&status))
-    }
-
-    /// Current audit integrity (hash chain + Keychain anchor).
-    pub fn integrity(&self) -> Result<ChainView, CoreError> {
-        let db = self.db()?;
-        Ok(
-            match AuditLog::new(db.conn()).verify_chain_anchored(&*self.anchors) {
-                Ok(s) => chain_view(&s),
-                Err(AuditError::Anchor(_)) => ChainView::AnchorUnavailable,
-                Err(e) => return Err(e.into()),
-            },
-        )
+    pub(crate) fn shared(&self) -> Arc<Inner> {
+        self.inner.clone()
     }
 
     pub fn app_info(&self) -> Result<AppInfo, CoreError> {
@@ -174,9 +223,24 @@ impl AppCore {
         })
     }
 
-    pub fn capabilities(&self) -> Vec<CapabilityView> {
+    /// Capability statuses. Re-checks local runtimes first so "Local chat" is only Available
+    /// when Ollama really answers with an installed model.
+    pub async fn capabilities(&self) -> Vec<CapabilityView> {
+        self.providers.refresh_local().await;
+        self.capabilities_cached()
+    }
+
+    /// Capability statuses from the last local-runtime check (no network).
+    pub fn capabilities_cached(&self) -> Vec<CapabilityView> {
+        let settings = self.provider_settings().unwrap_or_default();
+        let probe = CoreProbe {
+            system: &self.probe,
+            cloud_key: self.providers.any_cloud_key(&*self.secrets, &settings),
+            local_ready: self.providers.local_ready(),
+            core: self,
+        };
         self.registry
-            .statuses(&self.probe)
+            .statuses(&probe)
             .into_iter()
             .map(|(cap, status)| CapabilityView {
                 id: cap.id.clone(),
@@ -214,9 +278,47 @@ impl AppCore {
                 .collect(),
         })
     }
+}
+
+impl Inner {
+    /// Verify the audit chain against the Keychain anchor at startup. A never-anchored log is
+    /// anchored once (first run after upgrade); every other problem is reported, never repaired.
+    fn startup_integrity(&self) -> Result<ChainView, CoreError> {
+        let db = self.db()?;
+        let log = AuditLog::new(db.conn());
+        let anchored_before = db.get_setting(ANCHORED_SINCE_SETTING)?.is_some();
+        let status = match log.verify_chain_anchored(&*self.anchors) {
+            Ok(AnchoredChainStatus::Unanchored { .. }) if !anchored_before => {
+                match log.initialize_anchor(&*self.anchors) {
+                    Ok(s) => s,
+                    Err(AuditError::Anchor(_)) => return Ok(ChainView::AnchorUnavailable),
+                    Err(e) => return Err(e.into()),
+                }
+            }
+            Ok(s) => s,
+            Err(AuditError::Anchor(_)) => return Ok(ChainView::AnchorUnavailable),
+            Err(e) => return Err(e.into()),
+        };
+        if status.is_valid() && !anchored_before {
+            db.set_setting(ANCHORED_SINCE_SETTING, &hamza_db::now_unix().to_string())?;
+        }
+        Ok(chain_view(&status))
+    }
+
+    /// Current audit integrity (hash chain + Keychain anchor).
+    pub fn integrity(&self) -> Result<ChainView, CoreError> {
+        let db = self.db()?;
+        Ok(
+            match AuditLog::new(db.conn()).verify_chain_anchored(&*self.anchors) {
+                Ok(s) => chain_view(&s),
+                Err(AuditError::Anchor(_)) => ChainView::AnchorUnavailable,
+                Err(e) => return Err(e.into()),
+            },
+        )
+    }
 
     /// Redact and append an audit entry. The only write path to the audit log.
-    fn record(&self, mut entry: AuditEntry) -> Result<(), CoreError> {
+    pub(crate) fn record(&self, mut entry: AuditEntry) -> Result<(), CoreError> {
         let r = |s: &str| redact_secrets(s).into_owned();
         entry.outcome = r(&entry.outcome);
         entry.detail = entry.detail.as_deref().map(r);
@@ -234,8 +336,36 @@ impl AppCore {
         Ok(())
     }
 
-    fn db(&self) -> Result<MutexGuard<'_, Database>, CoreError> {
+    pub(crate) fn db(&self) -> Result<MutexGuard<'_, Database>, CoreError> {
         self.db.lock().map_err(|_| CoreError::Poisoned)
+    }
+
+    pub(crate) fn provider_settings(
+        &self,
+    ) -> Result<BTreeMap<String, ProviderSettings>, CoreError> {
+        Ok(providers::load_settings(self.db()?.conn())?)
+    }
+}
+
+/// Dependency probe with the core's knowledge: Keychain keys and local runtimes.
+struct CoreProbe<'a> {
+    system: &'a SystemProbe,
+    cloud_key: bool,
+    local_ready: bool,
+    core: &'a Inner,
+}
+
+impl DependencyProbe for CoreProbe<'_> {
+    fn is_satisfied(&self, dep: &Dependency) -> bool {
+        match dep {
+            Dependency::ApiKey { provider } if provider == CLOUD_PROVIDER => self.cloud_key,
+            Dependency::ApiKey { provider } => self
+                .core
+                .providers
+                .key_present(provider, &*self.core.secrets),
+            Dependency::Model { id } if id == LOCAL_MODEL => self.local_ready,
+            other => self.system.is_satisfied(other),
+        }
     }
 }
 
@@ -358,24 +488,30 @@ mod tests {
     }
 
     #[test]
-    fn capabilities_come_from_the_registry_and_nothing_planned_is_available() {
+    fn capabilities_come_from_the_registry_and_need_real_dependencies() {
         let tmp = tempfile::tempdir().unwrap();
         let core = open_test(&tmp.path().join("d"), tmp.path());
-        let caps = core.capabilities();
+        // No refresh has run: no local runtime is known to be reachable.
+        let caps = core.capabilities_cached();
         let audit = caps.iter().find(|c| c.id == "core.audit").unwrap();
         assert_eq!(audit.status, CapabilityStatusView::Available);
         let cloud = caps.iter().find(|c| c.id == "chat.cloud").unwrap();
         assert!(matches!(
             &cloud.status,
-            CapabilityStatusView::Planned { phase: 4, missing }
-                if missing == &[DependencyView::ApiKey { provider: "anthropic".into() }]
+            CapabilityStatusView::Missing { missing }
+                if missing == &[DependencyView::ApiKey { provider: CLOUD_PROVIDER.into() }]
         ));
+        let local = caps.iter().find(|c| c.id == "chat.local").unwrap();
+        assert_ne!(local.status, CapabilityStatusView::Available);
         let available: Vec<_> = caps
             .iter()
             .filter(|c| c.status == CapabilityStatusView::Available)
             .map(|c| c.id.as_str())
             .collect();
-        assert_eq!(available, vec!["core.audit"]);
+        assert_eq!(
+            available,
+            vec!["core.audit", "notes.create", "system.time", "tasks.queue"]
+        );
     }
 
     #[test]

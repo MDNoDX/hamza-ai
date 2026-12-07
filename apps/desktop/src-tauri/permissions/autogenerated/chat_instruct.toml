@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-chat-instruct"
+description = "Enables the chat_instruct command without any pre-configured scope."
+commands.allow = ["chat_instruct"]
+
+[[permission]]
+identifier = "deny-chat-instruct"
+description = "Denies the chat_instruct command without any pre-configured scope."
+commands.deny = ["chat_instruct"]

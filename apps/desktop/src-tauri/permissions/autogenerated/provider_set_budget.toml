@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-provider-set-budget"
+description = "Enables the provider_set_budget command without any pre-configured scope."
+commands.allow = ["provider_set_budget"]
+
+[[permission]]
+identifier = "deny-provider-set-budget"
+description = "Denies the provider_set_budget command without any pre-configured scope."
+commands.deny = ["provider_set_budget"]

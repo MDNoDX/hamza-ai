@@ -1,0 +1,1129 @@
+//! Chat runs (streamed to the UI), run control, approvals, provider settings, usage ledger and
+//! task queries. All model access goes through the router; all tool calls through the agent's
+//! policy gate.
+
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::sync::{Arc, Mutex};
+
+use hamza_agent::{
+    Agent, AgentConfig, ApprovalDecision, RunControl, RunController, SystemPromptBuilder,
+    ToolRegistry,
+};
+use hamza_audit::{AuditDecision, AuditEntry};
+use hamza_policy::{RiskLevel, redact_secrets};
+use hamza_providers::{
+    Locality, Message, ModelRef, PrivacyTier, ProviderErrorKind, RouteError, RoutePlan,
+    RouteRequest, TaskClass, route,
+};
+use hamza_tasks::{NewTask, TaskErrorInfo, TaskStatus, TaskStore};
+use tokio::sync::oneshot;
+
+use crate::host::{CoreHost, PROVIDER_TEST_TIMEOUT, RoutedProvider};
+use crate::ipc::{
+    BudgetStateView, ChainView, ChatEventView, ChatRunSummary, ChatSendRequest, ModelView,
+    ProviderTestResult, ProviderView, TaskStepView, TaskView, UsageRowView,
+};
+use crate::keychain::{provider_account, validate_api_key};
+use crate::providers::{self, ProviderSettings};
+use crate::{AppCore, CoreError, Inner, ledger};
+
+/// Receives the events of one run (a Tauri channel in the app, a Vec in tests).
+pub type EventSink = Arc<dyn Fn(ChatEventView) + Send + Sync>;
+
+/// Longest accepted chat message / instruction, in characters.
+const MAX_MESSAGE_CHARS: usize = 32_000;
+/// Longest accepted run / conversation / approval id.
+const MAX_ID_CHARS: usize = 128;
+/// Budget share at which the UI warns.
+const BUDGET_WARNING_PERCENT: u64 = 80;
+/// Task titles are the first characters of the message.
+const TITLE_CHARS: usize = 80;
+
+struct ActiveRun {
+    conversation_id: String,
+    controller: RunController,
+}
+
+/// In-memory chat state. Conversations live only for the app session (Phase 4); runs and
+/// pending approvals are keyed by ids the UI received in events.
+#[derive(Default)]
+pub(crate) struct ChatState {
+    conversations: Mutex<HashMap<String, Vec<Message>>>,
+    runs: Mutex<HashMap<String, ActiveRun>>,
+    approvals: Mutex<HashMap<String, oneshot::Sender<ApprovalDecision>>>,
+}
+
+impl ChatState {
+    pub fn add_approval(&self, id: &str, tx: oneshot::Sender<ApprovalDecision>) -> bool {
+        match self.approvals.lock() {
+            Ok(mut a) if !a.contains_key(id) => {
+                a.insert(id.to_owned(), tx);
+                true
+            }
+            _ => false,
+        }
+    }
+
+    pub fn remove_approval(&self, id: &str) {
+        if let Ok(mut a) = self.approvals.lock() {
+            a.remove(id);
+        }
+    }
+
+    fn with_run<T>(&self, run_id: &str, f: impl FnOnce(&RunController) -> T) -> Option<T> {
+        self.runs
+            .lock()
+            .ok()
+            .and_then(|r| r.get(run_id).map(|run| f(&run.controller)))
+    }
+}
+
+/// Removes the run from the active set however the run future ends (including being dropped).
+struct RunGuard {
+    inner: Arc<Inner>,
+    run_id: String,
+}
+
+impl Drop for RunGuard {
+    fn drop(&mut self) {
+        // A dropped run must not keep a tool or stream alive.
+        if let Ok(mut r) = self.inner.chat.runs.lock()
+            && let Some(run) = r.remove(&self.run_id)
+        {
+            run.controller.cancel();
+        }
+    }
+}
+
+fn invalid(message: &str) -> CoreError {
+    CoreError::coded("invalid_request", message)
+}
+
+fn check_id(id: &str) -> Result<(), CoreError> {
+    let ok = !id.is_empty()
+        && id.len() <= MAX_ID_CHARS
+        && id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | ':' | '.'));
+    if ok { Ok(()) } else { Err(invalid("bad id")) }
+}
+
+fn check_text(text: &str) -> Result<&str, CoreError> {
+    let t = text.trim();
+    if t.is_empty() || t.chars().count() > MAX_MESSAGE_CHARS {
+        return Err(invalid("empty or too long message"));
+    }
+    Ok(t)
+}
+
+fn route_error(e: &RouteError) -> CoreError {
+    match e {
+        RouteError::NoEligibleModel { .. } => CoreError::coded("no_eligible_model", e.to_string()),
+        RouteError::OverrideRejected { .. } => CoreError::coded("model_not_found", e.to_string()),
+    }
+}
+
+/// Per-provider budget state for this calendar month (UTC).
+#[derive(Debug, Clone, Copy)]
+struct BudgetInfo {
+    budget: Option<u64>,
+    spend: u64,
+    unknown: u64,
+    state: BudgetStateView,
+}
+
+fn budget_state(budget: Option<u64>, spend: u64) -> BudgetStateView {
+    match budget {
+        None => BudgetStateView::None,
+        Some(b) if spend >= b => BudgetStateView::Exceeded,
+        Some(b) if spend.saturating_mul(100) >= b.saturating_mul(BUDGET_WARNING_PERCENT) => {
+            BudgetStateView::Warning
+        }
+        Some(_) => BudgetStateView::Ok,
+    }
+}
+
+impl Inner {
+    pub(crate) fn build_provider(
+        &self,
+        id: &str,
+    ) -> Result<Arc<dyn hamza_providers::Provider>, hamza_providers::ProviderError> {
+        self.providers.provider(id, &*self.secrets)
+    }
+
+    fn budgets(
+        &self,
+        settings: &BTreeMap<String, ProviderSettings>,
+    ) -> Result<BTreeMap<String, BudgetInfo>, CoreError> {
+        let db = self.db()?;
+        let mut out = BTreeMap::new();
+        let ids: Vec<String> = self
+            .providers
+            .with_registry(|r| r.providers().iter().map(|p| p.id.clone()).collect())
+            .unwrap_or_default();
+        for id in ids {
+            let budget = settings.get(&id).and_then(|s| s.monthly_budget_usd_micros);
+            let (spend, unknown) = ledger::month_spend(db.conn(), &id)?;
+            out.insert(
+                id,
+                BudgetInfo {
+                    budget,
+                    spend,
+                    unknown,
+                    state: budget_state(budget, spend),
+                },
+            );
+        }
+        Ok(out)
+    }
+
+    fn route_chat(
+        &self,
+        req: &ChatSendRequest,
+        settings: &BTreeMap<String, ProviderSettings>,
+        over_budget: &BTreeSet<String>,
+    ) -> Result<(RoutePlan, TaskClass, bool), CoreError> {
+        let availability = self
+            .providers
+            .availability(&*self.secrets, settings, over_budget);
+        let (class, privacy) = if req.local_only {
+            (TaskClass::LocalConfidential, PrivacyTier::P0LocalOnly)
+        } else {
+            (TaskClass::SimpleChat, PrivacyTier::P1UserApprovedCloud)
+        };
+        let mut rr = RouteRequest::new(class, privacy);
+        rr.needs_tools = !self.tools.is_empty();
+        rr.user_override = req
+            .model
+            .as_ref()
+            .map(|m| ModelRef::new(m.provider.clone(), m.model.clone()));
+        let run = |rr: &RouteRequest| {
+            self.providers
+                .with_registry(|r| route(r, rr, &availability))
+                .ok_or(CoreError::Poisoned)
+        };
+        match run(&rr)? {
+            Ok(plan) => Ok((plan, class, rr.needs_tools)),
+            Err(first) if rr.needs_tools => {
+                // No tool-capable model: chat without tools rather than not at all.
+                rr.needs_tools = false;
+                match run(&rr)? {
+                    Ok(plan) => Ok((plan, class, false)),
+                    Err(_) => Err(route_error(&first)),
+                }
+            }
+            Err(e) => Err(route_error(&e)),
+        }
+    }
+
+    fn audit_settings_change(&self, capability: &str, target: &str, outcome: &str) {
+        let entry = AuditEntry {
+            ts: hamza_db::now_unix(),
+            task_id: None,
+            actor: "user".into(),
+            capability: capability.into(),
+            targets: vec![target.into()],
+            risk: RiskLevel::Modifying.as_str().into(),
+            decision: AuditDecision::Approved,
+            approved_by: Some("user".into()),
+            outcome: outcome.into(),
+            detail: None,
+        };
+        if let Err(e) = self.record(entry) {
+            eprintln!("hamza: audit write failed: {e}");
+        }
+    }
+
+    fn set_task_status(&self, id: i64, status: TaskStatus, error: Option<TaskErrorInfo>) {
+        let result = self.db().and_then(|db| {
+            TaskStore::new(db.conn())
+                .set_status(id, status, error.as_ref())
+                .map_err(|e| CoreError::coded("internal", e.to_string()))
+        });
+        if let Err(e) = result {
+            eprintln!("hamza: task {id} status not saved: {e}");
+        }
+    }
+}
+
+impl AppCore {
+    /// Run one chat turn. Events stream to `sink`; the last one is always `done`. Returns when
+    /// the run ends (finished, failed or cancelled).
+    pub async fn chat_send(
+        &self,
+        req: ChatSendRequest,
+        sink: EventSink,
+    ) -> Result<ChatRunSummary, CoreError> {
+        check_id(&req.run_id)?;
+        check_id(&req.conversation_id)?;
+        let text = check_text(&req.text)?.to_owned();
+
+        self.providers.refresh_local().await;
+        let settings = self.provider_settings()?;
+        let budgets = self.budgets(&settings)?;
+        let over_budget: BTreeSet<String> = budgets
+            .iter()
+            .filter(|(_, b)| b.state == BudgetStateView::Exceeded)
+            .map(|(id, _)| id.clone())
+            .collect();
+        let (plan, class, tools_enabled) = self.route_chat(&req, &settings, &over_budget)?;
+
+        // Register the run (one run per conversation at a time).
+        let (control, controller) = RunControl::channel();
+        let cancel = controller.cancel.clone();
+        {
+            let mut runs = self.chat.runs.lock().map_err(|_| CoreError::Poisoned)?;
+            let busy = runs.contains_key(&req.run_id)
+                || runs
+                    .values()
+                    .any(|r| r.conversation_id == req.conversation_id);
+            if busy {
+                return Err(CoreError::coded("busy", "a run is already active"));
+            }
+            runs.insert(
+                req.run_id.clone(),
+                ActiveRun {
+                    conversation_id: req.conversation_id.clone(),
+                    controller,
+                },
+            );
+        }
+        let _guard = RunGuard {
+            inner: self.shared(),
+            run_id: req.run_id.clone(),
+        };
+
+        let notice = |code: &str, provider: Option<&str>| {
+            sink(ChatEventView::Notice {
+                code: code.into(),
+                provider: provider.map(str::to_owned),
+            });
+        };
+        for (id, b) in &budgets {
+            match b.state {
+                BudgetStateView::Exceeded => notice("budget_exceeded", Some(id)),
+                BudgetStateView::Warning if plan.chain().any(|m| &m.provider == id) => {
+                    notice("budget_warning", Some(id));
+                }
+                _ => {}
+            }
+        }
+        let integrity_ok = self.integrity()? == ChainView::Valid;
+        if !integrity_ok {
+            notice("audit_integrity", None);
+        }
+        if !tools_enabled {
+            notice("tools_unavailable", Some(&plan.primary.provider));
+        }
+
+        let title: String = redact_secrets(&text).chars().take(TITLE_CHARS).collect();
+        let task_id = {
+            let db = self.db()?;
+            let store = TaskStore::new(db.conn());
+            let id = store
+                .create(&NewTask::new("chat", title))
+                .map_err(|e| CoreError::coded("internal", e.to_string()))?;
+            store
+                .set_status(id, TaskStatus::Running, None)
+                .map_err(|e| CoreError::coded("internal", e.to_string()))?;
+            id
+        };
+        let local = self
+            .providers
+            .entry(&plan.primary.provider)
+            .is_some_and(|e| e.locality == Locality::Local);
+        sink(ChatEventView::RunStarted {
+            run_id: req.run_id.clone(),
+            provider: plan.primary.provider.clone(),
+            model: plan.primary.model.clone(),
+            local,
+            task_id: Some(task_id),
+        });
+
+        let model = plan.primary.model.clone();
+        let routed = Arc::new(RoutedProvider::new(plan, self.shared()));
+        let host = Arc::new(CoreHost::new(
+            self.shared(),
+            sink.clone(),
+            routed.clone(),
+            integrity_ok,
+        ));
+        let tools = if tools_enabled {
+            self.tools.clone()
+        } else {
+            Arc::new(ToolRegistry::new())
+        };
+        let mut config = AgentConfig::new(
+            "hamza",
+            SystemPromptBuilder::new(&req.locale)
+                .with_planner(tools_enabled)
+                .build(),
+        );
+        config.task_class = class.as_str().into();
+        config.task_id = Some(task_id);
+        config.planner = tools_enabled;
+        let agent = Agent::new(routed, model, host, tools, self.policy.clone(), config);
+
+        let mut messages = self
+            .chat
+            .conversations
+            .lock()
+            .map_err(|_| CoreError::Poisoned)?
+            .get(&req.conversation_id)
+            .cloned()
+            .unwrap_or_default();
+        messages.push(Message::user(text));
+
+        let result = agent.run(messages, control).await;
+        match result {
+            Ok(outcome) => {
+                if let Ok(mut c) = self.chat.conversations.lock() {
+                    c.insert(req.conversation_id.clone(), outcome.messages);
+                }
+                self.set_task_status(task_id, TaskStatus::Succeeded, None);
+                Ok(ChatRunSummary {
+                    run_id: req.run_id,
+                    outcome: "ok".into(),
+                    error_code: None,
+                })
+            }
+            Err(e) => {
+                let cancelled = e.is_cancelled() || cancel.is_cancelled();
+                let code = if cancelled { "cancelled" } else { e.code() };
+                let info = TaskErrorInfo::new(code, redact_secrets(&e.to_string()).into_owned());
+                let status = if cancelled {
+                    TaskStatus::Cancelled
+                } else {
+                    TaskStatus::Failed
+                };
+                self.set_task_status(task_id, status, Some(info));
+                Ok(ChatRunSummary {
+                    run_id: req.run_id,
+                    outcome: if cancelled { "cancelled" } else { "error" }.into(),
+                    error_code: Some(code.into()),
+                })
+            }
+        }
+    }
+
+    /// Cancel a run (stream, pending approval and running tool). `false` if no such run.
+    pub fn chat_cancel(&self, run_id: &str) -> bool {
+        self.chat.with_run(run_id, RunController::cancel).is_some()
+    }
+
+    pub fn chat_pause(&self, run_id: &str, paused: bool) -> bool {
+        self.chat
+            .with_run(run_id, |c| if paused { c.pause() } else { c.resume() })
+            .is_some()
+    }
+
+    /// Queue a mid-run instruction. `false` if the run has ended.
+    pub fn chat_instruct(&self, run_id: &str, text: &str) -> Result<bool, CoreError> {
+        let text = check_text(text)?.to_owned();
+        Ok(self
+            .chat
+            .with_run(run_id, |c| c.instruct(text))
+            .unwrap_or(false))
+    }
+
+    /// Forget a conversation's history (refused while it has an active run).
+    pub fn chat_reset(&self, conversation_id: &str) -> Result<(), CoreError> {
+        let active = self
+            .chat
+            .runs
+            .lock()
+            .map_err(|_| CoreError::Poisoned)?
+            .values()
+            .any(|r| r.conversation_id == conversation_id);
+        if active {
+            return Err(CoreError::coded("busy", "a run is active"));
+        }
+        self.chat
+            .conversations
+            .lock()
+            .map_err(|_| CoreError::Poisoned)?
+            .remove(conversation_id);
+        Ok(())
+    }
+
+    /// The user's answer to an approval card. `false` if it is no longer pending.
+    pub fn approval_respond(&self, approval_id: &str, approve: bool, always_allow: bool) -> bool {
+        let tx = self
+            .chat
+            .approvals
+            .lock()
+            .ok()
+            .and_then(|mut a| a.remove(approval_id));
+        let decision = if approve {
+            ApprovalDecision::Approve { always_allow }
+        } else {
+            ApprovalDecision::Deny
+        };
+        tx.is_some_and(|tx| tx.send(decision).is_ok())
+    }
+
+    // ---- providers ---------------------------------------------------------------------
+
+    pub async fn providers_list(&self) -> Result<Vec<ProviderView>, CoreError> {
+        self.providers.refresh_local().await;
+        self.providers_view()
+    }
+
+    fn providers_view(&self) -> Result<Vec<ProviderView>, CoreError> {
+        let settings = self.provider_settings()?;
+        let budgets = self.budgets(&settings)?;
+        let entries = self
+            .providers
+            .with_registry(|r| r.providers().to_vec())
+            .ok_or(CoreError::Poisoned)?;
+        Ok(entries
+            .into_iter()
+            .map(|e| {
+                let s = settings.get(&e.id);
+                let enabled = s.is_none_or(|s| s.enabled);
+                let is_local = e.locality == Locality::Local;
+                let installed = self.providers.installed_local_models(&e.id);
+                let key_present =
+                    e.requires_key && self.providers.key_present(&e.id, &*self.secrets);
+                let reachable = if is_local {
+                    self.providers.is_local_reachable(&e.id)
+                } else {
+                    None
+                };
+                let b = budgets.get(&e.id).copied().unwrap_or(BudgetInfo {
+                    budget: None,
+                    spend: 0,
+                    unknown: 0,
+                    state: BudgetStateView::None,
+                });
+                let ready = if is_local {
+                    !installed.is_empty()
+                } else {
+                    !e.requires_key || key_present
+                };
+                ProviderView {
+                    usable: enabled && ready && b.state != BudgetStateView::Exceeded,
+                    models: e
+                        .models
+                        .iter()
+                        .map(|m| ModelView {
+                            id: m.id.clone(),
+                            display_name: m.display_name.clone(),
+                            tool_calling: m.tool_calling,
+                            context_window: m.context_window,
+                            input_price: m.pricing.as_ref().and_then(|p| p.input),
+                            output_price: m.pricing.as_ref().and_then(|p| p.output),
+                            installed: is_local && installed.contains(&m.id),
+                        })
+                        .collect(),
+                    id: e.id,
+                    display_name: e.display_name,
+                    locality: if is_local { "local" } else { "cloud" }.into(),
+                    requires_key: e.requires_key,
+                    key_present,
+                    enabled,
+                    reachable,
+                    base_url_verified: e.base_url_verified,
+                    custom: e.custom,
+                    docs_url: e.docs_url,
+                    monthly_budget_usd_micros: b.budget,
+                    month_spend_usd_micros: b.spend,
+                    month_unknown_cost_requests: b.unknown,
+                    budget_state: b.state,
+                }
+            })
+            .collect())
+    }
+
+    fn require_provider(&self, id: &str) -> Result<hamza_providers::ProviderEntry, CoreError> {
+        self.providers
+            .entry(id)
+            .ok_or_else(|| CoreError::coded("invalid_request", "unknown provider"))
+    }
+
+    /// Store an API key in the Keychain. The key is never returned, logged or audited.
+    pub fn provider_set_key(&self, id: &str, raw_key: &str) -> Result<(), CoreError> {
+        let entry = self.require_provider(id)?;
+        if !entry.requires_key {
+            return Err(invalid("provider needs no key"));
+        }
+        let value = validate_api_key(raw_key)?;
+        self.secrets.set(&provider_account(id)?, &value)?;
+        self.audit_settings_change("provider.key_set", id, "api key stored in Keychain");
+        Ok(())
+    }
+
+    pub fn provider_remove_key(&self, id: &str) -> Result<(), CoreError> {
+        self.require_provider(id)?;
+        self.secrets.delete(&provider_account(id)?)?;
+        self.audit_settings_change("provider.key_remove", id, "api key removed from Keychain");
+        Ok(())
+    }
+
+    /// Check the connection with the stored key (lists models; no tokens are spent).
+    pub async fn provider_test(&self, id: &str) -> Result<ProviderTestResult, CoreError> {
+        self.require_provider(id)?;
+        let provider = match self.build_provider(id) {
+            Ok(p) => p,
+            Err(e) => {
+                return Ok(ProviderTestResult {
+                    ok: false,
+                    model_count: 0,
+                    error_code: Some(e.code().into()),
+                });
+            }
+        };
+        let result = tokio::time::timeout(PROVIDER_TEST_TIMEOUT, provider.list_models()).await;
+        Ok(match result {
+            Ok(Ok(models)) => ProviderTestResult {
+                ok: true,
+                model_count: u32::try_from(models.len()).unwrap_or(u32::MAX),
+                error_code: None,
+            },
+            Ok(Err(e)) => ProviderTestResult {
+                ok: false,
+                model_count: 0,
+                error_code: Some(e.code().into()),
+            },
+            Err(_) => ProviderTestResult {
+                ok: false,
+                model_count: 0,
+                error_code: Some(
+                    hamza_providers::ProviderError::new(ProviderErrorKind::Timeout, id, "")
+                        .code()
+                        .into(),
+                ),
+            },
+        })
+    }
+
+    pub fn provider_set_budget(
+        &self,
+        id: &str,
+        monthly_usd_micros: Option<u64>,
+    ) -> Result<(), CoreError> {
+        self.require_provider(id)?;
+        {
+            let db = self.db()?;
+            providers::set_budget(db.conn(), id, monthly_usd_micros, hamza_db::now_unix())?;
+        }
+        let outcome = match monthly_usd_micros {
+            Some(v) => format!("monthly budget set to {v} usd micros"),
+            None => "monthly budget removed".into(),
+        };
+        self.audit_settings_change("provider.budget", id, &outcome);
+        Ok(())
+    }
+
+    pub fn provider_set_enabled(&self, id: &str, enabled: bool) -> Result<(), CoreError> {
+        self.require_provider(id)?;
+        {
+            let db = self.db()?;
+            providers::set_enabled(db.conn(), id, enabled, hamza_db::now_unix())?;
+        }
+        let outcome = if enabled { "enabled" } else { "disabled" };
+        self.audit_settings_change("provider.enabled", id, outcome);
+        Ok(())
+    }
+
+    // ---- ledger and tasks ----------------------------------------------------------------
+
+    pub fn usage_recent(&self, limit: u32) -> Result<Vec<UsageRowView>, CoreError> {
+        Ok(ledger::recent(self.db()?.conn(), limit.min(500))?)
+    }
+
+    pub fn tasks_recent(&self, limit: u32) -> Result<Vec<TaskView>, CoreError> {
+        let db = self.db()?;
+        let store = TaskStore::new(db.conn());
+        let internal = |e: hamza_tasks::TaskStoreError| CoreError::coded("internal", e.to_string());
+        let tasks = store.list(None, limit.min(200)).map_err(internal)?;
+        tasks
+            .into_iter()
+            .map(|t| {
+                let steps = store
+                    .steps(t.id)
+                    .map_err(internal)?
+                    .into_iter()
+                    .map(|s| TaskStepView {
+                        idx: s.idx,
+                        title: s.title,
+                        tool: s.tool,
+                        risk: s.risk,
+                        status: s.status.as_str().into(),
+                    })
+                    .collect();
+                Ok(TaskView {
+                    id: t.id,
+                    parent_id: t.parent_id,
+                    kind: t.kind,
+                    title: t.title,
+                    status: t.status.as_str().into(),
+                    created_at: t.created_at,
+                    finished_at: t.finished_at,
+                    error_code: t.error.map(|e| e.code),
+                    steps,
+                })
+            })
+            .collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+    use std::time::{Duration, Instant};
+
+    use hamza_providers::{ChatEvent, MockProvider, Provider, StopReason, ToolCall, Usage};
+    use serde_json::json;
+
+    use super::*;
+    use crate::ipc::ChatEventView as E;
+    use crate::keychain::{MemorySecretStore, SecretStore};
+
+    const LOCAL: &str = "ollama";
+    const LOCAL_MODEL: &str = "qwen3:8b";
+
+    struct Fx {
+        core: AppCore,
+        _tmp: tempfile::TempDir,
+    }
+
+    fn open(secrets: Arc<dyn SecretStore>, data: &Path, home: &Path) -> AppCore {
+        AppCore::open_with(data, home, secrets).unwrap()
+    }
+
+    fn fixture() -> Fx {
+        let tmp = tempfile::tempdir().unwrap();
+        let core = open(
+            Arc::new(MemorySecretStore::new()),
+            &tmp.path().join("d"),
+            tmp.path(),
+        );
+        Fx { core, _tmp: tmp }
+    }
+
+    fn with_local(fx: &Fx, mock: MockProvider) -> Arc<MockProvider> {
+        let mock = Arc::new(mock);
+        fx.core.providers.install_test_provider(
+            LOCAL,
+            mock.clone() as Arc<dyn Provider>,
+            &[LOCAL_MODEL],
+        );
+        mock
+    }
+
+    fn text_turn(text: &str) -> Vec<ChatEvent> {
+        vec![
+            ChatEvent::TextDelta(text.into()),
+            ChatEvent::Usage(Usage {
+                input_tokens: Some(12),
+                output_tokens: Some(4),
+                cached_input_tokens: None,
+                cache_write_tokens: None,
+            }),
+            ChatEvent::Done {
+                stop_reason: StopReason::EndTurn,
+            },
+        ]
+    }
+
+    fn tool_turn(name: &str, args: serde_json::Value) -> Vec<ChatEvent> {
+        vec![
+            ChatEvent::ToolCall(ToolCall {
+                id: "call-1".into(),
+                name: name.into(),
+                arguments: args,
+            }),
+            ChatEvent::Done {
+                stop_reason: StopReason::ToolUse,
+            },
+        ]
+    }
+
+    type Events = Arc<Mutex<Vec<ChatEventView>>>;
+
+    fn collector() -> (Events, EventSink) {
+        let events: Events = Arc::default();
+        let e = events.clone();
+        (
+            events,
+            Arc::new(move |ev| {
+                if let Ok(mut v) = e.lock() {
+                    v.push(ev);
+                }
+            }),
+        )
+    }
+
+    /// A sink that answers every approval request (after the host has registered it).
+    fn answering(core: &AppCore, approve: bool, always: bool) -> (Events, EventSink) {
+        let events: Events = Arc::default();
+        let e = events.clone();
+        let core = core.clone();
+        (
+            events,
+            Arc::new(move |ev| {
+                if let E::ApprovalRequested { approval_id, .. } = &ev {
+                    let core = core.clone();
+                    let id = approval_id.clone();
+                    tokio::spawn(async move {
+                        for _ in 0..200 {
+                            if core.approval_respond(&id, approve, always) {
+                                return;
+                            }
+                            tokio::time::sleep(Duration::from_millis(5)).await;
+                        }
+                    });
+                }
+                if let Ok(mut v) = e.lock() {
+                    v.push(ev);
+                }
+            }),
+        )
+    }
+
+    fn request(run: &str, text: &str, local_only: bool) -> ChatSendRequest {
+        ChatSendRequest {
+            run_id: run.into(),
+            conversation_id: "conv-1".into(),
+            text: text.into(),
+            locale: "uz".into(),
+            local_only,
+            model: None,
+        }
+    }
+
+    fn snapshot(events: &Events) -> Vec<ChatEventView> {
+        events.lock().unwrap().clone()
+    }
+
+    #[tokio::test]
+    async fn local_chat_streams_keeps_history_and_writes_the_ledger() {
+        let fx = fixture();
+        let mock = with_local(&fx, MockProvider::new(LOCAL));
+        mock.push_events(text_turn("Salom!"));
+        mock.push_events(text_turn("Yana salom."));
+        let (events, sink) = collector();
+
+        let s = fx
+            .core
+            .chat_send(request("run-1", "Salom", true), sink.clone())
+            .await
+            .unwrap();
+        assert_eq!(s.outcome, "ok");
+        let ev = snapshot(&events);
+        assert!(matches!(&ev[0], E::RunStarted { provider, local: true, .. } if provider == LOCAL));
+        assert!(
+            ev.iter()
+                .any(|e| matches!(e, E::TextDelta { text } if text == "Salom!"))
+        );
+        assert!(matches!(ev.last(), Some(E::Done { stop_reason }) if stop_reason == "end_turn"));
+
+        fx.core
+            .chat_send(request("run-2", "Yana", true), sink)
+            .await
+            .unwrap();
+        // The second request carries the first exchange.
+        let last = mock.requests().pop().unwrap();
+        assert_eq!(last.messages.len(), 3);
+
+        let usage = fx.core.usage_recent(10).unwrap();
+        assert_eq!(usage.len(), 2);
+        assert_eq!(usage[0].provider, LOCAL);
+        assert_eq!(usage[0].model, LOCAL_MODEL);
+        assert_eq!(usage[0].outcome, "ok");
+        assert_eq!(usage[0].input_tokens, Some(12));
+        let tasks = fx.core.tasks_recent(10).unwrap();
+        assert!(
+            tasks
+                .iter()
+                .all(|t| t.kind == "chat" && t.status == "succeeded")
+        );
+    }
+
+    #[tokio::test]
+    async fn tool_call_asks_and_a_denial_is_audited_and_not_executed() {
+        let fx = fixture();
+        let mock = with_local(&fx, MockProvider::new(LOCAL));
+        mock.push_events(tool_turn("system_time", json!({})));
+        mock.push_events(text_turn("Mayli."));
+        let (events, sink) = answering(&fx.core, false, false);
+
+        let s = fx
+            .core
+            .chat_send(request("run-1", "Soat necha?", true), sink)
+            .await
+            .unwrap();
+        assert_eq!(s.outcome, "ok");
+        let ev = snapshot(&events);
+        assert!(ev.iter().any(
+            |e| matches!(e, E::ApprovalRequested { capability, .. } if capability == "system.time")
+        ));
+        assert!(ev.iter().any(|e| matches!(
+            e,
+            E::ApprovalResolved {
+                approved: false,
+                ..
+            }
+        )));
+        assert!(!ev.iter().any(|e| matches!(e, E::ToolStarted { .. })));
+        let audit = fx.core.audit_summary(20).unwrap();
+        assert!(
+            audit
+                .recent
+                .iter()
+                .any(|r| r.capability == "system.time" && r.decision == "denied")
+        );
+        assert!(audit.chain == ChainView::Valid);
+    }
+
+    #[tokio::test]
+    async fn always_allow_creates_a_grant_and_the_next_call_runs_without_asking() {
+        let fx = fixture();
+        let mock = with_local(&fx, MockProvider::new(LOCAL));
+        mock.push_events(tool_turn("system_time", json!({})));
+        mock.push_events(text_turn("Soat 12."));
+        let (events, sink) = answering(&fx.core, true, true);
+        fx.core
+            .chat_send(request("run-1", "Soat necha?", true), sink)
+            .await
+            .unwrap();
+        let ev = snapshot(&events);
+        assert!(
+            ev.iter()
+                .any(|e| matches!(e, E::ToolFinished { ok: true, .. }))
+        );
+
+        mock.push_events(tool_turn("system_time", json!({})));
+        mock.push_events(text_turn("Soat 12:01."));
+        let (events, sink) = collector();
+        fx.core
+            .chat_send(request("run-2", "Yana?", true), sink)
+            .await
+            .unwrap();
+        let ev = snapshot(&events);
+        assert!(!ev.iter().any(|e| matches!(e, E::ApprovalRequested { .. })));
+        assert!(
+            ev.iter()
+                .any(|e| matches!(e, E::ToolFinished { ok: true, .. }))
+        );
+        let audit = fx.core.audit_summary(50).unwrap();
+        assert!(
+            audit
+                .recent
+                .iter()
+                .any(|r| r.capability == "policy.grant_create")
+        );
+    }
+
+    #[tokio::test]
+    async fn cancel_mid_stream_stops_within_a_second_and_is_recorded() {
+        let fx = fixture();
+        let mock = with_local(
+            &fx,
+            MockProvider::new(LOCAL).with_delay(Duration::from_millis(100)),
+        );
+        let mut long: Vec<ChatEvent> = (0..200)
+            .map(|i| ChatEvent::TextDelta(format!("so'z{i} ")))
+            .collect();
+        long.push(ChatEvent::Done {
+            stop_reason: StopReason::EndTurn,
+        });
+        mock.push_events(long);
+        let (events, sink) = collector();
+        let core = fx.core.clone();
+        let run =
+            tokio::spawn(async move { core.chat_send(request("run-c", "Uzun", true), sink).await });
+
+        // Wait for streaming to start, then cancel.
+        for _ in 0..200 {
+            if snapshot(&events)
+                .iter()
+                .any(|e| matches!(e, E::TextDelta { .. }))
+            {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        let t0 = Instant::now();
+        assert!(fx.core.chat_cancel("run-c"));
+        let s = run.await.unwrap().unwrap();
+        let elapsed = t0.elapsed();
+        assert!(elapsed < Duration::from_secs(1), "cancel took {elapsed:?}");
+        assert_eq!(s.outcome, "cancelled");
+        let ev = snapshot(&events);
+        assert!(matches!(ev.last(), Some(E::Done { stop_reason }) if stop_reason == "cancelled"));
+        assert!(!fx.core.chat_cancel("run-c"), "run must be gone");
+        let tasks = fx.core.tasks_recent(5).unwrap();
+        assert_eq!(tasks[0].status, "cancelled");
+        let usage = fx.core.usage_recent(5).unwrap();
+        assert_eq!(usage[0].outcome, "cancelled");
+    }
+
+    #[tokio::test]
+    async fn broken_audit_anchor_fails_closed_for_tools() {
+        let tmp = tempfile::tempdir().unwrap();
+        let data = tmp.path().join("d");
+        drop(open(Arc::new(MemorySecretStore::new()), &data, tmp.path()));
+        // Same database, Keychain anchor lost: integrity is not Valid.
+        let core = open(Arc::new(MemorySecretStore::new()), &data, tmp.path());
+        let fx = Fx { core, _tmp: tmp };
+        let mock = with_local(&fx, MockProvider::new(LOCAL));
+        mock.push_events(tool_turn("system_time", json!({})));
+        mock.push_events(text_turn("Bajarib boʻlmadi."));
+        let (events, sink) = answering(&fx.core, true, true);
+        fx.core
+            .chat_send(request("run-1", "Soat necha?", true), sink)
+            .await
+            .unwrap();
+        let ev = snapshot(&events);
+        assert!(
+            ev.iter()
+                .any(|e| matches!(e, E::Notice { code, .. } if code == "audit_integrity"))
+        );
+        assert!(!ev.iter().any(|e| matches!(e, E::ToolStarted { .. })));
+        assert!(ev.iter().any(|e| matches!(
+            e,
+            E::ApprovalResolved {
+                approved: false,
+                ..
+            }
+        )));
+    }
+
+    #[tokio::test]
+    async fn no_model_is_a_typed_error() {
+        let fx = fixture();
+        // Pretend a local runtime answered with no models (and stop the real check).
+        fx.core.providers.install_test_provider(
+            "unused",
+            Arc::new(MockProvider::new("unused")),
+            &[],
+        );
+        let (_, sink) = collector();
+        let err = fx
+            .core
+            .chat_send(request("run-1", "Salom", false), sink)
+            .await
+            .unwrap_err();
+        assert_eq!(err.code(), "no_eligible_model");
+    }
+
+    #[tokio::test]
+    async fn invalid_input_is_rejected_before_any_work() {
+        let fx = fixture();
+        let (_, sink) = collector();
+        let mut r = request("run 1", "x", true);
+        assert_eq!(
+            fx.core
+                .chat_send(r.clone(), sink.clone())
+                .await
+                .unwrap_err()
+                .code(),
+            "invalid_request"
+        );
+        r.run_id = "run-1".into();
+        r.text = "   ".into();
+        assert_eq!(
+            fx.core.chat_send(r, sink).await.unwrap_err().code(),
+            "invalid_request"
+        );
+    }
+
+    #[tokio::test]
+    async fn api_keys_are_stored_but_never_echoed_or_audited() {
+        let fx = fixture();
+        let key = "sk-test-0123456789abcdef";
+        fx.core.provider_set_key("anthropic", key).unwrap();
+        fx.core.providers.install_test_provider(
+            "unused",
+            Arc::new(MockProvider::new("unused")),
+            &[],
+        );
+        let list = fx.core.providers_list().await.unwrap();
+        let a = list.iter().find(|p| p.id == "anthropic").unwrap();
+        assert!(a.key_present && a.usable);
+        assert!(!format!("{list:?}").contains(key));
+        assert!(!serde_json::to_string(&list).unwrap().contains(key));
+        let audit = fx.core.audit_summary(50).unwrap();
+        assert!(!format!("{audit:?}").contains(key));
+        assert!(
+            audit
+                .recent
+                .iter()
+                .any(|r| r.capability == "provider.key_set")
+        );
+        let cloud = fx
+            .core
+            .capabilities_cached()
+            .into_iter()
+            .find(|c| c.id == "chat.cloud")
+            .unwrap();
+        assert_eq!(cloud.status, crate::ipc::CapabilityStatusView::Available);
+
+        fx.core.provider_remove_key("anthropic").unwrap();
+        let list = fx.core.providers_list().await.unwrap();
+        assert!(
+            !list
+                .iter()
+                .find(|p| p.id == "anthropic")
+                .unwrap()
+                .key_present
+        );
+        assert_eq!(
+            fx.core
+                .provider_set_key("anthropic", "short")
+                .unwrap_err()
+                .code(),
+            "keychain"
+        );
+        assert_eq!(
+            fx.core.provider_set_key("ollama", key).unwrap_err().code(),
+            "invalid_request"
+        );
+    }
+
+    #[tokio::test]
+    async fn an_exhausted_budget_removes_the_provider_from_routing() {
+        let fx = fixture();
+        fx.core
+            .provider_set_key("anthropic", "sk-test-0123456789abcdef")
+            .unwrap();
+        let cloud = Arc::new(MockProvider::new("anthropic"));
+        fx.core.providers.install_test_provider(
+            "anthropic",
+            cloud.clone() as Arc<dyn Provider>,
+            &[],
+        );
+        cloud.push_events(text_turn("Hello"));
+        let (_, sink) = collector();
+        let s = fx
+            .core
+            .chat_send(request("run-1", "Hi", false), sink.clone())
+            .await
+            .unwrap();
+        assert_eq!(s.outcome, "ok");
+        let spent = fx.core.usage_recent(1).unwrap()[0].cost_usd_micros;
+        assert!(spent.is_some_and(|c| c > 0), "cloud cost is estimated");
+
+        fx.core.provider_set_budget("anthropic", Some(1)).unwrap();
+        let view = fx.core.providers_view().unwrap();
+        let a = view.iter().find(|p| p.id == "anthropic").unwrap();
+        assert_eq!(a.budget_state, BudgetStateView::Exceeded);
+        assert!(!a.usable);
+        let err = fx
+            .core
+            .chat_send(request("run-2", "Hi", false), sink)
+            .await
+            .unwrap_err();
+        assert_eq!(err.code(), "no_eligible_model");
+    }
+
+    #[test]
+    fn budget_states() {
+        assert_eq!(budget_state(None, 5), BudgetStateView::None);
+        assert_eq!(budget_state(Some(100), 10), BudgetStateView::Ok);
+        assert_eq!(budget_state(Some(100), 80), BudgetStateView::Warning);
+        assert_eq!(budget_state(Some(100), 100), BudgetStateView::Exceeded);
+    }
+}

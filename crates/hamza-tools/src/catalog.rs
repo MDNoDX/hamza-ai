@@ -5,6 +5,11 @@ use hamza_policy::RiskLevel;
 
 use crate::{Capability, Dependency, Implementation, NetworkNeed};
 
+/// Pseudo provider id of `Dependency::ApiKey` meaning "a key for any enabled cloud provider".
+pub const CLOUD_PROVIDER: &str = "cloud";
+/// Pseudo model id of `Dependency::Model` meaning "a local runtime is running with a model".
+pub const LOCAL_MODEL: &str = "local";
+
 pub fn builtin_catalog() -> Vec<Capability> {
     let bin = |name: &str| Dependency::Binary { name: name.into() };
     vec![
@@ -24,20 +29,45 @@ pub fn builtin_catalog() -> Vec<Capability> {
             title: "Cloud chat".into(),
             description: "Chat with a cloud model using your own API key.".into(),
             risk: RiskLevel::ReadOnly,
+            // Satisfied when any enabled cloud provider has a key in the Keychain.
             dependencies: vec![Dependency::ApiKey {
-                provider: "anthropic".into(),
+                provider: CLOUD_PROVIDER.into(),
             }],
             network: NetworkNeed::Required,
-            implementation: Implementation::Planned { phase: 4 },
+            implementation: Implementation::Implemented,
         },
         Capability {
             id: "chat.local".into(),
             title: "Local chat".into(),
             description: "Chat with a local model through Ollama.".into(),
             risk: RiskLevel::ReadOnly,
-            dependencies: vec![bin("ollama")],
+            // Ollama installed, running, with at least one model pulled.
+            dependencies: vec![
+                bin("ollama"),
+                Dependency::Model {
+                    id: LOCAL_MODEL.into(),
+                },
+            ],
             network: NetworkNeed::Offline,
-            implementation: Implementation::Planned { phase: 4 },
+            implementation: Implementation::Implemented,
+        },
+        Capability {
+            id: "system.time".into(),
+            title: "Current time".into(),
+            description: "Current date, time and app version, for the assistant.".into(),
+            risk: RiskLevel::ReadOnly,
+            dependencies: vec![],
+            network: NetworkNeed::Offline,
+            implementation: Implementation::Implemented,
+        },
+        Capability {
+            id: "notes.create".into(),
+            title: "Create note".into(),
+            description: "Create a note in HAMZA's workspace folder (asks first).".into(),
+            risk: RiskLevel::Modifying,
+            dependencies: vec![],
+            network: NetworkNeed::Offline,
+            implementation: Implementation::Implemented,
         },
         Capability {
             id: "system.metrics".into(),
@@ -99,13 +129,15 @@ pub fn builtin_catalog() -> Vec<Capability> {
         },
         // Planned capabilities below give every UI destination a registry entry, so the
         // interface never has to invent a status or a roadmap phase on its own.
-        planned(
-            "tasks.queue",
-            "Task queue",
-            "Background jobs with progress, cancellation and resource limits.",
-            RiskLevel::ReadOnly,
-            4,
-        ),
+        Capability {
+            id: "tasks.queue".into(),
+            title: "Task queue".into(),
+            description: "Background jobs with progress, cancellation and resource limits.".into(),
+            risk: RiskLevel::ReadOnly,
+            dependencies: vec![],
+            network: NetworkNeed::Offline,
+            implementation: Implementation::Implemented,
+        },
         planned(
             "mac.apps",
             "Applications",

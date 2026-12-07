@@ -1356,15 +1356,25 @@ dependencies = [
 name = "hamza-core"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
+ "futures-util",
+ "hamza-agent",
  "hamza-audit",
  "hamza-db",
  "hamza-policy",
+ "hamza-providers",
+ "hamza-tasks",
  "hamza-tools",
+ "reqwest",
  "security-framework",
  "serde",
+ "serde_json",
  "tempfile",
  "thiserror 2.0.21",
+ "tokio",
+ "tokio-util",
  "ts-rs",
+ "wiremock",
  "zeroize",
 ]
 

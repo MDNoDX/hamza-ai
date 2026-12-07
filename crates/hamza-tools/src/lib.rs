@@ -10,7 +10,7 @@ use hamza_policy::RiskLevel;
 use serde::Serialize;
 use thiserror::Error;
 
-pub use catalog::builtin_catalog;
+pub use catalog::{CLOUD_PROVIDER, LOCAL_MODEL, builtin_catalog};
 pub use probe::{DependencyProbe, SystemProbe};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -325,12 +325,30 @@ mod tests {
     fn builtin_catalog_registers_cleanly_and_is_honest() {
         let reg = CapabilityRegistry::with_builtins().unwrap();
         assert!(!reg.is_empty());
-        // Nothing beyond Phase 2 is marked implemented.
-        let implemented: Vec<_> = builtin_catalog()
+        // Only what has code and tests through Phase 4 is marked implemented.
+        let mut implemented: Vec<_> = builtin_catalog()
             .into_iter()
             .filter(|c| c.implementation == Implementation::Implemented)
             .map(|c| c.id)
             .collect();
-        assert_eq!(implemented, vec!["core.audit".to_string()]);
+        implemented.sort();
+        assert_eq!(
+            implemented,
+            vec![
+                "chat.cloud",
+                "chat.local",
+                "core.audit",
+                "notes.create",
+                "system.time",
+                "tasks.queue"
+            ]
+        );
+        // The SystemProbe never claims a key or a local model, so chat stays unavailable until
+        // the core's probe confirms them.
+        let probe = SystemProbe::with_dirs(vec![]);
+        assert!(matches!(
+            reg.status("chat.cloud", &probe).unwrap(),
+            CapabilityStatus::Missing { .. }
+        ));
     }
 }

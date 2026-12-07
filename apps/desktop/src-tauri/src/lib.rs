@@ -1,25 +1,138 @@
 //! Tauri shell. Holds no logic of its own: every command delegates to `hamza-core`, and the
 //! frontend can call only the commands listed in `build.rs` and allowed by the capability file.
 
-use hamza_core::AppCore;
-use hamza_core::ipc::{AppInfo, AuditSummary, CapabilityView, IpcError};
+use std::sync::Arc;
+
+use hamza_core::ipc::{
+    AppInfo, AuditSummary, CapabilityView, ChatEventView, ChatRunSummary, ChatSendRequest,
+    IpcError, ProviderTestResult, ProviderView, TaskView, UsageRowView,
+};
+use hamza_core::{AppCore, EventSink};
+use tauri::ipc::Channel;
 use tauri::{Manager, State};
 
 const RECENT_AUDIT_RECORDS: u32 = 8;
 
-#[tauri::command]
-fn app_info(core: State<'_, AppCore>) -> Result<AppInfo, IpcError> {
-    core.app_info().map_err(Into::into)
+type IpcResult<T> = Result<T, IpcError>;
+
+fn ipc<T>(r: Result<T, hamza_core::CoreError>) -> IpcResult<T> {
+    r.map_err(Into::into)
 }
 
 #[tauri::command]
-fn capabilities(core: State<'_, AppCore>) -> Vec<CapabilityView> {
-    core.capabilities()
+fn app_info(core: State<'_, AppCore>) -> IpcResult<AppInfo> {
+    ipc(core.app_info())
+}
+
+/// Re-checks local runtimes (Ollama) before reporting, so "Available" is real.
+#[tauri::command]
+async fn capabilities(core: State<'_, AppCore>) -> IpcResult<Vec<CapabilityView>> {
+    let core = core.inner().clone();
+    Ok(core.capabilities().await)
 }
 
 #[tauri::command]
-fn audit_summary(core: State<'_, AppCore>) -> Result<AuditSummary, IpcError> {
-    core.audit_summary(RECENT_AUDIT_RECORDS).map_err(Into::into)
+fn audit_summary(core: State<'_, AppCore>) -> IpcResult<AuditSummary> {
+    ipc(core.audit_summary(RECENT_AUDIT_RECORDS))
+}
+
+/// Runs one chat turn; events stream over `on_event`, the summary is returned at the end.
+#[tauri::command]
+async fn chat_send(
+    core: State<'_, AppCore>,
+    request: ChatSendRequest,
+    on_event: Channel<ChatEventView>,
+) -> IpcResult<ChatRunSummary> {
+    let core = core.inner().clone();
+    let sink: EventSink = Arc::new(move |event| {
+        // The window may be gone; the run continues and is recorded either way.
+        let _ = on_event.send(event);
+    });
+    ipc(core.chat_send(request, sink).await)
+}
+
+#[tauri::command]
+fn chat_cancel(core: State<'_, AppCore>, run_id: String) -> bool {
+    core.chat_cancel(&run_id)
+}
+
+#[tauri::command]
+fn chat_pause(core: State<'_, AppCore>, run_id: String, paused: bool) -> bool {
+    core.chat_pause(&run_id, paused)
+}
+
+#[tauri::command]
+fn chat_instruct(core: State<'_, AppCore>, run_id: String, text: String) -> IpcResult<bool> {
+    ipc(core.chat_instruct(&run_id, &text))
+}
+
+#[tauri::command]
+fn chat_reset(core: State<'_, AppCore>, conversation_id: String) -> IpcResult<()> {
+    ipc(core.chat_reset(&conversation_id))
+}
+
+#[tauri::command]
+fn approval_respond(
+    core: State<'_, AppCore>,
+    approval_id: String,
+    approve: bool,
+    always_allow: bool,
+) -> bool {
+    core.approval_respond(&approval_id, approve, always_allow)
+}
+
+#[tauri::command]
+async fn providers_list(core: State<'_, AppCore>) -> IpcResult<Vec<ProviderView>> {
+    let core = core.inner().clone();
+    ipc(core.providers_list().await)
+}
+
+/// The key goes straight to the Keychain; it is never returned or logged.
+#[tauri::command]
+fn provider_set_key(core: State<'_, AppCore>, provider_id: String, key: String) -> IpcResult<()> {
+    ipc(core.provider_set_key(&provider_id, &key))
+}
+
+#[tauri::command]
+fn provider_remove_key(core: State<'_, AppCore>, provider_id: String) -> IpcResult<()> {
+    ipc(core.provider_remove_key(&provider_id))
+}
+
+#[tauri::command]
+async fn provider_test(
+    core: State<'_, AppCore>,
+    provider_id: String,
+) -> IpcResult<ProviderTestResult> {
+    let core = core.inner().clone();
+    ipc(core.provider_test(&provider_id).await)
+}
+
+#[tauri::command]
+fn provider_set_budget(
+    core: State<'_, AppCore>,
+    provider_id: String,
+    monthly_usd_micros: Option<u64>,
+) -> IpcResult<()> {
+    ipc(core.provider_set_budget(&provider_id, monthly_usd_micros))
+}
+
+#[tauri::command]
+fn provider_set_enabled(
+    core: State<'_, AppCore>,
+    provider_id: String,
+    enabled: bool,
+) -> IpcResult<()> {
+    ipc(core.provider_set_enabled(&provider_id, enabled))
+}
+
+#[tauri::command]
+fn usage_recent(core: State<'_, AppCore>, limit: u32) -> IpcResult<Vec<UsageRowView>> {
+    ipc(core.usage_recent(limit))
+}
+
+#[tauri::command]
+fn tasks_recent(core: State<'_, AppCore>, limit: u32) -> IpcResult<Vec<TaskView>> {
+    ipc(core.tasks_recent(limit))
 }
 
 pub fn run() -> tauri::Result<()> {
@@ -33,7 +146,21 @@ pub fn run() -> tauri::Result<()> {
         .invoke_handler(tauri::generate_handler![
             app_info,
             capabilities,
-            audit_summary
+            audit_summary,
+            chat_send,
+            chat_cancel,
+            chat_pause,
+            chat_instruct,
+            chat_reset,
+            approval_respond,
+            providers_list,
+            provider_set_key,
+            provider_remove_key,
+            provider_test,
+            provider_set_budget,
+            provider_set_enabled,
+            usage_recent,
+            tasks_recent
         ])
         .run(tauri::generate_context!())
 }

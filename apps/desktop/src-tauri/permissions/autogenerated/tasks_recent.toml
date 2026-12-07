@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-tasks-recent"
+description = "Enables the tasks_recent command without any pre-configured scope."
+commands.allow = ["tasks_recent"]
+
+[[permission]]
+identifier = "deny-tasks-recent"
+description = "Denies the tasks_recent command without any pre-configured scope."
+commands.deny = ["tasks_recent"]
