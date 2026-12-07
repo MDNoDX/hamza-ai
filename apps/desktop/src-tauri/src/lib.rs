@@ -74,11 +74,12 @@ fn chat_reset(core: State<'_, AppCore>, conversation_id: String) -> IpcResult<()
 #[tauri::command]
 fn approval_respond(
     core: State<'_, AppCore>,
+    run_id: String,
     approval_id: String,
     approve: bool,
     always_allow: bool,
 ) -> bool {
-    core.approval_respond(&approval_id, approve, always_allow)
+    core.approval_respond(&run_id, &approval_id, approve, always_allow)
 }
 
 #[tauri::command]

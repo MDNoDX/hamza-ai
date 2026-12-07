@@ -207,6 +207,13 @@ pub enum ChatEventView {
         code: String,
         provider: Option<String>,
     },
+    /// Core: a different model than the one announced answered (fallback).
+    #[serde(rename_all = "camelCase")]
+    ModelServed {
+        provider: String,
+        model: String,
+        local: bool,
+    },
     #[serde(rename_all = "camelCase")]
     TextDelta { text: String },
     #[serde(rename_all = "camelCase")]

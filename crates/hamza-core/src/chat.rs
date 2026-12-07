@@ -50,14 +50,20 @@ struct ActiveRun {
 pub(crate) struct ChatState {
     conversations: Mutex<HashMap<String, Vec<Message>>>,
     runs: Mutex<HashMap<String, ActiveRun>>,
-    approvals: Mutex<HashMap<String, oneshot::Sender<ApprovalDecision>>>,
+    /// approval id -> (run id, answer channel)
+    approvals: Mutex<HashMap<String, (String, oneshot::Sender<ApprovalDecision>)>>,
 }
 
 impl ChatState {
-    pub fn add_approval(&self, id: &str, tx: oneshot::Sender<ApprovalDecision>) -> bool {
+    pub fn add_approval(
+        &self,
+        run_id: &str,
+        id: &str,
+        tx: oneshot::Sender<ApprovalDecision>,
+    ) -> bool {
         match self.approvals.lock() {
             Ok(mut a) if !a.contains_key(id) => {
-                a.insert(id.to_owned(), tx);
+                a.insert(id.to_owned(), (run_id.to_owned(), tx));
                 true
             }
             _ => false,
@@ -82,6 +88,9 @@ impl ChatState {
 struct RunGuard {
     inner: Arc<Inner>,
     run_id: String,
+    /// The run's task; marked `cancelled` if the run future is dropped before it finishes.
+    task_id: Option<i64>,
+    finished: bool,
 }
 
 impl Drop for RunGuard {
@@ -91,6 +100,13 @@ impl Drop for RunGuard {
             && let Some(run) = r.remove(&self.run_id)
         {
             run.controller.cancel();
+        }
+        if !self.finished
+            && let Some(id) = self.task_id
+        {
+            let info = TaskErrorInfo::new("cancelled", "the run ended before it finished");
+            self.inner
+                .set_task_status(id, TaskStatus::Cancelled, Some(info));
         }
     }
 }
@@ -175,6 +191,17 @@ impl Inner {
             );
         }
         Ok(out)
+    }
+
+    /// Providers whose monthly budget is used up.
+    pub(crate) fn over_budget(&self) -> Result<BTreeSet<String>, CoreError> {
+        let settings = self.provider_settings()?;
+        Ok(self
+            .budgets(&settings)?
+            .into_iter()
+            .filter(|(_, b)| b.state == BudgetStateView::Exceeded)
+            .map(|(id, _)| id)
+            .collect())
     }
 
     fn route_chat(
@@ -288,9 +315,11 @@ impl AppCore {
                 },
             );
         }
-        let _guard = RunGuard {
+        let mut guard = RunGuard {
             inner: self.shared(),
             run_id: req.run_id.clone(),
+            task_id: None,
+            finished: false,
         };
 
         let notice = |code: &str, provider: Option<&str>| {
@@ -308,8 +337,8 @@ impl AppCore {
                 _ => {}
             }
         }
-        let integrity_ok = self.integrity()? == ChainView::Valid;
-        if !integrity_ok {
+        // The host re-checks before every grant lookup and approval (fail closed).
+        if self.integrity()? != ChainView::Valid {
             notice("audit_integrity", None);
         }
         if !tools_enabled {
@@ -328,6 +357,7 @@ impl AppCore {
                 .map_err(|e| CoreError::coded("internal", e.to_string()))?;
             id
         };
+        guard.task_id = Some(task_id);
         let local = self
             .providers
             .entry(&plan.primary.provider)
@@ -341,12 +371,12 @@ impl AppCore {
         });
 
         let model = plan.primary.model.clone();
-        let routed = Arc::new(RoutedProvider::new(plan, self.shared()));
+        let routed = Arc::new(RoutedProvider::new(plan, self.shared(), sink.clone()));
         let host = Arc::new(CoreHost::new(
             self.shared(),
             sink.clone(),
             routed.clone(),
-            integrity_ok,
+            req.run_id.clone(),
         ));
         let tools = if tools_enabled {
             self.tools.clone()
@@ -375,6 +405,7 @@ impl AppCore {
         messages.push(Message::user(text));
 
         let result = agent.run(messages, control).await;
+        guard.finished = true;
         match result {
             Ok(outcome) => {
                 if let Ok(mut c) = self.chat.conversations.lock() {
@@ -446,14 +477,24 @@ impl AppCore {
         Ok(())
     }
 
-    /// The user's answer to an approval card. `false` if it is no longer pending.
-    pub fn approval_respond(&self, approval_id: &str, approve: bool, always_allow: bool) -> bool {
+    /// The user's answer to an approval card of run `run_id`. `false` if it is no longer
+    /// pending or belongs to another run (the card cannot answer for a different run).
+    pub fn approval_respond(
+        &self,
+        run_id: &str,
+        approval_id: &str,
+        approve: bool,
+        always_allow: bool,
+    ) -> bool {
         let tx = self
             .chat
             .approvals
             .lock()
             .ok()
-            .and_then(|mut a| a.remove(approval_id));
+            .and_then(|mut a| match a.get(approval_id) {
+                Some((owner, _)) if owner == run_id => a.remove(approval_id).map(|(_, tx)| tx),
+                _ => None,
+            });
         let decision = if approve {
             ApprovalDecision::Approve { always_allow }
         } else {
@@ -760,15 +801,22 @@ mod tests {
         let events: Events = Arc::default();
         let e = events.clone();
         let core = core.clone();
+        let current: Arc<Mutex<String>> = Arc::default();
         (
             events,
             Arc::new(move |ev| {
+                if let E::RunStarted { run_id, .. } = &ev
+                    && let Ok(mut r) = current.lock()
+                {
+                    r.clone_from(run_id);
+                }
                 if let E::ApprovalRequested { approval_id, .. } = &ev {
                     let core = core.clone();
                     let id = approval_id.clone();
+                    let run = current.lock().map(|r| r.clone()).unwrap_or_default();
                     tokio::spawn(async move {
                         for _ in 0..200 {
-                            if core.approval_respond(&id, approve, always) {
+                            if core.approval_respond(&run, &id, approve, always) {
                                 return;
                             }
                             tokio::time::sleep(Duration::from_millis(5)).await;
@@ -1117,6 +1165,129 @@ mod tests {
             .await
             .unwrap_err();
         assert_eq!(err.code(), "no_eligible_model");
+    }
+
+    #[tokio::test]
+    async fn an_approval_answers_only_its_own_run() {
+        let fx = fixture();
+        let mock = with_local(&fx, MockProvider::new(LOCAL));
+        mock.push_events(tool_turn("system_time", json!({})));
+        mock.push_events(text_turn("Mayli."));
+        let (events, sink) = collector();
+        let core = fx.core.clone();
+        let run =
+            tokio::spawn(
+                async move { core.chat_send(request("run-a", "Soat?", true), sink).await },
+            );
+        let mut approval = None;
+        for _ in 0..400 {
+            approval = snapshot(&events).iter().find_map(|e| match e {
+                E::ApprovalRequested { approval_id, .. } => Some(approval_id.clone()),
+                _ => None,
+            });
+            if approval.is_some() {
+                // Give the host time to register the pending answer.
+                tokio::time::sleep(Duration::from_millis(50)).await;
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        let id = approval.expect("approval requested");
+        assert!(
+            !id.contains("call"),
+            "approval ids must not come from model call ids"
+        );
+        assert!(!fx.core.approval_respond("run-other", &id, true, true));
+        assert!(fx.core.approval_respond("run-a", &id, false, false));
+        run.await.unwrap().unwrap();
+        let ev = snapshot(&events);
+        assert!(ev.iter().any(|e| matches!(
+            e,
+            E::ApprovalResolved {
+                approved: false,
+                ..
+            }
+        )));
+    }
+
+    #[tokio::test]
+    async fn the_budget_is_rechecked_before_every_request() {
+        let fx = fixture();
+        fx.core
+            .provider_set_key("anthropic", "sk-test-0123456789abcdef")
+            .unwrap();
+        let cloud = Arc::new(MockProvider::new("anthropic"));
+        fx.core.providers.install_test_provider(
+            "anthropic",
+            cloud.clone() as Arc<dyn Provider>,
+            &[],
+        );
+        fx.core.provider_set_budget("anthropic", Some(1)).unwrap();
+        // Turn 1 spends money and asks for a tool; turn 2 must not be sent.
+        let mut turn = tool_turn("system_time", json!({}));
+        turn.insert(
+            1,
+            ChatEvent::Usage(Usage {
+                input_tokens: Some(1000),
+                output_tokens: Some(1000),
+                cached_input_tokens: None,
+                cache_write_tokens: None,
+            }),
+        );
+        cloud.push_events(turn);
+        cloud.push_events(text_turn("too expensive"));
+        let (events, sink) = answering(&fx.core, true, false);
+        let s = fx
+            .core
+            .chat_send(request("run-1", "Hi", false), sink)
+            .await
+            .unwrap();
+        assert_eq!(s.outcome, "error");
+        assert_eq!(
+            cloud.requests().len(),
+            1,
+            "second request blocked by budget"
+        );
+        let ev = snapshot(&events);
+        assert!(
+            ev.iter()
+                .any(|e| matches!(e, E::Notice { code, .. } if code == "budget_exceeded"))
+        );
+    }
+
+    #[tokio::test]
+    async fn a_fallback_model_is_announced() {
+        let fx = fixture();
+        let local = with_local(&fx, MockProvider::new(LOCAL));
+        local.push(hamza_providers::MockTurn::Fail(
+            hamza_providers::ProviderError::new(ProviderErrorKind::Unavailable, LOCAL, "down"),
+        ));
+        fx.core
+            .provider_set_key("anthropic", "sk-test-0123456789abcdef")
+            .unwrap();
+        let cloud = Arc::new(MockProvider::new("anthropic"));
+        fx.core.providers.install_test_provider(
+            "anthropic",
+            cloud.clone() as Arc<dyn Provider>,
+            &[],
+        );
+        cloud.push_events(text_turn("Hello from the cloud"));
+        let (events, sink) = collector();
+        let s = fx
+            .core
+            .chat_send(request("run-1", "Hi", false), sink)
+            .await
+            .unwrap();
+        assert_eq!(s.outcome, "ok");
+        let ev = snapshot(&events);
+        let started_local = ev
+            .iter()
+            .any(|e| matches!(e, E::RunStarted { local: true, .. }));
+        assert!(started_local, "simple chat prefers the local model: {ev:?}");
+        assert!(ev.iter().any(|e| matches!(e, E::ModelServed { local: false, provider, .. } if provider == "anthropic")));
+        let usage = fx.core.usage_recent(1).unwrap();
+        assert_eq!(usage[0].provider, "anthropic");
+        assert_eq!(usage[0].fallback_count, 1);
     }
 
     #[test]

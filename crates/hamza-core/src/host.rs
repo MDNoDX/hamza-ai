@@ -12,15 +12,15 @@ use hamza_agent::{
 use hamza_audit::{AuditDecision, AuditEntry};
 use hamza_policy::{Grant, GrantOrigin, redact_secrets};
 use hamza_providers::{
-    Attempt, ChatRequest, ChatStream, FallbackPolicy, ModelRef, Provider, ProviderError, RoutePlan,
-    estimate_cost, run_with_fallback,
+    Attempt, ChatRequest, ChatStream, FallbackPolicy, Locality, ModelRef, Provider, ProviderError,
+    ProviderErrorKind, RoutePlan, estimate_cost, run_with_fallback,
 };
 use hamza_tasks::{NewStep, NewTask, TaskErrorInfo, TaskStatus, TaskStore};
 use tokio::sync::oneshot;
 use tokio_util::sync::CancellationToken;
 
 use crate::chat::EventSink;
-use crate::ipc::ChatEventView;
+use crate::ipc::{ChainView, ChatEventView};
 use crate::ledger::{self, LedgerEntry};
 use crate::{CoreError, Inner, grants};
 
@@ -38,19 +38,26 @@ pub(crate) struct Served {
 
 /// The agent sees one provider; behind it the router's plan is tried in order (primary, then
 /// fallbacks of the same or a stricter privacy tier — the router never offers a less private
-/// one).
+/// one). Budgets are re-checked before every request, and the UI is told when a different
+/// model than the one announced answers.
 pub(crate) struct RoutedProvider {
     plan: RoutePlan,
     inner: Arc<Inner>,
+    sink: EventSink,
     last: Mutex<Option<Served>>,
+    /// The model the UI currently shows for this run.
+    shown: Mutex<ModelRef>,
 }
 
 impl RoutedProvider {
-    pub fn new(plan: RoutePlan, inner: Arc<Inner>) -> Self {
+    pub fn new(plan: RoutePlan, inner: Arc<Inner>, sink: EventSink) -> Self {
+        let shown = Mutex::new(plan.primary.clone());
         Self {
             plan,
             inner,
+            sink,
             last: Mutex::new(None),
+            shown,
         }
     }
 
@@ -63,6 +70,55 @@ impl RoutedProvider {
             *l = Some(served);
         }
     }
+
+    /// The plan without providers whose monthly budget is used up (checked per request, so a
+    /// long run or parallel runs stop at the limit).
+    fn affordable_plan(&self) -> Result<RoutePlan, ProviderError> {
+        let over = self.inner.over_budget().map_err(|e| {
+            ProviderError::new(
+                ProviderErrorKind::Unavailable,
+                &self.plan.primary.provider,
+                e.to_string(),
+            )
+        })?;
+        let mut chain = self.plan.chain().filter(|m| !over.contains(&m.provider));
+        let Some(primary) = chain.next().cloned() else {
+            (self.sink)(ChatEventView::Notice {
+                code: "budget_exceeded".into(),
+                provider: Some(self.plan.primary.provider.clone()),
+            });
+            return Err(ProviderError::new(
+                ProviderErrorKind::Unavailable,
+                &self.plan.primary.provider,
+                "monthly budget exceeded",
+            ));
+        };
+        Ok(RoutePlan {
+            primary,
+            fallbacks: chain.cloned().collect(),
+            reason: self.plan.reason.clone(),
+        })
+    }
+
+    fn announce(&self, served: &ModelRef) {
+        let Ok(mut shown) = self.shown.lock() else {
+            return;
+        };
+        if *shown == *served {
+            return;
+        }
+        *shown = served.clone();
+        let local = self
+            .inner
+            .providers
+            .entry(&served.provider)
+            .is_some_and(|e| e.locality == Locality::Local);
+        (self.sink)(ChatEventView::ModelServed {
+            provider: served.provider.clone(),
+            model: served.model.clone(),
+            local,
+        });
+    }
 }
 
 #[async_trait]
@@ -72,10 +128,12 @@ impl Provider for RoutedProvider {
     }
 
     async fn chat(&self, req: ChatRequest) -> Result<ChatStream, ProviderError> {
+        let plan = self.affordable_plan()?;
         let inner = self.inner.clone();
         let get = move |id: &str| inner.build_provider(id);
-        match run_with_fallback(&self.plan, get, &req, FallbackPolicy::default()).await {
+        match run_with_fallback(&plan, get, &req, FallbackPolicy::default()).await {
             Ok(o) => {
+                self.announce(&o.served_by);
                 self.set_last(Served {
                     served_by: Some(o.served_by),
                     attempts: o.attempts,
@@ -104,9 +162,7 @@ pub(crate) struct CoreHost {
     inner: Arc<Inner>,
     sink: EventSink,
     routed: Arc<RoutedProvider>,
-    /// False when the audit chain or its Keychain anchor failed verification at run start:
-    /// grants are ignored and every approval is refused (fail closed, P-21).
-    integrity_ok: bool,
+    run_id: String,
 }
 
 impl CoreHost {
@@ -114,14 +170,20 @@ impl CoreHost {
         inner: Arc<Inner>,
         sink: EventSink,
         routed: Arc<RoutedProvider>,
-        integrity_ok: bool,
+        run_id: String,
     ) -> Self {
         Self {
             inner,
             sink,
             routed,
-            integrity_ok,
+            run_id,
         }
+    }
+
+    /// Fail closed (P-21): checked live before every grant lookup, approval and grant
+    /// creation, so a chain or anchor that breaks mid-run stops pre-approvals at once.
+    fn integrity_ok(&self) -> bool {
+        self.inner.integrity().is_ok_and(|c| c == ChainView::Valid)
     }
 
     fn with_tasks<T>(
@@ -155,7 +217,7 @@ fn decision(kind: AuditDecisionKind) -> AuditDecision {
 #[async_trait]
 impl AgentHost for CoreHost {
     fn grants(&self) -> Vec<Grant> {
-        if !self.integrity_ok {
+        if !self.integrity_ok() {
             return Vec::new();
         }
         let now = self.now_unix();
@@ -173,12 +235,12 @@ impl AgentHost for CoreHost {
         request: ApprovalRequest,
         cancel: CancellationToken,
     ) -> ApprovalDecision {
-        if !self.integrity_ok {
+        if !self.integrity_ok() {
             return ApprovalDecision::Deny;
         }
         let (tx, rx) = oneshot::channel();
         let id = request.approval_id.clone();
-        if !self.inner.chat.add_approval(&id, tx) {
+        if !self.inner.chat.add_approval(&self.run_id, &id, tx) {
             return ApprovalDecision::Deny;
         }
         let decision = tokio::select! {
@@ -194,7 +256,7 @@ impl AgentHost for CoreHost {
         approval_id: &str,
         proposal: &GrantProposal,
     ) -> Result<(), HostError> {
-        if !self.integrity_ok {
+        if !self.integrity_ok() {
             return Err(HostError("audit integrity check failed".into()));
         }
         let grant = Grant::new(
@@ -206,24 +268,35 @@ impl AgentHost for CoreHost {
         )
         .map_err(host_err)?;
         let now = self.now_unix();
-        {
-            let db = self.inner.db().map_err(host_err)?;
-            grants::insert(db.conn(), &grant, now).map_err(host_err)?;
-        }
+        let entry = |outcome: String| AuditEntry {
+            ts: now,
+            task_id: None,
+            actor: "user".into(),
+            capability: "policy.grant_create".into(),
+            targets: vec![proposal.capability.clone()],
+            risk: proposal.max_risk.as_str().into(),
+            decision: AuditDecision::Approved,
+            approved_by: Some("user".into()),
+            outcome,
+            detail: Some(format!("{:?}", proposal.scope)),
+        };
+        // Audit first: a grant must never exist without its record.
         self.inner
-            .record(AuditEntry {
-                ts: now,
-                task_id: None,
-                actor: "user".into(),
-                capability: "policy.grant_create".into(),
-                targets: vec![proposal.capability.clone()],
-                risk: proposal.max_risk.as_str().into(),
-                decision: AuditDecision::Approved,
-                approved_by: Some("user".into()),
-                outcome: format!("grant created from approval {approval_id}"),
-                detail: Some(format!("{:?}", proposal.scope)),
-            })
-            .map_err(host_err)
+            .record(entry(format!(
+                "grant requested from approval {approval_id}"
+            )))
+            .map_err(host_err)?;
+        let inserted = self
+            .inner
+            .db()
+            .and_then(|db| grants::insert(db.conn(), &grant, now).map_err(CoreError::from));
+        match inserted {
+            Ok(_) => Ok(()),
+            Err(e) => {
+                let _ = self.inner.record(entry(format!("grant not saved: {e}")));
+                Err(host_err(e))
+            }
+        }
     }
 
     fn audit(&self, event: AgentAuditEvent) -> Result<(), HostError> {

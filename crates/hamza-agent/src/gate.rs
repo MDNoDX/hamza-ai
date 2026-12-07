@@ -12,6 +12,9 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
+/// Next approval id (see `Decision::Ask`).
+static APPROVAL_SEQ: AtomicU64 = AtomicU64::new(1);
+
 use hamza_policy::{
     ActionRequest, Decision, GrantScope, Origin, PolicyEngine, ResolvedPath, RiskLevel, Target,
     redact_secrets,
@@ -107,7 +110,6 @@ pub struct PolicyGate {
     actor: String,
     heavy: Option<HeavyModelLock>,
     retry: RetryPolicy,
-    approvals: AtomicU64,
 }
 
 impl PolicyGate {
@@ -124,7 +126,6 @@ impl PolicyGate {
             actor: actor.into(),
             heavy: None,
             retry: RetryPolicy::default(),
-            approvals: AtomicU64::new(0),
         }
     }
 
@@ -251,11 +252,10 @@ impl PolicyGate {
                 } else {
                     Vec::new()
                 };
-                let approval_id = format!(
-                    "approval-{}-{}",
-                    call.call_id,
-                    self.approvals.fetch_add(1, Ordering::Relaxed)
-                );
+                // Process-wide sequence: unique across runs and never derived from model output
+                // (call ids come from the model/adapter and repeat between runs).
+                let approval_id =
+                    format!("approval-{}", APPROVAL_SEQ.fetch_add(1, Ordering::Relaxed));
                 let preview = tool.preview(&input);
                 audit(
                     AuditDecisionKind::Asked,
