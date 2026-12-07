@@ -57,6 +57,9 @@ pub struct GateCall<'a> {
     pub intent_origin: Origin,
     /// Conversation so far (for `targets_confirmed_by_user`).
     pub messages: &'a [Message],
+    /// When set, ONLY these texts count as user-authored for target confirmation (used when
+    /// the conversation's `user` messages were written by a model, e.g. a subagent task).
+    pub confirmed_user_texts: Option<&'a [String]>,
     pub task_id: Option<i64>,
     pub step_idx: Option<u32>,
 }
@@ -195,7 +198,12 @@ impl PolicyGate {
             declared_risk: d.risk,
             targets: targets.clone(),
             intent_origin: call.intent_origin,
-            targets_confirmed_by_user: taint::targets_confirmed_by_user(&targets, call.messages),
+            targets_confirmed_by_user: match call.confirmed_user_texts {
+                Some(texts) => taint::targets_confirmed_by_user(&targets, texts),
+                None => {
+                    taint::targets_confirmed_by_user(&targets, &taint::user_texts(call.messages))
+                }
+            },
         };
         let eval = self
             .policy

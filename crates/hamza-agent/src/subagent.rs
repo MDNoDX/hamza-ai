@@ -102,6 +102,12 @@ pub struct SubagentContext {
     pub ui_locale: String,
     /// Parent task (the subagent's task becomes its child).
     pub parent_task_id: Option<i64>,
+    /// Whether the parent turn that spawned the subagent was tainted by external content; the
+    /// subagent then starts tainted (its tool calls ask). Taint is never laundered.
+    pub parent_tainted: bool,
+    /// The parent conversation's real user texts. The subagent's task text is model-written and
+    /// never confirms a target; only these do (HIGH_IMPACT targets must come from the user).
+    pub user_texts: Vec<String>,
 }
 
 /// Run `task` with an isolated context (only the task text; no parent conversation). Creates a
@@ -143,6 +149,8 @@ pub async fn run_subagent(
         planner: false,
         temperature: None,
         task_id: Some(task_id),
+        initially_tainted: ctx.parent_tainted,
+        confirmed_user_texts: Some(ctx.user_texts.clone()),
     };
     let agent = Agent::new(
         ctx.provider.clone(),

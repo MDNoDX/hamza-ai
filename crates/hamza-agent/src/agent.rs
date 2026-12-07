@@ -63,6 +63,12 @@ pub struct AgentConfig {
     pub temperature: Option<f32>,
     /// Task this run belongs to (usage ledger, audit, parent of plan tasks).
     pub task_id: Option<i64>,
+    /// Start the run tainted (intent treated as external), e.g. a subagent spawned from a
+    /// tainted parent turn. Taint never relaxes.
+    pub initially_tainted: bool,
+    /// When set, only these texts confirm targets (the conversation's `user` messages are
+    /// model-written, e.g. a subagent task). `None` = the conversation's user messages.
+    pub confirmed_user_texts: Option<Vec<String>>,
 }
 
 impl AgentConfig {
@@ -75,6 +81,8 @@ impl AgentConfig {
             planner: true,
             temperature: None,
             task_id: None,
+            initially_tainted: false,
+            confirmed_user_texts: None,
         }
     }
 }
@@ -279,7 +287,7 @@ impl Agent {
         control: &mut RunControl,
     ) -> Result<RunOutcome, AgentError> {
         let mut st = RunState {
-            tainted: taint::history_has_external(&conversation),
+            tainted: self.config.initially_tainted || taint::history_has_external(&conversation),
             messages: conversation,
             turns: 0,
             tool_calls: 0,
@@ -410,6 +418,7 @@ impl Agent {
                         input: call.arguments.clone(),
                         intent_origin: origin,
                         messages: &st.messages,
+                        confirmed_user_texts: self.config.confirmed_user_texts.as_deref(),
                         task_id: self.config.task_id,
                         step_idx: None,
                     },
@@ -504,6 +513,7 @@ impl Agent {
                             input: step.inputs.clone(),
                             intent_origin: origin,
                             messages: &st.messages,
+                            confirmed_user_texts: self.config.confirmed_user_texts.as_deref(),
                             task_id: Some(task_id),
                             step_idx: Some(idx),
                         },
