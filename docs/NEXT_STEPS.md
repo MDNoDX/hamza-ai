@@ -13,7 +13,7 @@
 3. Optional: use Node 24 LTS locally (Node 23 works but jsdom declares it unsupported).
 
 ## Phase 3 — leftovers
-1. Owner: approve pushing the Phase 3 commits, then confirm CI is green on GitHub.
+1. ~~Push Phase 3 and confirm CI~~ — done 2026-12-07: run 47745802190 green.
 2. Toggle macOS System Settings → Accessibility → Display → Reduce motion once and confirm the
    app follows it (only the in-app override was exercised).
 3. Quick VoiceOver pass over the rail, tabs, composer and status badges.

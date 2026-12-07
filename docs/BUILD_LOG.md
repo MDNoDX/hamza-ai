@@ -106,3 +106,8 @@
 - Observed: an older `/Applications/HAMZA.app` was running during the session (from Phase 2);
   left untouched. A first attempt to use the computer-use tool for screenshots ended the
   session, so screenshots used `screencapture` instead.
+
+## 2026-12-07 — Phase 3 pushed
+- Verified locally before push: clippy `-D warnings` clean, 73 Rust tests, vitest 81 + 49,
+  typecheck, gitleaks full history (no leaks); reviewed screenshots in `docs/screenshots/phase3/`.
+- Owner approved push; `0194a43..2412269` pushed. CI run 47745802190: all jobs green.

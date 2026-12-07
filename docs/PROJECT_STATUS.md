@@ -7,7 +7,7 @@ Last updated: 2026-12-07 (session 3 — Phase 3)
 | 0 Environment | VERIFIED | `ENVIRONMENT_REPORT.md` — measured on the dev Mac |
 | 1 Research & architecture | VERIFIED | All Phase 1 docs written; decisions D1–D30 approved by owner 2026-12-06 |
 | 2 Foundation | VERIFIED | All exit checks pass locally on the dev Mac and CI is green on GitHub (run 47654228918, `ccf3013`) |
-| 3 Interface | TESTED | Built and reviewed in `pnpm tauri dev` on the dev Mac; not pushed, CI not run on these commits — see below |
+| 3 Interface | VERIFIED | Built and reviewed in `pnpm tauri dev` on the dev Mac; pushed, CI green (run 47745802190, `2412269`) — see below |
 | 4–16 | PLANNED | See `PRODUCT_ROADMAP.md` |
 
 ## Phase 2 exit check (2026-12-06)
@@ -30,7 +30,7 @@ Last updated: 2026-12-07 (session 3 — Phase 3)
 | Reduced motion | ✅ in-app override verified on the Mac (ambient animation stops); ⚠️ macOS system setting not toggled (CSS/tests only) |
 | No fake data | ✅ Home uses only OS clock, `app_info`, registry and audit; unbuilt features show registry status; tests assert no metric numbers |
 | Tests | ✅ cargo test 73, clippy clean, Vitest 130, typecheck, license gate, cargo-deny |
-| CI green | ❌ not verified — commits are local; push needs owner approval |
+| CI green | ✅ run 47745802190 on `2412269`: build/lint/test (macOS), license gate, secret scan |
 
 ## Feature status
 - Implemented + tested (foundation, not user features): `hamza-policy` (risk levels, grants,
@@ -45,7 +45,7 @@ Last updated: 2026-12-07 (session 3 — Phase 3)
   personal-account AI summarization, Remotion composition (pending license answer).
 
 ## Repository
-- Local `main` is ahead of `origin/main` by the Phase 3 commits (not pushed).
+- Phase 3 commits pushed to `origin/main` on 2026-12-07 after owner approval.
 - Private GitHub repo https://github.com/MDNoDX/hamza-ai, branch `main` tracks `origin/main`.
 - First CI run failed only in the secret-scan job (gitleaks-action range bug on a root commit,
   0 bytes scanned — not a leak); replaced with pinned, checksum-verified gitleaks CLI scanning
