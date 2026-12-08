@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { errorCode } from "../core";
 import { ipc, type SpeechEventView } from "../ipc";
 import { orbAudio, SILENT } from "../orb/orbState";
+import { voiceTrace } from "./trace";
 
 /**
  * Read-aloud. The native side generates and plays the audio; the UI gets playback levels (for
@@ -47,6 +48,7 @@ export function SpeechProvider({ children }: { children: ReactNode }) {
   const onEvent = useCallback((gen: number, event: SpeechEventView) => {
     if (gen !== generation.current) return;
     if (event.event === "level") {
+      voiceTrace.playbackStarted();
       orbAudio.current = { ...event.data };
       return;
     }
@@ -58,11 +60,14 @@ export function SpeechProvider({ children }: { children: ReactNode }) {
     async (messageId: string, text: string, localOnly: boolean) => {
       const gen = ++generation.current;
       setStatus({ kind: "preparing", messageId });
+      voiceTrace.ttsRequested();
       try {
-        await ipc.voiceSpeak(text, localOnly, (e) => onEvent(gen, e));
+        const r = await ipc.voiceSpeak(text, localOnly, (e) => onEvent(gen, e));
+        voiceTrace.ttsReady(r.ttsMs);
         // Playback may already have ended (very short audio); only move forward from "preparing".
         if (gen === generation.current) setStatus((s) => (s.kind === "preparing" ? { kind: "playing", messageId } : s));
       } catch (e) {
+        voiceTrace.replyNotSpoken();
         if (gen === generation.current) setStatus({ kind: "error", code: errorCode(e) });
       }
     },

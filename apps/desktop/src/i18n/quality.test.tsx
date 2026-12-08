@@ -140,7 +140,7 @@ const ALLOW = [
   "RAM", "GPU", "SQLite", "WAL", "FTS5",
   // Added for this UI: international words, key names, native language names, Intl zone labels.
   "AI", "Video", "Audio", "PDF", "DOCX", "XLSX", "PPTX", "Word", "Excel", "PowerPoint", "GB", "Enter", "Shift",
-  "English", "Language", "Oʻzbekcha", "GMT", "UTC", "Disk",
+  "English", "Language", "Oʻzbekcha", "GMT", "UTC", "Disk", "ms",
 ];
 const ALLOWED = new Set(ALLOW.map((w) => w.toLowerCase()));
 

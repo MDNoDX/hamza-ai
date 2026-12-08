@@ -50,6 +50,7 @@ vi.mock("./ipc", () => ({
 
 import { App } from "./App";
 import { createI18n, en, uz } from "./i18n";
+import { voiceTrace } from "./voice/trace";
 
 const { t } = createI18n("uz");
 const plannedP = (n: number) => t("status.planned", { phase: n });
@@ -143,6 +144,7 @@ beforeEach(() => {
   mocks.voiceSpeakStop.mockResolvedValue(true);
   window.location.hash = "";
   window.localStorage.clear();
+  voiceTrace.clear();
   document.documentElement.lang = "";
 });
 afterEach(cleanup);
@@ -425,6 +427,66 @@ describe("Ask HAMZA with a connected model", () => {
     expect(mocks.voiceSpeakStop).toHaveBeenCalled();
     expect(await screen.findByRole("button", { name: uz.readAloud.read })).toBeTruthy();
     expect(screen.getByText(uz.orb.state.idle)).toBeTruthy();
+  });
+
+  it("voice round trip: auto-send, auto-read, Talk stops the reading, stage times in Settings", async () => {
+    connected();
+    mocks.capabilities.mockResolvedValue(ready);
+    window.localStorage.setItem("hamza.autoRead", "1");
+    window.localStorage.setItem("hamza.autoSend", "1");
+    mocks.voiceSettings.mockResolvedValue({
+      asr: { provider: "gemini", model: "gemini-3.8-flash" },
+      options: [],
+      tts: { provider: "gemini", model: "gemini-3.8-flash-tts" },
+      ttsOptions: [],
+    });
+    mocks.micStart.mockResolvedValue({ device: "Mic", sampleRate: 48000, channels: 1 });
+    mocks.voicePttStart.mockResolvedValue(null);
+    mocks.voicePttStop.mockResolvedValue({
+      text: "Salom Hamza",
+      provider: "gemini",
+      model: "gemini-3.8-flash",
+      audioMs: 1200,
+      asrMs: 700,
+      truncated: false,
+    });
+    let emitChat: (e: unknown) => void = () => undefined;
+    mocks.chatSend.mockImplementation((req: { runId: string }, onEvent: (e: unknown) => void) => {
+      emitChat = onEvent;
+      return Promise.resolve({ runId: req.runId, outcome: "ok", errorCode: null });
+    });
+    let emitSpeech: (e: unknown) => void = () => undefined;
+    mocks.voiceSpeak.mockImplementation((_text: string, _local: boolean, onEvent: (e: unknown) => void) => {
+      emitSpeech = onEvent;
+      return Promise.resolve({ provider: "gemini", model: "gemini-3.8-flash-tts", audioMs: 2000, ttsMs: 600, truncated: false });
+    });
+    render(<App />);
+    await go("#/ask");
+    expect((await screen.findByLabelText(uz.talk.autoSend)) as HTMLInputElement).toHaveProperty("checked", true);
+    fireEvent.click(screen.getByRole("button", { name: uz.talk.start }));
+    fireEvent.click(await screen.findByRole("button", { name: uz.talk.stop }));
+    await act(async () => undefined);
+    expect(mocks.chatSend).toHaveBeenCalledTimes(1);
+    const req = mocks.chatSend.mock.calls[0]?.[0] as { runId: string; text: string };
+    expect(req.text).toBe("Salom Hamza");
+    await act(async () => {
+      emitChat({ event: "run_started", data: { runId: req.runId, provider: "ollama", model: "qwen3:8b", local: true, taskId: 1 } });
+      emitChat({ event: "text_delta", data: { text: "Va alaykum assalom!" } });
+      emitChat({ event: "done", data: { stopReason: "end_turn" } });
+    });
+    await screen.findByRole("button", { name: uz.readAloud.stop });
+    await act(async () => emitSpeech({ event: "level", data: { level: 0.5, low: 0.4, mid: 0.3, high: 0.1 } }));
+    // Barge-in by button: Talk stops the reading.
+    fireEvent.click(screen.getByRole("button", { name: uz.talk.start }));
+    expect(mocks.voiceSpeakStop).toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole("button", { name: uz.talk.stop }));
+
+    await go("#/settings");
+    const card = await screen.findByRole("table", { name: uz.latency.title });
+    const rows = within(card).getAllByRole("row");
+    expect(within(card).getByText(uz.latency.outcome.complete)).toBeTruthy();
+    expect(within(rows[rows.length - 1] as HTMLElement).getByText(uz.latency.outcome.complete)).toBeTruthy();
+    expect(within(card).getAllByText(t("latency.ms", { ms: createI18n("uz").formatNumber(1200) }).replace(/\s+/g, " ")).length).toBeGreaterThan(0);
   });
 
   it("push-to-talk: local-only mode is passed on and the refusal is explained", async () => {

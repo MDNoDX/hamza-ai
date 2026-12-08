@@ -4,6 +4,7 @@ import type { AskState } from "../ask/run";
 import { useI18n } from "../i18n";
 import { ipc, isTauri } from "../ipc";
 import { useSpeech } from "./speech";
+import { voiceTrace } from "./trace";
 
 /** Read-aloud controls for the Ask page; hidden until a read-aloud model is chosen in Settings. */
 export function ReadAloud({ ask, localOnly }: { ask: AskState; localOnly: boolean }) {
@@ -30,7 +31,9 @@ export function ReadAloud({ ask, localOnly }: { ask: AskState; localOnly: boolea
   useEffect(() => {
     const finished = previousRun.current !== null && runId === null;
     previousRun.current = runId;
-    if (finished && configured && autoRead && readable && last) void speak(last.id, last.text, localOnly);
+    if (!finished) return;
+    if (configured && autoRead && readable && last) void speak(last.id, last.text, localOnly);
+    else voiceTrace.replyNotSpoken();
   }, [runId, configured, autoRead, readable, last, speak, localOnly]);
 
   if (!configured) return null;

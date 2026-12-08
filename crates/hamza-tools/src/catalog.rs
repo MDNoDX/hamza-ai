@@ -94,7 +94,7 @@ pub fn builtin_catalog() -> Vec<Capability> {
             risk: RiskLevel::ReadOnly,
             dependencies: vec![],
             network: NetworkNeed::Offline,
-            implementation: Implementation::Planned { phase: 5 },
+            implementation: Implementation::Planned { phase: 7 },
         },
         Capability {
             id: "storage.cleanup".into(),
@@ -103,7 +103,7 @@ pub fn builtin_catalog() -> Vec<Capability> {
             risk: RiskLevel::Modifying,
             dependencies: vec![],
             network: NetworkNeed::Offline,
-            implementation: Implementation::Planned { phase: 5 },
+            implementation: Implementation::Planned { phase: 7 },
         },
         Capability {
             id: "browser.research".into(),
@@ -114,7 +114,7 @@ pub fn builtin_catalog() -> Vec<Capability> {
                 name: "node-playwright".into(),
             }],
             network: NetworkNeed::Required,
-            implementation: Implementation::Planned { phase: 6 },
+            implementation: Implementation::Planned { phase: 11 },
         },
         Capability {
             id: "media.gif".into(),
@@ -123,7 +123,7 @@ pub fn builtin_catalog() -> Vec<Capability> {
             risk: RiskLevel::Low,
             dependencies: vec![bin("ffmpeg")],
             network: NetworkNeed::Offline,
-            implementation: Implementation::Planned { phase: 7 },
+            implementation: Implementation::Planned { phase: 9 },
         },
         Capability {
             id: "video.generate".into(),
@@ -152,28 +152,28 @@ pub fn builtin_catalog() -> Vec<Capability> {
             "Applications",
             "List, open and quit apps through the native helper.",
             RiskLevel::Low,
-            5,
+            7,
         ),
         planned(
             "projects.creative",
             "Creative projects",
             "Non-destructive project files that reference your originals.",
             RiskLevel::Low,
-            7,
+            9,
         ),
         planned(
             "image.generate",
             "Local image generation",
             "Generate and edit images on this Mac within the memory budget.",
             RiskLevel::Low,
-            7,
+            9,
         ),
         planned(
             "models.manage",
             "Model manager",
             "Download local models after consent, showing size, RAM and license.",
             RiskLevel::Low,
-            7,
+            9,
         ),
         Capability {
             id: "video.subtitles".into(),
@@ -182,7 +182,7 @@ pub fn builtin_catalog() -> Vec<Capability> {
             risk: RiskLevel::Low,
             dependencies: vec![bin("ffmpeg")],
             network: NetworkNeed::Offline,
-            implementation: Implementation::Planned { phase: 8 },
+            implementation: Implementation::Planned { phase: 9 },
         },
         planned(
             "audio.process",
@@ -203,21 +203,21 @@ pub fn builtin_catalog() -> Vec<Capability> {
             "Documents",
             "Read and produce PDF, DOCX, XLSX and PPTX files.",
             RiskLevel::Low,
-            10,
+            11,
         ),
         planned(
             "memory.manage",
             "Memory",
             "View, edit and export what HAMZA remembers.",
             RiskLevel::Low,
-            12,
+            5,
         ),
         planned(
             "skills.manage",
             "Skills",
             "Load skills and activate generated ones only after approval.",
             RiskLevel::Modifying,
-            12,
+            13,
         ),
         Capability {
             id: "integrations.connect".into(),
@@ -226,7 +226,7 @@ pub fn builtin_catalog() -> Vec<Capability> {
             risk: RiskLevel::Modifying,
             dependencies: vec![],
             network: NetworkNeed::Required,
-            implementation: Implementation::Planned { phase: 13 },
+            implementation: Implementation::Planned { phase: 12 },
         },
     ]
 }

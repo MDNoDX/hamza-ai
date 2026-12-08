@@ -177,3 +177,13 @@
 - Owner approved push; `14befea..77cf613` pushed (private repo). CI run 48082744263 green.
 - Push security review: provider WAV sample rate was unbounded (resampling could allocate without
   limit). Fixed in `eafcc1c`: 8–96 kHz only, audio cut to 300 s; tests added (Rust 340 passed).
+
+## 2026-12-08 — Phase 5 latency trace, auto-send, button barge-in
+- Catalog phases moved to the new roadmap (mac.apps/storage → 7, creative/media/subtitles/audio/
+  models → 9, browser/documents → 11, integrations → 12, skills → 13, memory → 5).
+- `voice/trace.ts`: per-turn stage times from `performance.now()`; nothing estimated, unreached
+  stages stay empty; turns not sent within 2 min are dropped. Settings → voice latency panel with
+  medians. Talk: "send automatically after speaking" (off by default); Talk stops read-aloud.
+- Tests: trace unit 3, App round trip (auto-send → reply → auto-read → barge-in → panel); vitest
+  109/109, Rust 340, clippy clean. Not measured with a real mic/key yet (K25).
+

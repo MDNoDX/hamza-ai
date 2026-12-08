@@ -6,6 +6,7 @@ import { Composer } from "../ask/Composer";
 import { TalkButton } from "../voice/TalkButton";
 import { useMic } from "../voice/mic";
 import { ReadAloud } from "../voice/ReadAloud";
+import { voiceTrace } from "../voice/trace";
 import { useSpeech } from "../voice/speech";
 import { MessageList } from "../ask/MessageList";
 import { newId, useAskSession } from "../ask/session";
@@ -68,6 +69,7 @@ export function AskPage() {
       }
       const id = newId("run");
       dispatch({ type: "send", runId: id, userId: newId("u"), assistantId: newId("a"), text });
+      voiceTrace.sent(id);
       ipc
         .chatSend(
           {
@@ -78,21 +80,27 @@ export function AskPage() {
             localOnly,
             model: localOnly ? null : model,
           },
-          (event) => dispatch({ type: "event", runId: id, event }),
+          (event) => {
+            voiceTrace.chatEvent(id, event);
+            dispatch({ type: "event", runId: id, event });
+          },
         )
         .then((summary) => {
           // `done` normally arrives first; this covers a run that ended without one.
-          if (summary.outcome === "error")
+          if (summary.outcome === "error") {
+            voiceTrace.runFailed(id);
             dispatch({ type: "failed", runId: id, code: summary.errorCode ?? "unknown", message: "" });
+          }
         })
-        .catch((error: unknown) =>
+        .catch((error: unknown) => {
+          voiceTrace.runFailed(id);
           dispatch({
             type: "failed",
             runId: id,
             code: errorCode(error),
             message: error instanceof Error ? error.message : String(error),
-          }),
-        );
+          });
+        });
     },
     [runId, i18n.locale, localOnly, model, dispatch, conversationId],
   );
@@ -137,7 +145,15 @@ export function AskPage() {
         <Composer
           {...(dictated ? { dictated } : {})}
           {...(reason === undefined
-            ? { voice: <TalkButton localOnly={localOnly} onText={(text) => setDictated((d) => ({ seq: (d?.seq ?? 0) + 1, text }))} /> }
+            ? {
+                voice: (
+                  <TalkButton
+                    localOnly={localOnly}
+                    onText={(text) => setDictated((d) => ({ seq: (d?.seq ?? 0) + 1, text }))}
+                    onSend={send}
+                  />
+                ),
+              }
             : {})}
           {...(reason === undefined ? { onSend: send } : {})}
           {...(reason === undefined ? {} : { disabledReason: reason })}

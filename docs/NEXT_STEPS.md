@@ -36,10 +36,19 @@ Done: live Mac metrics. `crates/hamza-system` (sysinfo 0.40 CPU two-sample, memo
 uptime; data volume `/System/Volumes/Data`; `sysctl kern.memorystatus_vm_pressure_level`;
 `pmset -g batt` parser), agent tool `system_metrics` (READ_ONLY, through the policy gate), Tauri
 command `system_metrics`, Home gauges polled every 3 s only while the window is visible.
+(Roadmap note: metrics are a Phase 7 item done early; storage scan/cleanup stay in Phase 7. The
+capability catalog's planned phases were still from the old roadmap and now follow
+`UPDATED_MASTER_ROADMAP.md`.)
+Done: voice latency trace (`voice/trace.ts`, §A2): per turn speech end → text → sent → first token
+→ full reply → speech audio → playback start, measured in the UI; Settings → "Ovoz kechikishi"
+developer panel with medians (last 20 turns kept locally). Auto-send after speaking (opt-in) makes
+a hands-off round trip; pressing Talk during read-aloud stops it (button barge-in, §A1 Phase 5).
 5. Owner: look at the Home "Mac koʻrsatkichlari" card in the packaged app and compare with Activity
    Monitor (CPU %, memory used, disk free, battery).
-6. Next Phase 5 Mac slice: `storage.scan` (read-only largest folders under Home, cached, cancellable)
-   then `storage.cleanup` (Trash only, with restore list and approval card).
+6. Owner: with keys in place, do 5 Uzbek + 5 English spoken turns (auto-send + auto-read on), then
+   copy the medians from Settings → "Ovoz kechikishi" into `BENCHMARKS.md` (Phase 5 acceptance).
+7. Remaining Phase 5 engineering: Silero VAD (MIT) for automatic end of speech → hands-free turn
+   (`voice.live`), local English ASR/TTS; conversation memory across turns (catalog `memory.manage`).
 
 ## Waiting on the owner
 1. Answer open questions: Apple Developer Program membership; commercial intent; HAMZA's own
