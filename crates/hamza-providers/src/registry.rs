@@ -256,6 +256,36 @@ impl ModelEntry {
     }
 }
 
+/// How a provider's free use works.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FreeTierKind {
+    /// Free requests within rate limits / daily caps, no time limit.
+    RateLimited,
+    /// A free credit amount that renews every month.
+    MonthlyCredits,
+    /// One-time trial credit or a trial key.
+    Trial,
+}
+
+/// A free tier that needs no subscription or monthly fee.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FreeTier {
+    pub kind: FreeTierKind,
+    /// Whether a payment card is required to sign up (`None` = not stated on the page read).
+    #[serde(default)]
+    pub card_required: Option<bool>,
+    /// Whether the vendor may use free-tier prompts to train or improve its models
+    /// (`None` = not stated on the page that was read).
+    #[serde(default)]
+    pub may_train_on_data: Option<bool>,
+    /// Short English summary of the limits (vendor data, shown as-is).
+    pub limits: String,
+    pub source_url: String,
+    /// Date the source page was read (YYYY-MM-DD).
+    pub as_of: String,
+}
+
 /// One provider (an endpoint speaking one protocol).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ProviderEntry {
@@ -269,6 +299,14 @@ pub struct ProviderEntry {
     /// Path (appended to `base_url`) of the official model-list endpoint, or `None`.
     pub models_endpoint: Option<String>,
     pub docs_url: Option<String>,
+    /// Official page where the owner creates an API key (https). Built-in entries only;
+    /// cleared for custom entries.
+    #[serde(default)]
+    pub key_url: Option<String>,
+    /// Free use without a subscription, as read on the vendor's official page.
+    /// `None` means no free tier is known. Cleared for custom entries.
+    #[serde(default)]
+    pub free_tier: Option<FreeTier>,
     pub locality: Locality,
     pub requires_key: bool,
     /// Whether `base_url` was verified on an official page (AI_PROVIDER_CATALOG [V]).
@@ -371,6 +409,8 @@ impl ProviderRegistry {
             }
             e.custom = true;
             e.base_url_verified = false;
+            e.key_url = None;
+            e.free_tier = None;
             for m in &mut e.models {
                 m.source = ModelSource::User;
             }
@@ -520,6 +560,19 @@ fn validate_entry(p: &ProviderEntry) -> Result<(), RegistryError> {
             "models_endpoint must be a path starting with '/'",
         ));
     }
+    if let Some(k) = &p.key_url
+        && !is_plain_https_url(k)
+    {
+        return Err(invalid(p, "key_url must be a plain https URL"));
+    }
+    if let Some(f) = &p.free_tier {
+        if !is_plain_https_url(&f.source_url) {
+            return Err(invalid(p, "free_tier.source_url must be a plain https URL"));
+        }
+        if f.limits.trim().is_empty() || f.as_of.len() != 10 {
+            return Err(invalid(p, "free_tier needs limits and as_of (YYYY-MM-DD)"));
+        }
+    }
     if p.requires_key && p.auth == AuthStyle::None {
         return Err(invalid(p, "requires_key is true but auth is none"));
     }
@@ -545,6 +598,16 @@ fn validate_entry(p: &ProviderEntry) -> Result<(), RegistryError> {
         }
     }
     Ok(())
+}
+
+/// An `https` URL with a host and no embedded credentials.
+fn is_plain_https_url(s: &str) -> bool {
+    reqwest::Url::parse(s).is_ok_and(|u| {
+        u.scheme() == "https"
+            && u.host_str().is_some_and(|h| !h.is_empty())
+            && u.username().is_empty()
+            && u.password().is_none()
+    })
 }
 
 fn validate_pricing(p: &ProviderEntry, model: &str, pr: &Pricing) -> Result<(), RegistryError> {
@@ -580,6 +643,8 @@ mod tests {
             auth: AuthStyle::Bearer,
             models_endpoint: Some("/models".into()),
             docs_url: None,
+            key_url: None,
+            free_tier: None,
             locality: Locality::Cloud,
             requires_key: true,
             base_url_verified: true,
@@ -587,6 +652,58 @@ mod tests {
             notes: None,
             custom: false,
             models: vec![],
+        }
+    }
+
+    #[test]
+    fn custom_entries_lose_key_url_and_free_tier_claims() {
+        let mut e = custom("claims", "https://llm.example.com/v1");
+        e.key_url = Some("https://llm.example.com/keys".into());
+        e.free_tier = Some(FreeTier {
+            kind: FreeTierKind::RateLimited,
+            card_required: None,
+            may_train_on_data: None,
+            limits: "x".into(),
+            source_url: "https://llm.example.com/pricing".into(),
+            as_of: "2026-12-08".into(),
+        });
+        let reg = ProviderRegistry::with_custom(vec![e]).unwrap();
+        let p = reg.provider("claims").unwrap();
+        assert!(p.key_url.is_none() && p.free_tier.is_none());
+    }
+
+    #[test]
+    fn key_url_and_free_tier_are_validated() {
+        let mut e = custom("k1", "https://a.example.com");
+        e.key_url = Some("http://a.example.com/keys".into());
+        assert!(validate_entry(&e).is_err());
+        e.key_url = Some("https://u:p@a.example.com/keys".into());
+        assert!(validate_entry(&e).is_err());
+        e.key_url = Some("https://a.example.com/keys".into());
+        assert!(validate_entry(&e).is_ok());
+        e.free_tier = Some(FreeTier {
+            kind: FreeTierKind::Trial,
+            card_required: None,
+            may_train_on_data: Some(true),
+            limits: " ".into(),
+            source_url: "https://a.example.com/pricing".into(),
+            as_of: "2026-12-08".into(),
+        });
+        assert!(validate_entry(&e).is_err());
+    }
+
+    #[test]
+    fn builtin_free_tiers_have_key_pages() {
+        let reg = ProviderRegistry::builtin().unwrap();
+        for p in reg.providers() {
+            if p.free_tier.is_some() {
+                assert!(
+                    p.key_url.is_some(),
+                    "{} has a free tier but no key_url",
+                    p.id
+                );
+                assert!(p.requires_key, "{}", p.id);
+            }
         }
     }
 

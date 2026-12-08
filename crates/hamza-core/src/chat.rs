@@ -12,16 +12,16 @@ use hamza_agent::{
 use hamza_audit::{AuditDecision, AuditEntry};
 use hamza_policy::{RiskLevel, redact_secrets};
 use hamza_providers::{
-    Locality, Message, ModelRef, PrivacyTier, ProviderErrorKind, RouteError, RoutePlan,
-    RouteRequest, TaskClass, route,
+    FreeTierKind, Locality, Message, ModelRef, PrivacyTier, ProviderErrorKind, RouteError,
+    RoutePlan, RouteRequest, TaskClass, route,
 };
 use hamza_tasks::{NewTask, TaskErrorInfo, TaskStatus, TaskStore};
 use tokio::sync::oneshot;
 
 use crate::host::{CoreHost, PROVIDER_TEST_TIMEOUT, RoutedProvider};
 use crate::ipc::{
-    BudgetStateView, ChainView, ChatEventView, ChatRunSummary, ChatSendRequest, ModelView,
-    ProviderTestResult, ProviderView, TaskStepView, TaskView, UsageRowView,
+    BudgetStateView, ChainView, ChatEventView, ChatRunSummary, ChatSendRequest, FreeTierView,
+    ModelView, ProviderTestResult, ProviderView, TaskStepView, TaskView, UsageRowView,
 };
 use crate::keychain::{provider_account, validate_api_key};
 use crate::providers::{self, ProviderSettings};
@@ -567,6 +567,20 @@ impl AppCore {
                     base_url_verified: e.base_url_verified,
                     custom: e.custom,
                     docs_url: e.docs_url,
+                    key_url: e.key_url,
+                    free_tier: e.free_tier.map(|f| FreeTierView {
+                        kind: match f.kind {
+                            FreeTierKind::RateLimited => "rate_limited",
+                            FreeTierKind::MonthlyCredits => "monthly_credits",
+                            FreeTierKind::Trial => "trial",
+                        }
+                        .into(),
+                        card_required: f.card_required,
+                        may_train_on_data: f.may_train_on_data,
+                        limits: f.limits,
+                        source_url: f.source_url,
+                        as_of: f.as_of,
+                    }),
                     monthly_budget_usd_micros: b.budget,
                     month_spend_usd_micros: b.spend,
                     month_unknown_cost_requests: b.unknown,
@@ -594,6 +608,18 @@ impl AppCore {
         Ok(())
     }
 
+    /// The official API-key page of a built-in provider, for the shell to open in the
+    /// default browser. Custom providers have none (their URLs are user claims).
+    pub fn provider_key_url(&self, id: &str) -> Result<String, CoreError> {
+        let entry = self.require_provider(id)?;
+        if entry.custom {
+            return Err(invalid("custom providers have no key page"));
+        }
+        entry
+            .key_url
+            .ok_or_else(|| invalid("provider has no key page"))
+    }
+
     pub fn provider_remove_key(&self, id: &str) -> Result<(), CoreError> {
         self.require_provider(id)?;
         self.secrets.delete(&provider_account(id)?)?;
@@ -603,7 +629,16 @@ impl AppCore {
 
     /// Check the connection with the stored key (lists models; no tokens are spent).
     pub async fn provider_test(&self, id: &str) -> Result<ProviderTestResult, CoreError> {
-        self.require_provider(id)?;
+        let entry = self.require_provider(id)?;
+        // Without a model-list endpoint nothing would reach the server, and an "ok" would be
+        // a fake success; checking the key would need a billed chat request instead.
+        if entry.models_endpoint.is_none() && entry.locality == Locality::Cloud {
+            return Ok(ProviderTestResult {
+                ok: false,
+                model_count: 0,
+                error_code: Some("test_unsupported".into()),
+            });
+        }
         let provider = match self.build_provider(id) {
             Ok(p) => p,
             Err(e) => {
@@ -1042,6 +1077,26 @@ mod tests {
                 ..
             }
         )));
+    }
+
+    #[tokio::test]
+    async fn key_pages_and_honest_connection_test() {
+        let fx = fixture();
+        assert_eq!(
+            fx.core.provider_key_url("gemini").unwrap(),
+            "https://aistudio.google.com/apikey"
+        );
+        assert!(fx.core.provider_key_url("ollama").is_err());
+        assert!(fx.core.provider_key_url("nope").is_err());
+        // No model-list endpoint: never report a fake "connected".
+        let r = fx.core.provider_test("sambanova").await.unwrap();
+        assert!(!r.ok);
+        assert_eq!(r.error_code.as_deref(), Some("test_unsupported"));
+        let views = fx.core.providers_view().unwrap();
+        let g = views.iter().find(|v| v.id == "gemini").unwrap();
+        let free = g.free_tier.as_ref().unwrap();
+        assert_eq!(free.kind, "rate_limited");
+        assert_eq!(free.may_train_on_data, Some(true));
     }
 
     #[tokio::test]

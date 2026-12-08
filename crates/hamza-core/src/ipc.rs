@@ -337,6 +337,10 @@ pub struct ProviderView {
     pub base_url_verified: bool,
     pub custom: bool,
     pub docs_url: Option<String>,
+    /// Official page where the owner creates an API key (built-in providers only).
+    pub key_url: Option<String>,
+    /// Free use without a subscription (`None` = none known).
+    pub free_tier: Option<FreeTierView>,
     pub models: Vec<ModelView>,
     pub monthly_budget_usd_micros: Option<u64>,
     pub month_spend_usd_micros: u64,
@@ -345,6 +349,22 @@ pub struct ProviderView {
     pub budget_state: BudgetStateView,
     /// Usable by the router right now.
     pub usable: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct FreeTierView {
+    /// "rate_limited" | "monthly_credits" | "trial"
+    pub kind: String,
+    /// `None` = not stated on the vendor page.
+    pub card_required: Option<bool>,
+    /// Whether free-tier prompts may be used for training (`None` = not stated).
+    pub may_train_on_data: Option<bool>,
+    /// Vendor's limits, English, shown as-is.
+    pub limits: String,
+    pub source_url: String,
+    pub as_of: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]

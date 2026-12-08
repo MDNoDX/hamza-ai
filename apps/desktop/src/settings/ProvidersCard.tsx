@@ -2,7 +2,7 @@ import { Button, Card, EmptyState, Skeleton, StatusBadge, type StatusTone } from
 import { useCallback, useEffect, useId, useState, type FormEvent } from "react";
 import type { ProviderTestResult, ProviderView } from "@hamza/ipc-types";
 import { errorCode } from "../core";
-import { useI18n, type I18n } from "../i18n";
+import { useI18n, type I18n, type MessageKey } from "../i18n";
 import { ipc, isTauri } from "../ipc";
 
 const MICROS = 1_000_000;
@@ -77,6 +77,12 @@ function ErrorLine({ code }: { code: string }) {
   );
 }
 
+function freeLabel(kind: string): MessageKey {
+  if (kind === "monthly_credits") return "providers.free.monthly_credits";
+  if (kind === "trial") return "providers.free.trial";
+  return "providers.free.rate_limited";
+}
+
 function ProviderRow({ provider: p, onChanged }: { provider: ProviderView; onChanged: () => void }) {
   const i18n = useI18n();
   const { t, plural } = i18n;
@@ -102,8 +108,29 @@ function ProviderRow({ provider: p, onChanged }: { provider: ProviderView; onCha
             {p.custom && <> · {t("providers.custom")}</>}
           </p>
         </div>
-        <StatusBadge tone={status.tone} label={status.label} />
+        <div className="provider__badges">
+          {p.freeTier && <StatusBadge tone="neutral" label={t(freeLabel(p.freeTier.kind))} />}
+          <StatusBadge tone={status.tone} label={status.label} />
+        </div>
       </div>
+
+      {p.freeTier && (
+        <div className="provider__free">
+          <p className="provider__meta">
+            {t("providers.freeLimits", { date: p.freeTier.asOf, limits: p.freeTier.limits })}
+          </p>
+          {p.freeTier.mayTrainOnData === true && <p className="provider__warn">{t("providers.freeTrains")}</p>}
+        </div>
+      )}
+
+      {p.requiresKey && !p.keyPresent && p.keyUrl && (
+        <div className="provider__row">
+          <Button variant="ghost" size="sm" onClick={() => act(ipc.providerOpenKeyPage(p.id))}>
+            {t("providers.getKey")}
+          </Button>
+          <span className="provider__meta">{t("providers.getKeyHint")}</span>
+        </div>
+      )}
 
       {p.requiresKey && (
         <KeyRow

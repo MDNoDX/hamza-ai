@@ -211,6 +211,8 @@ export const en: Messages = {
   },
 
   errors: {
+    test_unsupported: "This provider has no model list, so HAMZA cannot check the key without sending a request. Send a short chat message to check it.",
+    open_failed: "Could not open the browser. Open the provider's website yourself.",
     provider_auth: "The provider rejected the key. Check your API key in Settings and enter it again.",
     rate_limited: "The provider is temporarily limiting requests. Wait a moment and try again.",
     network: "Could not reach the network. Check your internet connection and try again.",
@@ -450,6 +452,11 @@ export const en: Messages = {
     saveBudget: "Save budget",
     spent: "This month: {amount} (estimate)",
     unknownCost: { one: "{count} request with unknown cost", other: "{count} requests with unknown cost" },
+    free: { rate_limited: "Free (rate-limited)", monthly_credits: "Free monthly credit", trial: "Free trial" },
+    freeTrains: "On the free tier your prompts may be used to train or improve the provider's models. Do not send confidential data.",
+    freeLimits: "Free-tier limits ({date}, provider's wording): {limits}",
+    getKey: "Get a key",
+    getKeyHint: "Opens the provider's official page in your browser. Create the key there, copy it and paste it here.",
   },
 
   usage: {

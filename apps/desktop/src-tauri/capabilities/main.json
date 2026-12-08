@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main",
-  "description": "Main window: HAMZA core commands only (queries, chat runs, approvals, provider settings). No fs, shell, http or opener access.",
+  "description": "Main window: HAMZA core commands only (queries, chat runs, approvals, provider settings). No fs, shell, http or opener access; provider_open_key_page opens only a built-in registry https URL.",
   "windows": [
     "main"
   ],
@@ -19,6 +19,7 @@
     "allow-provider-set-key",
     "allow-provider-remove-key",
     "allow-provider-test",
+    "allow-provider-open-key-page",
     "allow-provider-set-budget",
     "allow-provider-set-enabled",
     "allow-usage-recent",

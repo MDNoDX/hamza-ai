@@ -152,6 +152,7 @@ describe("catalog integrity", () => {
       "provider_auth", "rate_limited", "network", "timeout", "cancelled", "invalid_request", "model_not_found",
       "provider_unavailable", "bad_response", "policy_denied", "approval_denied", "tool_failed", "tool_timeout",
       "invalid_plan", "budget_exceeded", "no_eligible_model", "keychain", "internal", "unknown", "busy",
+      "test_unsupported", "open_failed",
     ];
     for (const code of codes) {
       expect(UZ[`errors.${code}`], code).toBeTruthy();

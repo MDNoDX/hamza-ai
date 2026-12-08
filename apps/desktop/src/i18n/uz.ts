@@ -242,6 +242,8 @@ export const uz = {
   },
 
   errors: {
+    test_unsupported: "Bu provayderda modellar roʻyxati yoʻq, shuning uchun HAMZA kalitni soʻrov yubormasdan tekshira olmaydi. Tekshirish uchun qisqa xabar yuboring.",
+    open_failed: "Brauzerni ochib boʻlmadi. Provayder saytini oʻzingiz oching.",
     provider_auth: "Provayder kalitni qabul qilmadi. Sozlamalarda API kalitini tekshirib, qayta kiriting.",
     rate_limited: "Provayder soʻrovlarni vaqtincha cheklab qoʻydi. Birozdan soʻng qayta urinib koʻring.",
     network: "Tarmoqqa ulanib boʻlmadi. Internet aloqasini tekshirib, qayta urinib koʻring.",
@@ -481,6 +483,11 @@ export const uz = {
     saveBudget: "Chegarani saqlash",
     spent: "Bu oy: {amount} (taxminiy)",
     unknownCost: { one: "{count} ta soʻrov narxi nomaʼlum", other: "{count} ta soʻrov narxi nomaʼlum" },
+    free: { rate_limited: "Bepul (cheklovli)", monthly_credits: "Har oy bepul kredit", trial: "Bepul sinov" },
+    freeTrains: "Bepul tarifda soʻrovlaringiz provayder modellarini oʻqitish yoki yaxshilash uchun ishlatilishi mumkin. Maxfiy maʼlumot yubormang.",
+    freeLimits: "Bepul tarif cheklovlari ({date}, provayder matni): {limits}",
+    getKey: "Kalit olish",
+    getKeyHint: "Provayderning rasmiy sahifasi brauzerda ochiladi. Kalitni oʻsha yerda yarating, nusxalang va shu yerga qoʻying.",
   },
 
   usage: {

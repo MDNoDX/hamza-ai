@@ -15,6 +15,7 @@ export type * from "./generated/ModelRefView";
 export type * from "./generated/ModelView";
 export type * from "./generated/NetworkNeedView";
 export type * from "./generated/PlanStepEventView";
+export type * from "./generated/FreeTierView";
 export type * from "./generated/ProviderTestResult";
 export type * from "./generated/ProviderView";
 export type * from "./generated/RiskLevelView";

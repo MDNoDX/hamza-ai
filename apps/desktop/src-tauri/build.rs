@@ -14,6 +14,7 @@ const COMMANDS: &[&str] = &[
     "provider_set_key",
     "provider_remove_key",
     "provider_test",
+    "provider_open_key_page",
     "provider_set_budget",
     "provider_set_enabled",
     "usage_recent",

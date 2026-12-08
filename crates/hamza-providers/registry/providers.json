@@ -285,12 +285,36 @@
       "auth": "bearer",
       "models_endpoint": "/models",
       "docs_url": "https://aistudio.google.com/docs/openai",
+      "key_url": "https://aistudio.google.com/apikey",
+      "free_tier": {
+        "kind": "rate_limited", "card_required": null, "may_train_on_data": true,
+        "limits": "Free tier on selected models (e.g. Gemini 3.8 Flash, 3.5 Flash-Lite, 2.5 Flash-Lite); per-model RPM/RPD are shown in AI Studio. Free-tier content is used to improve Google products.",
+        "source_url": "https://aistudio.google.com/docs/pricing", "as_of": "2026-12-08"
+      },
       "locality": "cloud",
       "requires_key": true,
       "base_url_verified": true,
       "quirks": { "strip_models_prefix": true },
-      "notes": "Free-tier data-use terms not verified (paid usage: not used to improve Google products). Per-model tool calling not documented on the models page; marked false until verified. Prices not verified: unknown.",
+      "notes": "Free tier: prompts and responses are used to improve Google products (pricing page, 2026-12-08); do not send confidential data with a free key. Paid usage is not used to improve products. Per-model tool calling not documented on the models page; marked false until verified. Prices not verified: unknown.",
       "models": [
+        {
+          "id": "gemini-3.8-flash",
+          "display_name": "Gemini 3.8 Flash",
+          "input_modalities": ["text"],
+          "output_modalities": ["text"],
+          "tool_calling": false,
+          "structured_output": false,
+          "streaming": true,
+          "reasoning": false,
+          "context_window": null,
+          "max_output_tokens": null,
+          "pricing": null,
+          "rate_limits": null,
+          "quality_tier": 3,
+          "speed_tier": 4,
+          "task_classes": ["simple_chat", "fast_system"],
+          "notes": "Listed as free-tier eligible on the pricing page (2026-12-08). Tool calling not verified for this id."
+        },
         {
           "id": "gemini-4-hydrogen",
           "display_name": "Gemini 4 Hydrogen",
@@ -352,11 +376,36 @@
       "auth": "bearer",
       "models_endpoint": "/models",
       "docs_url": "https://openrouter.ai/docs/api-reference/list-available-models",
+      "key_url": "https://openrouter.ai/keys",
+      "free_tier": {
+        "kind": "rate_limited", "card_required": null, "may_train_on_data": null,
+        "limits": "':free' models: 20 requests/min and 50 requests/day (1,000/day once at least 10 credits were purchased). A negative balance blocks free models too.",
+        "source_url": "https://openrouter.ai/docs/api-reference/limits", "as_of": "2026-12-08"
+      },
       "locality": "cloud",
       "requires_key": true,
       "base_url_verified": true,
       "notes": "Aggregator: adds a third party to the data path; data policy varies per upstream endpoint. Models are filled by metadata refresh (/models also returns machine-readable prices; not parsed yet).",
-      "models": []
+      "models": [
+        {
+          "id": "openrouter/free",
+          "display_name": "OpenRouter free router",
+          "input_modalities": ["text"],
+          "output_modalities": ["text"],
+          "tool_calling": false,
+          "structured_output": false,
+          "streaming": true,
+          "reasoning": false,
+          "context_window": null,
+          "max_output_tokens": null,
+          "pricing": { "input": 0.0, "output": 0.0, "cache_read": null, "cache_write": null, "long_prompt": null, "tiered": false, "source_url": "https://openrouter.ai/docs/api-reference/limits", "as_of": "2026-12-08" },
+          "rate_limits": null,
+          "quality_tier": 3,
+          "speed_tier": 4,
+          "task_classes": ["simple_chat", "fast_system"],
+          "notes": "Routes each request to a free model (limits page, 2026-12-08); the upstream model and its data policy vary."
+        }
+      ]
     },
     {
       "id": "groq",
@@ -366,10 +415,11 @@
       "auth": "bearer",
       "models_endpoint": "/models",
       "docs_url": "https://console.groq.com/docs/models",
+      "key_url": "https://console.groq.com/keys",
       "locality": "cloud",
       "requires_key": true,
       "base_url_verified": true,
-      "notes": "Rate limits per organization (x-ratelimit-* headers, retry-after on 429). Data-use terms not reviewed.",
+      "notes": "Rate limits per organization (x-ratelimit-* headers, retry-after on 429). Data-use terms not reviewed. No free tier stated on the official rate-limits page (2026-12-08): treat as paid.",
       "models": [
         {
           "id": "openai/gpt-oss-20b",
@@ -479,7 +529,7 @@
       "locality": "cloud",
       "requires_key": true,
       "base_url_verified": false,
-      "notes": "Base URL is [K] (not stated on the opened docs pages): verify before use. Models filled by metadata refresh.",
+      "notes": "Base URL is [K] (not stated on the opened docs pages): verify before use. Models filled by metadata refresh. The Free plan returns HTTP 402 for API calls (2026-12-08): needs pay-as-you-go.",
       "models": []
     },
     {
@@ -507,8 +557,47 @@
       "locality": "cloud",
       "requires_key": true,
       "base_url_verified": true,
-      "notes": "Images only as base64 data URIs; gpt-oss-120b rejects tools + response_format together. models endpoint path is [K]. Models filled by metadata refresh.",
+      "notes": "Images only as base64 data URIs; gpt-oss-120b rejects tools + response_format together. models endpoint path is [K]. Models filled by metadata refresh. Trial only (2026-12-08): $5 credit for 30 days and a verified payment method; no permanent free tier.",
       "models": []
+    },
+    {
+      "id": "sambanova",
+      "display_name": "SambaNova Cloud",
+      "kind": "openai_compatible",
+      "base_url": "https://api.sambanova.ai/v1",
+      "auth": "bearer",
+      "models_endpoint": null,
+      "docs_url": "https://docs.sambanova.ai/docs/en/features/openai-compatibility",
+      "key_url": "https://cloud.sambanova.ai/apis",
+      "free_tier": {
+        "kind": "rate_limited", "card_required": null, "may_train_on_data": null,
+        "limits": "Accounts without a payment method: gpt-oss-120b and gemma-4-31B-it at 20 requests/min, 20 requests/day, 200K tokens/day.",
+        "source_url": "https://docs.sambanova.ai/docs/en/models/rate-limits", "as_of": "2026-12-08"
+      },
+      "locality": "cloud",
+      "requires_key": true,
+      "base_url_verified": true,
+      "notes": "Models endpoint not documented (2026-12-08), so the connection test cannot list models. Data-use terms not reviewed.",
+      "models": [
+        {
+          "id": "gpt-oss-120b",
+          "display_name": "GPT-OSS 120B (SambaNova)",
+          "input_modalities": ["text"],
+          "output_modalities": ["text"],
+          "tool_calling": false,
+          "structured_output": false,
+          "streaming": true,
+          "reasoning": false,
+          "context_window": null,
+          "max_output_tokens": null,
+          "pricing": null,
+          "rate_limits": null,
+          "quality_tier": 3,
+          "speed_tier": 4,
+          "task_classes": ["simple_chat", "fast_system"],
+          "notes": "Free tier: 20 requests/day. Tool calling not verified."
+        }
+      ]
     },
     {
       "id": "xai",

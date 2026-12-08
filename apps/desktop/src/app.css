@@ -1217,6 +1217,20 @@ textarea:focus-visible,
   font-size: var(--hz-text-xs);
   color: var(--hz-color-text-muted);
 }
+.provider__badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--hz-space-1);
+}
+.provider__free {
+  display: grid;
+  gap: var(--hz-space-1);
+}
+.provider__warn {
+  margin: 0;
+  font-size: var(--hz-text-xs);
+  color: var(--hz-color-warning);
+}
 .provider__row {
   display: flex;
   flex-wrap: wrap;

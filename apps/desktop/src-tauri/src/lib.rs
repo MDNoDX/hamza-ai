@@ -99,6 +99,23 @@ fn provider_remove_key(core: State<'_, AppCore>, provider_id: String) -> IpcResu
     ipc(core.provider_remove_key(&provider_id))
 }
 
+/// Open a built-in provider's official API-key page in the default browser. The URL comes
+/// from the compiled-in registry (validated https), never from the frontend.
+#[tauri::command]
+fn provider_open_key_page(core: State<'_, AppCore>, provider_id: String) -> IpcResult<()> {
+    let url = ipc(core.provider_key_url(&provider_id))?;
+    std::process::Command::new("/usr/bin/open")
+        .arg(&url)
+        .status()
+        .ok()
+        .filter(std::process::ExitStatus::success)
+        .map(|_| ())
+        .ok_or_else(|| IpcError {
+            code: "open_failed".into(),
+            message: "could not open the browser".into(),
+        })
+}
+
 #[tauri::command]
 async fn provider_test(
     core: State<'_, AppCore>,
@@ -158,6 +175,7 @@ pub fn run() -> tauri::Result<()> {
             provider_set_key,
             provider_remove_key,
             provider_test,
+            provider_open_key_page,
             provider_set_budget,
             provider_set_enabled,
             usage_recent,

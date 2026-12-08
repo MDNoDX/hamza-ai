@@ -29,8 +29,8 @@ pub use fallback::{Attempt, FallbackError, FallbackOutcome, FallbackPolicy, run_
 pub use mock::{MockProvider, MockTurn};
 pub use provider::Provider;
 pub use registry::{
-    AuthStyle, Locality, Modality, ModelEntry, ModelSource, Pricing, ProviderEntry, ProviderKind,
-    ProviderRegistry, RegistryError,
+    AuthStyle, FreeTier, FreeTierKind, Locality, Modality, ModelEntry, ModelSource, Pricing,
+    ProviderEntry, ProviderKind, ProviderRegistry, RegistryError,
 };
 pub use router::{
     Availability, ModelRef, OverrideRejection, RouteError, RoutePlan, RouteRequest, TaskClass,
