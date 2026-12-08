@@ -14,6 +14,7 @@ export type * from "./generated/DependencyView";
 export type * from "./generated/FreeTierView";
 export type * from "./generated/GrantView";
 export type * from "./generated/IpcError";
+export type * from "./generated/ListenEventView";
 export type * from "./generated/LoadAverageView";
 export type * from "./generated/MacMetricsView";
 export type * from "./generated/MemoryPressureView";

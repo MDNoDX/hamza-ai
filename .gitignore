@@ -25,6 +25,8 @@ __pycache__/
 *.sqlite-*
 *.db
 models/
+# Exception: the small MIT Silero VAD model is bundled into the binary (owner approved).
+!crates/hamza-voice/models/
 .cache/
 outputs/
 *.dmg

@@ -15,6 +15,7 @@ import type {
   ChatSendRequest,
   GrantView,
   IpcError,
+  ListenEventView,
   MacMetricsView,
   MicEventView,
   MicInfoView,
@@ -39,6 +40,7 @@ export type {
   ChatSendRequest,
   GrantView,
   IpcError,
+  ListenEventView,
   MacMetricsView,
   MicEventView,
   MicInfoView,
@@ -102,6 +104,12 @@ function voiceSpeak(text: string, localOnly: boolean, onEvent: (event: SpeechEve
   return call<SpeakView>("voice_speak", { text, localOnly, onEvent: channel });
 }
 
+function voiceListenStart(localOnly: boolean, onEvent: (event: ListenEventView) => void): Promise<null> {
+  const channel = new Channel<ListenEventView>();
+  channel.onmessage = onEvent;
+  return call<null>("voice_listen_start", { localOnly, onEvent: channel });
+}
+
 export const ipc = {
   appInfo: () => call<AppInfo>("app_info"),
   capabilities: () => call<CapabilityView[]>("capabilities"),
@@ -135,6 +143,9 @@ export const ipc = {
   voiceSpeakStop: () => call<boolean>("voice_speak_stop"),
   /** One live reading of CPU, memory, disk and battery (read-only). */
   systemMetrics: () => call<MacMetricsView>("system_metrics"),
+  /** Hands-free: the end of each spoken turn is detected on the Mac; its text arrives as an event. */
+  voiceListenStart,
+  voiceListenStop: () => call<boolean>("voice_listen_stop"),
   grantRevoke: (grantId: number) => call<null>("grant_revoke", { grantId }),
   /** Opens the built-in provider's official API-key page in the default browser (URL from the core registry). */
   providerOpenKeyPage: (providerId: string) => call<null>("provider_open_key_page", { providerId }),

@@ -216,7 +216,7 @@ export const uz = {
       },
     },
     voice: {
-      live: { title: "Jonli ovoz", description: "Bosib gaplashish rejimida suhbat, gapni boʻlish imkoniyati bilan." },
+      live: { title: "Qoʻlsiz ovoz", description: "Tugma bosmasdan gapiring: gap tugashi shu Macʼda aniqlanadi, keyin tur siz tanlagan nutqni matnga aylantirish modeliga yuboriladi. HAMZA ovozda oʻqiyotganda tinglamaydi." },
       mic: {
         title: "Mikrofon",
         description: "Mac mikrofoni orqali tinglash; hozircha faqat ovoz balandligi ishlatiladi, audio saqlanmaydi.",
@@ -259,6 +259,7 @@ export const uz = {
     tts_cloud_blocked: "«Faqat lokal» rejimi yoqilgan, ovozda oʻqish esa bulutda ishlaydi. Rejimni oʻchiring.",
     speaker_unavailable: "Karnay (ovoz chiqarish qurilmasi) topilmadi.",
     speaker_failed: "Ovoz chiqarish toʻxtab qoldi (qurilma uzilgan boʻlishi mumkin).",
+    vad_failed: "Gap tugashini aniqlovchi model ishga tushmadi. «Gapirish» tugmasidan foydalaning.",
     metrics_unavailable: "macOS tizim koʻrsatkichlarini bermadi. Birozdan keyin qayta urinib koʻriladi.",
     provider_auth: "Provayder kalitni qabul qilmadi. Sozlamalarda API kalitini tekshirib, qayta kiriting.",
     rate_limited: "Provayder soʻrovlarni vaqtincha cheklab qoʻydi. Birozdan soʻng qayta urinib koʻring.",
@@ -604,6 +605,13 @@ export const uz = {
       text_only: "Faqat matn",
       abandoned: "Toʻxtatildi",
     },
+  },
+  handsFree: {
+    toggle: "Qoʻlsiz",
+    listening: "Tinglayapman — gapiring",
+    hearing: "Eshityapman…",
+    transcribing: "Matnga aylantirilmoqda…",
+    paused: "HAMZA gapirayotganda tinglamaydi",
   },
   readAloud: {
     auto: "Javoblarni avtomatik oʻqish",

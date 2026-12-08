@@ -5,8 +5,10 @@
 mod audio;
 mod endpoint;
 mod level;
+mod listen;
 mod playback;
 mod recorder;
+mod silero;
 
 use std::sync::{Arc, mpsc};
 use std::thread::JoinHandle;
@@ -17,8 +19,10 @@ use cpal::{FromSample, SampleFormat, SizedSample};
 pub use audio::{ASR_RATE, MAX_CLIP_SECONDS, Utterance, encode_wav, resample, resample_to_asr};
 pub use endpoint::{Chunker, EndpointConfig, EndpointEvent, Endpointer, SpeechDetector};
 pub use level::{LEVELS_PER_SECOND, Level, LevelMeter};
+pub use listen::{ListenEvent, Listener, Tap};
 pub use playback::{AudioOut, CpalOut, Playback, PlaybackEvent};
 pub use recorder::Recorder;
+pub use silero::{SILERO_CHUNK, SileroVad, VadError};
 
 #[derive(Debug, thiserror::Error)]
 pub enum VoiceError {
@@ -84,6 +88,10 @@ pub trait MicSession: Send {
     fn begin_utterance(&self);
     /// Stop keeping samples and hand over the clip (push-to-talk released).
     fn end_utterance(&self) -> Option<Utterance>;
+    /// The hands-free tap of this capture, if it has one.
+    fn tap(&self) -> Option<Arc<Tap>> {
+        None
+    }
 }
 
 /// The default input device through CoreAudio.
@@ -109,11 +117,15 @@ impl MicSession for MicCapture {
     fn end_utterance(&self) -> Option<Utterance> {
         self.recorder.end()
     }
+    fn tap(&self) -> Option<Arc<Tap>> {
+        Some(self.tap.clone())
+    }
 }
 
 /// A running capture. Dropping it (or [`MicCapture::stop`]) closes the device.
 pub struct MicCapture {
     recorder: Arc<Recorder>,
+    tap: Arc<Tap>,
     tx: mpsc::Sender<Msg>,
     thread: Option<JoinHandle<()>>,
     info: MicInfo,
@@ -136,13 +148,17 @@ impl MicCapture {
         let audio_tx = tx.clone();
         let recorder = Arc::new(Recorder::default());
         let rec = recorder.clone();
+        // Sized for 96 kHz so it never needs to grow; empty (no memory) until listening starts.
+        let tap = Arc::new(Tap::new(96_000));
+        let tp = tap.clone();
         let thread = std::thread::Builder::new()
             .name("hamza-mic".into())
-            .spawn(move || capture_thread(audio_tx, rx, ready_tx, on_event, rec))
+            .spawn(move || capture_thread(audio_tx, rx, ready_tx, on_event, rec, tp))
             .map_err(|e| VoiceError::Backend(e.to_string()))?;
         match ready_rx.recv() {
             Ok(Ok(info)) => Ok(Self {
                 recorder,
+                tap,
                 tx,
                 thread: Some(thread),
                 info,
@@ -187,8 +203,9 @@ fn capture_thread(
     ready: mpsc::SyncSender<Result<MicInfo, VoiceError>>,
     mut on_event: Box<dyn FnMut(MicEvent) + Send>,
     recorder: Arc<Recorder>,
+    tap: Arc<Tap>,
 ) {
-    let stream = match open_stream(tx, recorder) {
+    let stream = match open_stream(tx, recorder, tap) {
         Ok((stream, info)) => {
             let _ = ready.send(Ok(info));
             stream
@@ -214,6 +231,7 @@ fn capture_thread(
 fn open_stream(
     tx: mpsc::Sender<Msg>,
     recorder: Arc<Recorder>,
+    tap: Arc<Tap>,
 ) -> Result<(cpal::Stream, MicInfo), VoiceError> {
     let host = cpal::default_host();
     let device = host
@@ -232,10 +250,10 @@ fn open_stream(
     let format = config.sample_format();
     let stream_config: cpal::StreamConfig = config.into();
     let stream = match format {
-        SampleFormat::F32 => build::<f32>(&device, stream_config, tx, recorder),
-        SampleFormat::I16 => build::<i16>(&device, stream_config, tx, recorder),
-        SampleFormat::I32 => build::<i32>(&device, stream_config, tx, recorder),
-        SampleFormat::F64 => build::<f64>(&device, stream_config, tx, recorder),
+        SampleFormat::F32 => build::<f32>(&device, stream_config, tx, recorder, tap),
+        SampleFormat::I16 => build::<i16>(&device, stream_config, tx, recorder, tap),
+        SampleFormat::I32 => build::<i32>(&device, stream_config, tx, recorder, tap),
+        SampleFormat::F64 => build::<f64>(&device, stream_config, tx, recorder, tap),
         other => return Err(VoiceError::UnsupportedFormat(other.to_string())),
     }?;
     stream.play().map_err(backend)?;
@@ -247,6 +265,7 @@ fn build<T>(
     config: cpal::StreamConfig,
     tx: mpsc::Sender<Msg>,
     recorder: Arc<Recorder>,
+    tap: Arc<Tap>,
 ) -> Result<cpal::Stream, VoiceError>
 where
     T: SizedSample,
@@ -260,10 +279,12 @@ where
             config,
             move |data: &[T], _: &cpal::InputCallbackInfo| {
                 let mut clip = recorder.lock_for_audio();
+                let mut listen = tap.lock_for_audio();
                 for frame in data.chunks(channels) {
                     let sum: f32 = frame.iter().map(|s| f32::from_sample_(*s)).sum();
                     let mono = sum / frame.len() as f32;
                     clip.push(mono);
+                    listen.push(mono);
                     if let Some(l) = meter.push(mono) {
                         let _ = level_tx.send(Msg::Level(l));
                     }

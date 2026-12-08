@@ -5,11 +5,11 @@ use std::sync::Arc;
 
 use hamza_core::ipc::{
     AppInfo, AuditSummary, CapabilityView, ChatEventView, ChatRunSummary, ChatSendRequest,
-    GrantView, IpcError, MacMetricsView, MicEventView, MicInfoView, ProviderTestResult,
-    ProviderView, SpeakView, SpeechEventView, TaskView, TranscriptView, UsageRowView,
-    VoiceChoiceView, VoiceSettingsView,
+    GrantView, IpcError, ListenEventView, MacMetricsView, MicEventView, MicInfoView,
+    ProviderTestResult, ProviderView, SpeakView, SpeechEventView, TaskView, TranscriptView,
+    UsageRowView, VoiceChoiceView, VoiceSettingsView,
 };
-use hamza_core::{AppCore, EventSink, MicSink, SpeechSink};
+use hamza_core::{AppCore, EventSink, ListenSink, MicSink, SpeechSink};
 use tauri::ipc::Channel;
 use tauri::{Manager, State};
 
@@ -106,6 +106,25 @@ async fn voice_speak(
 #[tauri::command]
 fn voice_speak_stop(core: State<'_, AppCore>) -> bool {
     core.voice_speak_stop()
+}
+
+/// Hands-free listening on the open mic; each finished turn's text arrives on `on_event`.
+/// Async so the core can start its transcription task on the runtime.
+#[tauri::command]
+async fn voice_listen_start(
+    core: State<'_, AppCore>,
+    local_only: bool,
+    on_event: Channel<ListenEventView>,
+) -> IpcResult<()> {
+    let sink: ListenSink = Arc::new(move |event| {
+        let _ = on_event.send(event);
+    });
+    ipc(core.voice_listen_start(local_only, sink))
+}
+
+#[tauri::command]
+fn voice_listen_stop(core: State<'_, AppCore>) -> bool {
+    core.voice_listen_stop()
 }
 
 /// One live Mac reading; runs on a blocking thread (it shells out to pmset/sysctl).
@@ -284,7 +303,9 @@ pub fn run() -> tauri::Result<()> {
             voice_set_tts,
             voice_speak,
             voice_speak_stop,
-            system_metrics
+            system_metrics,
+            voice_listen_start,
+            voice_listen_stop
         ])
         .run(tauri::generate_context!())
 }

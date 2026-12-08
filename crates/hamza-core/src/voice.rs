@@ -11,13 +11,14 @@ use hamza_providers::registry::{Locality, Modality};
 use hamza_providers::registry::{ModelEntry, ProviderEntry};
 use hamza_providers::{SpeechRequest, TranscribeRequest, Usage, estimate_cost};
 use hamza_voice::{
-    AudioOut, CpalMic, CpalOut, MicEvent, MicSession, MicSource, Playback, PlaybackEvent,
-    encode_wav, resample_to_asr,
+    AudioOut, CpalMic, CpalOut, EndpointConfig, ListenEvent, Listener, MicEvent, MicSession,
+    MicSource, Playback, PlaybackEvent, SileroVad, SpeechDetector, Utterance, encode_wav,
+    resample_to_asr,
 };
 
 use crate::ipc::{
-    BudgetStateView, MicEventView, MicInfoView, SpeakView, SpeechEventView, TranscriptView,
-    VoiceChoiceView, VoiceModelView, VoiceSettingsView,
+    BudgetStateView, ListenEventView, MicEventView, MicInfoView, SpeakView, SpeechEventView,
+    TranscriptView, VoiceChoiceView, VoiceModelView, VoiceSettingsView,
 };
 use crate::ledger::{self, LedgerEntry};
 use crate::{AppCore, CoreError};
@@ -35,6 +36,9 @@ comments, labels or translation. If there is no speech, output nothing.";
 
 pub type MicSink = Arc<dyn Fn(MicEventView) + Send + Sync>;
 pub type SpeechSink = Arc<dyn Fn(SpeechEventView) + Send + Sync>;
+pub type ListenSink = Arc<dyn Fn(ListenEventView) + Send + Sync>;
+/// Builds the end-of-speech detector (Silero in the app; a fake in tests).
+pub type DetectorFactory = Arc<dyn Fn() -> Result<Box<dyn SpeechDetector>, String> + Send + Sync>;
 
 const TTS_SETTING: &str = "voice.tts";
 const TTS_CAPABILITY: &str = "voice.tts";
@@ -58,6 +62,12 @@ pub(crate) struct VoiceState {
     mic: Mutex<Option<Running>>,
     out: Mutex<Arc<dyn AudioOut>>,
     playing: Mutex<Option<Box<dyn Playback>>>,
+    /// Hands-free listening (VAD) on the open mic.
+    listener: Mutex<Option<Listener>>,
+    /// Set while HAMZA reads aloud: the listener discards audio so HAMZA never answers itself
+    /// (no echo cancellation before the Phase 6 helper).
+    listen_pause: Arc<AtomicBool>,
+    detector: Mutex<DetectorFactory>,
 }
 
 impl Default for VoiceState {
@@ -67,6 +77,13 @@ impl Default for VoiceState {
             mic: Mutex::new(None),
             out: Mutex::new(Arc::new(CpalOut)),
             playing: Mutex::new(None),
+            listener: Mutex::new(None),
+            listen_pause: Arc::new(AtomicBool::new(false)),
+            detector: Mutex::new(Arc::new(|| {
+                SileroVad::new()
+                    .map(|v| Box::new(v) as Box<dyn SpeechDetector>)
+                    .map_err(|e| e.to_string())
+            })),
         }
     }
 }
@@ -161,6 +178,7 @@ impl AppCore {
     /// Open the default microphone and stream levels to `sink`. A capture already running is
     /// replaced (the newest window owns the stream).
     pub fn mic_start(&self, sink: MicSink) -> Result<MicInfoView, CoreError> {
+        self.voice_listen_stop();
         let previous = self.voice_mic()?.take();
         drop(previous);
         let source = self
@@ -215,6 +233,7 @@ impl AppCore {
 
     /// Close the microphone. Returns whether it was open.
     pub fn mic_stop(&self) -> bool {
+        self.voice_listen_stop();
         let running = match self.voice_mic() {
             Ok(mut m) => m.take(),
             Err(_) => None,
@@ -433,7 +452,11 @@ impl AppCore {
             .lock()
             .map_err(|_| CoreError::coded("internal", "voice state poisoned"))?
             .clone();
+        let pause = self.voice.listen_pause.clone();
         let on_event = Box::new(move |e: PlaybackEvent| {
+            if matches!(e, PlaybackEvent::Finished { .. } | PlaybackEvent::Failed(_)) {
+                pause.store(false, Ordering::SeqCst);
+            }
             sink(match e {
                 PlaybackEvent::Level(l) => SpeechEventView::Level {
                     level: l.level,
@@ -449,9 +472,11 @@ impl AppCore {
                 },
             })
         });
+        self.voice.listen_pause.store(true, Ordering::SeqCst);
         let playback = out
             .play(speech.samples, speech.sample_rate, on_event)
             .map_err(|e| {
+                self.voice.listen_pause.store(false, Ordering::SeqCst);
                 let code = match e {
                     hamza_voice::VoiceError::NoOutputDevice => "speaker_unavailable",
                     _ => "speaker_failed",
@@ -482,6 +507,7 @@ impl AppCore {
     /// Stop reading aloud (barge-in by button). Returns whether something was playing.
     pub fn voice_speak_stop(&self) -> bool {
         let playing = self.voice.playing.lock().ok().and_then(|mut p| p.take());
+        self.voice.listen_pause.store(false, Ordering::SeqCst);
         match playing {
             Some(p) => {
                 p.stop();
@@ -533,6 +559,100 @@ impl AppCore {
     }
 
     /// Push-to-talk pressed: keep the mic's samples in memory until release.
+    /// Hands-free: detect the end of each spoken turn on this Mac (Silero VAD) and turn it into
+    /// text with the chosen speech-to-text model. Needs the mic open and speech-to-text set up.
+    /// Must run inside the async runtime (transcription runs on a task).
+    pub fn voice_listen_start(&self, local_only: bool, sink: ListenSink) -> Result<(), CoreError> {
+        let settings = self.voice_settings()?;
+        let choice = settings
+            .asr
+            .clone()
+            .ok_or_else(|| CoreError::coded("asr_off", "speech-to-text is not set up"))?;
+        self.voice_model_ready(&choice, &settings.options, local_only, "asr_off")?;
+        let runtime = tokio::runtime::Handle::try_current()
+            .map_err(|_| CoreError::coded("internal", "no async runtime"))?;
+        self.voice_listen_stop();
+        let (tap, rate) = {
+            let mic = self.voice_mic()?;
+            match mic.as_ref() {
+                Some(r) if !r.ended.load(Ordering::SeqCst) => (
+                    r.session
+                        .tap()
+                        .ok_or_else(|| CoreError::coded("mic_failed", "no listening tap"))?,
+                    r.session.info().sample_rate,
+                ),
+                _ => return Err(CoreError::coded("mic_off", "the microphone is off")),
+            }
+        };
+        let factory = self
+            .voice
+            .detector
+            .lock()
+            .map_err(|_| CoreError::coded("internal", "voice state poisoned"))?
+            .clone();
+        let detector = factory().map_err(|e| CoreError::coded("vad_failed", e))?;
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<Utterance>();
+        let events = sink.clone();
+        let listener = Listener::start(
+            tap,
+            rate,
+            detector,
+            EndpointConfig::default(),
+            self.voice.listen_pause.clone(),
+            Box::new(move |e| match e {
+                ListenEvent::SpeechStarted => events(ListenEventView::SpeechStarted),
+                ListenEvent::Utterance(u) => {
+                    events(ListenEventView::Transcribing);
+                    let _ = tx.send(u);
+                }
+            }),
+        )
+        .map_err(|e| CoreError::coded("vad_failed", e.to_string()))?;
+        // Turns are transcribed one at a time, in order; the task ends with the listener.
+        let core = self.clone();
+        runtime.spawn(async move {
+            while let Some(clip) = rx.recv().await {
+                match core.transcribe_clip(clip, local_only).await {
+                    Ok(t) => sink(ListenEventView::Transcript(t)),
+                    Err(e) => sink(ListenEventView::Failed {
+                        code: e.code().into(),
+                    }),
+                }
+            }
+        });
+        *self
+            .voice
+            .listener
+            .lock()
+            .map_err(|_| CoreError::coded("internal", "voice state poisoned"))? = Some(listener);
+        self.audit_mic(
+            "listen",
+            "hands-free on: speech end detected on this Mac; each turn goes to speech-to-text",
+        );
+        Ok(())
+    }
+
+    /// Stop hands-free listening. Returns whether it was on.
+    pub fn voice_listen_stop(&self) -> bool {
+        let listener = self.voice.listener.lock().ok().and_then(|mut l| l.take());
+        match listener {
+            Some(l) => {
+                drop(l);
+                self.audit_mic("listen", "hands-free off");
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// Tests only: replace the end-of-speech detector.
+    #[doc(hidden)]
+    pub fn set_speech_detector(&self, factory: DetectorFactory) {
+        if let Ok(mut d) = self.voice.detector.lock() {
+            *d = factory;
+        }
+    }
+
     pub fn voice_ptt_start(&self) -> Result<(), CoreError> {
         let mic = self.voice_mic()?;
         match mic.as_ref() {
@@ -552,6 +672,16 @@ impl AppCore {
             mic.as_ref().and_then(|r| r.session.end_utterance())
         }
         .ok_or_else(|| CoreError::coded("mic_off", "nothing was recorded"))?;
+        self.transcribe_clip(clip, local_only).await
+    }
+
+    /// Speech-to-text for one clip (push-to-talk or a hands-free turn), with the same opt-in,
+    /// local-only, budget, ledger and audit rules.
+    async fn transcribe_clip(
+        &self,
+        clip: Utterance,
+        local_only: bool,
+    ) -> Result<TranscriptView, CoreError> {
         let audio_ms = clip.duration_ms();
         if audio_ms < MIN_SPEECH_MS || clip.peak() == 0.0 {
             return Err(CoreError::coded("no_speech", "no speech was recorded"));
@@ -989,6 +1119,114 @@ mod tests {
         assert_eq!(core.voice_settings().unwrap().asr, None);
         let audit = core.audit_summary(20).unwrap().recent;
         assert!(audit.iter().any(|r| r.capability == ASR_CAPABILITY));
+    }
+
+    /// A mic whose hands-free tap the test writes into (16 kHz, so no resampling).
+    struct TapMic(Arc<hamza_voice::Tap>);
+    struct TapSession(MicInfo, Arc<hamza_voice::Tap>);
+    impl MicSession for TapSession {
+        fn info(&self) -> &MicInfo {
+            &self.0
+        }
+        fn begin_utterance(&self) {}
+        fn end_utterance(&self) -> Option<Utterance> {
+            None
+        }
+        fn tap(&self) -> Option<Arc<hamza_voice::Tap>> {
+            Some(self.1.clone())
+        }
+    }
+    impl MicSource for TapMic {
+        fn start(
+            &self,
+            _on_event: Box<dyn FnMut(MicEvent) + Send>,
+        ) -> Result<Box<dyn MicSession>, VoiceError> {
+            Ok(Box::new(TapSession(
+                MicInfo {
+                    device: "Tap Mic".into(),
+                    sample_rate: 16_000,
+                    channels: 1,
+                },
+                self.0.clone(),
+            )))
+        }
+    }
+    /// Speech = loud chunk (the real Silero model is tested in hamza-voice).
+    struct Loud;
+    impl SpeechDetector for Loud {
+        fn chunk_len(&self) -> usize {
+            512
+        }
+        fn probability(&mut self, c: &[f32]) -> f32 {
+            if c.iter().map(|s| s.abs()).sum::<f32>() / c.len() as f32 > 0.05 {
+                0.9
+            } else {
+                0.0
+            }
+        }
+        fn reset(&mut self) {}
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn hands_free_turns_become_text_and_hamza_does_not_hear_itself() {
+        let (_dir, core) = open_core();
+        let (sink, _) = collect();
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+        let listen: ListenSink = Arc::new(move |e| {
+            let _ = tx.send(e);
+        });
+        // Refused before anything listens.
+        assert_eq!(
+            core.voice_listen_start(false, listen.clone())
+                .unwrap_err()
+                .code(),
+            "asr_off"
+        );
+        let asr = with_clip(&core, speech(1.0));
+        choose_flash(&core);
+        core.mic_stop();
+        assert_eq!(
+            core.voice_listen_start(false, listen.clone())
+                .unwrap_err()
+                .code(),
+            "mic_off"
+        );
+        let tap = Arc::new(hamza_voice::Tap::new(16_000));
+        core.set_mic_source(Arc::new(TapMic(tap.clone())));
+        core.mic_start(sink).unwrap();
+        core.set_speech_detector(Arc::new(|| Ok(Box::new(Loud) as Box<dyn SpeechDetector>)));
+        core.voice_listen_start(false, listen).unwrap();
+
+        let tone: Vec<f32> = (0..16_000).map(|i| 0.3 * (i as f32 * 0.07).sin()).collect();
+        tap.write(tone.iter().copied().chain(std::iter::repeat_n(0.0, 16_000)));
+        let mut next = async || {
+            tokio::time::timeout(Duration::from_secs(5), rx.recv())
+                .await
+                .unwrap()
+                .unwrap()
+        };
+        assert_eq!(next().await, ListenEventView::SpeechStarted);
+        assert_eq!(next().await, ListenEventView::Transcribing);
+        let ListenEventView::Transcript(t) = next().await else {
+            panic!("expected a transcript")
+        };
+        assert_eq!(t.text, "Salom Hamza, bugun ob-havo qanday?");
+        assert!((1_000..=2_400).contains(&t.audio_ms), "{} ms", t.audio_ms);
+        assert_eq!(asr.seen.lock().unwrap().len(), 1);
+
+        // While HAMZA reads aloud, the listener discards audio.
+        core.voice.listen_pause.store(true, Ordering::SeqCst);
+        tap.write(tone.iter().copied().chain(std::iter::repeat_n(0.0, 16_000)));
+        tokio::time::sleep(Duration::from_millis(400)).await;
+        assert!(rx.try_recv().is_err());
+        core.voice_speak_stop(); // clears the pause
+
+        assert!(core.voice_listen_stop());
+        assert!(!core.voice_listen_stop());
+        assert!(!tap.is_enabled());
+        let audit = core.audit_summary(30).unwrap().recent;
+        assert!(audit.iter().any(|r| r.outcome.starts_with("hands-free on")));
+        assert!(audit.iter().all(|r| !r.outcome.contains("Salom")));
     }
 
     #[tokio::test]

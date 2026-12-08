@@ -187,3 +187,17 @@
 - Tests: trace unit 3, App round trip (auto-send → reply → auto-read → barge-in → panel); vitest
   109/109, Rust 340, clippy clean. Not measured with a real mic/key yet (K25).
 
+## 2026-12-08 — Phase 5 hands-free (Silero VAD)
+- Research (subagent): tract-onnx 0.23.11 runs `silero_vad_16k_op15.onnx` (no `If` op); ort would
+  download a ~9.7 MB native lib at build time. Chose tract + bundled model (owner approved the
+  model download; git blob matches the v6.3 tag).
+- `hamza-voice`: `endpoint.rs` (hysteresis endpointer, chunker, `SpeechDetector`), `silero.rs`
+  (64-sample context + recurrent state), `listen.rs` (non-blocking tap, listener thread, pre-roll).
+  Core `voice_listen_start/stop`, paused during read-aloud; Tauri commands; Ask "Qoʻlsiz" toggle;
+  `voice.live` Implemented.
+- Tests: Rust 350 (Silero on silence/noise and on a `say`-generated English sentence; listener
+  thread with a fake detector; core hands-free loop), vitest 111/111, clippy, cargo-deny, npm gate.
+  Not tested: real mic, Uzbek speech, real ASR key.
+
+- `pnpm tauri build --bundles app` ok: 23M (was 9.67 MiB; tract + the 1.2 MB model). `.gitignore`
+  gained one exception so `crates/hamza-voice/models/` is committed.

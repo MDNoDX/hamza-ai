@@ -31,6 +31,8 @@ const COMMANDS: &[&str] = &[
     "voice_speak",
     "voice_speak_stop",
     "system_metrics",
+    "voice_listen_start",
+    "voice_listen_stop",
 ];
 
 fn main() {

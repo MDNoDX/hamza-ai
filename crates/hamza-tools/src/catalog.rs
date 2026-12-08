@@ -70,6 +70,15 @@ pub fn builtin_catalog() -> Vec<Capability> {
             implementation: Implementation::Implemented,
         },
         Capability {
+            id: "voice.live".into(),
+            title: "Hands-free voice".into(),
+            description: "Speak without pressing a button: the end of each sentence is detected on this Mac, then the turn goes to your speech-to-text model. HAMZA does not listen while it reads aloud.".into(),
+            risk: RiskLevel::Low,
+            dependencies: vec![],
+            network: NetworkNeed::Optional,
+            implementation: Implementation::Implemented,
+        },
+        Capability {
             id: "notes.create".into(),
             title: "Create note".into(),
             description: "Create a note in HAMZA's workspace folder (asks first).".into(),
@@ -190,13 +199,6 @@ pub fn builtin_catalog() -> Vec<Capability> {
             "Record, denoise, normalize and speak text aloud.",
             RiskLevel::Low,
             9,
-        ),
-        planned(
-            "voice.live",
-            "Live voice",
-            "Push-to-talk conversation with barge-in.",
-            RiskLevel::ReadOnly,
-            5,
         ),
         planned(
             "documents.office",

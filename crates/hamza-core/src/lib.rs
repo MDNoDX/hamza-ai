@@ -35,7 +35,7 @@ use crate::ipc::{
 };
 use crate::keychain::{KeychainStore, SecretAnchorStore, SecretStore};
 use crate::providers::{ProviderService, ProviderSettings};
-pub use crate::voice::{MicSink, SpeechSink};
+pub use crate::voice::{DetectorFactory, ListenSink, MicSink, SpeechSink};
 
 pub use crate::chat::EventSink;
 
@@ -601,6 +601,7 @@ mod tests {
                 "system.metrics",
                 "system.time",
                 "tasks.queue",
+                "voice.live",
                 "voice.mic"
             ]
         );

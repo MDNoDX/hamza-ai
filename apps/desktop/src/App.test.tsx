@@ -18,6 +18,8 @@ const mocks = vi.hoisted(() => ({
   voiceSpeak: vi.fn(),
   voiceSpeakStop: vi.fn(),
   systemMetrics: vi.fn(),
+  voiceListenStart: vi.fn(),
+  voiceListenStop: vi.fn(),
 }));
 
 vi.mock("./ipc", () => ({
@@ -45,6 +47,8 @@ vi.mock("./ipc", () => ({
     voiceSpeak: mocks.voiceSpeak,
     voiceSpeakStop: mocks.voiceSpeakStop,
     systemMetrics: mocks.systemMetrics,
+    voiceListenStart: mocks.voiceListenStart,
+    voiceListenStop: mocks.voiceListenStop,
   },
 }));
 
@@ -142,6 +146,7 @@ beforeEach(() => {
   mocks.micStop.mockResolvedValue(true);
   mocks.voiceSettings.mockResolvedValue({ asr: null, options: [], tts: null, ttsOptions: [] });
   mocks.voiceSpeakStop.mockResolvedValue(true);
+  mocks.voiceListenStop.mockResolvedValue(true);
   window.location.hash = "";
   window.localStorage.clear();
   voiceTrace.clear();
@@ -487,6 +492,53 @@ describe("Ask HAMZA with a connected model", () => {
     expect(within(card).getByText(uz.latency.outcome.complete)).toBeTruthy();
     expect(within(rows[rows.length - 1] as HTMLElement).getByText(uz.latency.outcome.complete)).toBeTruthy();
     expect(within(card).getAllByText(t("latency.ms", { ms: createI18n("uz").formatNumber(1200) }).replace(/\s+/g, " ")).length).toBeGreaterThan(0);
+  });
+
+  it("hands-free: listens on the Mac, sends each finished turn, keeps listening after a failed one", async () => {
+    connected();
+    mocks.capabilities.mockResolvedValue([
+      ...ready,
+      { id: "voice.live", title: "Hands-free voice", description: "", risk: "LOW", network: "optional", status: { status: "available" } },
+    ]);
+    mocks.micStart.mockResolvedValue({ device: "Mic", sampleRate: 48000, channels: 1 });
+    let emit: (e: unknown) => void = () => undefined;
+    mocks.voiceListenStart.mockImplementation((_local: boolean, onEvent: (e: unknown) => void) => {
+      emit = onEvent;
+      return Promise.resolve(null);
+    });
+    mocks.chatSend.mockReturnValue(new Promise(() => undefined));
+    render(<App />);
+    await go("#/ask");
+    fireEvent.click(await screen.findByRole("button", { name: uz.handsFree.toggle }));
+    expect(await screen.findByText(uz.handsFree.listening)).toBeTruthy();
+    expect(mocks.micStart).toHaveBeenCalledTimes(1);
+    expect(mocks.voiceListenStart).toHaveBeenCalledWith(false, expect.any(Function));
+    await act(async () => emit({ event: "speech_started" }));
+    expect(screen.getByText(uz.handsFree.hearing)).toBeTruthy();
+    await act(async () => emit({ event: "transcribing" }));
+    await act(async () =>
+      emit({
+        event: "transcript",
+        data: { text: "Bugun havo qanday?", provider: "gemini", model: "gemini-3.8-flash", audioMs: 1500, asrMs: 600, truncated: false },
+      }),
+    );
+    expect(mocks.chatSend).toHaveBeenCalledTimes(1);
+    expect((mocks.chatSend.mock.calls[0]?.[0] as { text: string }).text).toBe("Bugun havo qanday?");
+    await act(async () => emit({ event: "failed", data: { code: "no_speech" } }));
+    expect(screen.getByRole("alert").textContent).toBe(uz.errors.no_speech);
+    expect(screen.getByText(uz.handsFree.listening)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: uz.handsFree.toggle }));
+    expect(mocks.voiceListenStop).toHaveBeenCalled();
+    expect(screen.queryByText(uz.handsFree.listening)).toBeNull();
+  });
+
+  it("hands-free is not offered when the registry does not list it as available", async () => {
+    connected();
+    mocks.capabilities.mockResolvedValue(ready);
+    render(<App />);
+    await go("#/ask");
+    expect(await screen.findByRole("button", { name: uz.talk.start })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: uz.handsFree.toggle })).toBeNull();
   });
 
   it("push-to-talk: local-only mode is passed on and the refusal is explained", async () => {

@@ -185,7 +185,7 @@ export const en: Messages = {
       process: { title: "Audio tools", description: "Record, denoise, normalize and speak text aloud." },
     },
     voice: {
-      live: { title: "Live voice", description: "Push-to-talk conversation with barge-in." },
+      live: { title: "Hands-free voice", description: "Speak without pressing a button: the end of each sentence is detected on this Mac, then the turn goes to your speech-to-text model. HAMZA does not listen while it reads aloud." },
       mic: {
         title: "Microphone",
         description: "Listen through the Mac's microphone; only the sound level is used so far, no audio is kept.",
@@ -228,6 +228,7 @@ export const en: Messages = {
     tts_cloud_blocked: "Local-only mode is on, but read-aloud runs in the cloud. Turn the mode off.",
     speaker_unavailable: "No speaker (output device) found.",
     speaker_failed: "Playback stopped (the device may have been disconnected).",
+    vad_failed: "The end-of-speech detector did not start. Use the Talk button instead.",
     metrics_unavailable: "macOS did not return system readings. HAMZA will try again shortly.",
     provider_auth: "The provider rejected the key. Check your API key in Settings and enter it again.",
     rate_limited: "The provider is temporarily limiting requests. Wait a moment and try again.",
@@ -572,6 +573,13 @@ export const en: Messages = {
       text_only: "Text only",
       abandoned: "Stopped",
     },
+  },
+  handsFree: {
+    toggle: "Hands-free",
+    listening: "Listening — go ahead",
+    hearing: "Hearing you…",
+    transcribing: "Turning speech into text…",
+    paused: "HAMZA does not listen while it speaks",
   },
   readAloud: {
     auto: "Read replies aloud automatically",

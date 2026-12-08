@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { ModelRefView, ProviderView } from "@hamza/ipc-types";
 import { ApprovalCard } from "../ask/ApprovalCard";
 import { Composer } from "../ask/Composer";
+import { HandsFree } from "../voice/HandsFree";
 import { TalkButton } from "../voice/TalkButton";
 import { useMic } from "../voice/mic";
 import { ReadAloud } from "../voice/ReadAloud";
@@ -58,6 +59,9 @@ export function AskPage() {
   const speech = useSpeech();
   const speaking = speech.status.kind === "playing";
   const [dictated, setDictated] = useState<{ seq: number; text: string } | null>(null);
+  const handsFreeReady =
+    state.kind === "ready" &&
+    pickCapabilities(state.capabilities, ["voice.live"]).found.some((c) => c.status.status === "available");
 
   const send = useCallback(
     (text: string) => {
@@ -147,11 +151,14 @@ export function AskPage() {
           {...(reason === undefined
             ? {
                 voice: (
-                  <TalkButton
-                    localOnly={localOnly}
-                    onText={(text) => setDictated((d) => ({ seq: (d?.seq ?? 0) + 1, text }))}
-                    onSend={send}
-                  />
+                  <>
+                    {handsFreeReady && <HandsFree localOnly={localOnly} onSend={send} />}
+                    <TalkButton
+                      localOnly={localOnly}
+                      onText={(text) => setDictated((d) => ({ seq: (d?.seq ?? 0) + 1, text }))}
+                      onSend={send}
+                    />
+                  </>
                 ),
               }
             : {})}

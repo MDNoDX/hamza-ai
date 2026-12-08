@@ -529,6 +529,22 @@ pub struct SpeakView {
     pub truncated: bool,
 }
 
+/// Streamed while hands-free listening is on.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(tag = "event", content = "data", rename_all = "snake_case")]
+#[ts(export)]
+pub enum ListenEventView {
+    /// Someone started speaking.
+    SpeechStarted,
+    /// The turn ended; its text is being made.
+    Transcribing,
+    Transcript(TranscriptView),
+    /// This turn could not be turned into text; listening continues.
+    Failed {
+        code: String,
+    },
+}
+
 /// Streamed while a reply is read aloud.
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
 #[serde(tag = "event", content = "data", rename_all = "snake_case")]

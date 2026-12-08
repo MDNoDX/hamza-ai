@@ -47,8 +47,16 @@ a hands-off round trip; pressing Talk during read-aloud stops it (button barge-i
    Monitor (CPU %, memory used, disk free, battery).
 6. Owner: with keys in place, do 5 Uzbek + 5 English spoken turns (auto-send + auto-read on), then
    copy the medians from Settings → "Ovoz kechikishi" into `BENCHMARKS.md` (Phase 5 acceptance).
-7. Remaining Phase 5 engineering: Silero VAD (MIT) for automatic end of speech → hands-free turn
-   (`voice.live`), local English ASR/TTS; conversation memory across turns (catalog `memory.manage`).
+Done: hands-free (`voice.live`). Silero VAD v6.3 (bundled, tract, ~0.05 ms per 32 ms chunk per the
+research run) + endpointer (start 0.5 / end 0.35, 250 ms min speech, 700 ms hang, 60 s cap,
+600 ms pre-roll); the audio thread writes to a non-blocking tap only while listening; turns go
+through the same ASR path (opt-in, local-only refusal, budget, ledger, audit without text) and are
+sent as messages. Paused while HAMZA reads aloud (no AEC yet → no voice barge-in).
+7. Owner: Ask → "Qoʻlsiz", speak 5 Uzbek + 5 English questions; check that a pause inside a
+   sentence does not cut the turn and that HAMZA does not hear itself. Tune `hang_ms` if needed.
+8. Remaining Phase 5 engineering: local English ASR/TTS (Phase 6 helper: SpeechAnalyzer /
+   AVSpeech), conversation memory across turns (catalog `memory.manage`), using Talk while
+   hands-free is on (today both can produce a turn).
 
 ## Waiting on the owner
 1. Answer open questions: Apple Developer Program membership; commercial intent; HAMZA's own

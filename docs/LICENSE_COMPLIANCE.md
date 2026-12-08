@@ -62,6 +62,7 @@ model/weights license in the shipped catalog.
 | XTTS | CPML (non-commercial) | No |
 | Qwen3.5-9B, Gemma 4 E2B/E4B | Apache-2.0 (Gemma LICENSE file not opened) | Yes, via Ollama |
 | Whisper (OpenAI) weights | MIT | Yes |
+| Silero VAD v6.3 `silero_vad_16k_op15.onnx` (1,250,932 B, sha256 `59892301…b354b`, from the v6.3 tag) | MIT (Silero Team; text in `crates/hamza-voice/models/SILERO_LICENSE`) | **Bundled** in the binary (owner approved 2026-12-08); run with tract (MIT/Apache-2.0) |
 | Uzbek fine-tuned Whisper checkpoints | Varies | Only after per-checkpoint check |
 | pyannote diarization | Gated (HF token + terms) | Optional, user accepts terms |
 

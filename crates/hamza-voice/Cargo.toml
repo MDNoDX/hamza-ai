@@ -1,6 +1,6 @@
 [package]
 name = "hamza-voice"
-description = "HAMZA voice pipeline: native mic capture and level analysis"
+description = "HAMZA voice pipeline: native mic capture, level analysis, playback and end-of-speech detection"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -9,6 +9,8 @@ publish.workspace = true
 
 [dependencies]
 cpal = "0.18"
+# Pure-Rust ONNX inference for the bundled Silero VAD model (MIT OR Apache-2.0); no native runtime.
+tract-onnx = { version = "0.23.11", default-features = false }
 thiserror.workspace = true
 
 [lints]
