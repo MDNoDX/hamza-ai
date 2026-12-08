@@ -183,7 +183,9 @@ impl CoreHost {
     /// Fail closed (P-21): checked live before every grant lookup, approval and grant
     /// creation, so a chain or anchor that breaks mid-run stops pre-approvals at once.
     fn integrity_ok(&self) -> bool {
-        self.inner.integrity().is_ok_and(|c| c == ChainView::Valid)
+        self.inner
+            .integrity_live()
+            .is_ok_and(|c| c == ChainView::Valid)
     }
 
     fn with_tasks<T>(

@@ -159,6 +159,32 @@ fn budget_state(budget: Option<u64>, spend: u64) -> BudgetStateView {
     }
 }
 
+/// Cloud models without a known price on providers that have a monthly budget.
+fn unmetered_under_budget(
+    reg: &hamza_providers::ProviderRegistry,
+    settings: &BTreeMap<String, ProviderSettings>,
+) -> Vec<ModelRef> {
+    reg.providers()
+        .iter()
+        .filter(|p| p.locality == Locality::Cloud)
+        .filter(|p| {
+            settings
+                .get(&p.id)
+                .is_some_and(|s| s.monthly_budget_usd_micros.is_some())
+        })
+        .flat_map(|p| {
+            p.models
+                .iter()
+                .filter(|m| {
+                    m.pricing
+                        .as_ref()
+                        .is_none_or(|pr| pr.input.is_none() || pr.output.is_none())
+                })
+                .map(|m| ModelRef::new(p.id.clone(), m.id.clone()))
+        })
+        .collect()
+}
+
 impl Inner {
     pub(crate) fn build_provider(
         &self,
@@ -224,6 +250,12 @@ impl Inner {
             .model
             .as_ref()
             .map(|m| ModelRef::new(m.provider.clone(), m.model.clone()));
+        // K17: a budget cannot be enforced on a model without a price, so such models are not
+        // used while their provider has a budget (the user can remove the budget or add a price).
+        rr.excluded = self
+            .providers
+            .with_registry(|r| unmetered_under_budget(r, settings))
+            .unwrap_or_default();
         let run = |rr: &RouteRequest| {
             self.providers
                 .with_registry(|r| route(r, rr, &availability))
@@ -1145,6 +1177,36 @@ mod tests {
         )));
     }
 
+    #[test]
+    fn live_integrity_is_incremental_and_still_catches_new_tampering() {
+        let fx = fixture();
+        assert_eq!(fx.core.integrity_live().unwrap(), ChainView::Valid);
+        fx.core.audit_settings_change("test.a", "x", "first");
+        fx.core.audit_settings_change("test.b", "y", "second");
+        // Cached head + two new records: still valid.
+        assert_eq!(fx.core.integrity_live().unwrap(), ChainView::Valid);
+        fx.core.audit_settings_change("test.c", "z", "third");
+        let seq: i64 = fx
+            .core
+            .db()
+            .unwrap()
+            .conn()
+            .query_row("SELECT max(seq) FROM audit_log", [], |r| r.get(0))
+            .unwrap();
+        fx.core
+            .db()
+            .unwrap()
+            .conn()
+            .execute_batch(&format!(
+                "DROP TRIGGER audit_log_no_update;
+                 UPDATE audit_log SET outcome = 'forged' WHERE seq = {seq};"
+            ))
+            .unwrap();
+        assert_ne!(fx.core.integrity_live().unwrap(), ChainView::Valid);
+        // And it stays failed (no stale cache).
+        assert_ne!(fx.core.integrity_live().unwrap(), ChainView::Valid);
+    }
+
     #[tokio::test]
     async fn grants_are_listed_and_revoked_with_audit() {
         let fx = fixture();
@@ -1167,7 +1229,10 @@ mod tests {
         fx.core.grant_revoke(id).unwrap();
         assert!(fx.core.grants_list().unwrap().is_empty());
         assert!(fx.core.audit_summary(1).unwrap().records > before);
-        assert_eq!(fx.core.grant_revoke(id).unwrap_err().code(), "invalid_request");
+        assert_eq!(
+            fx.core.grant_revoke(id).unwrap_err().code(),
+            "invalid_request"
+        );
     }
 
     #[tokio::test]
@@ -1433,6 +1498,31 @@ mod tests {
         let usage = fx.core.usage_recent(1).unwrap();
         assert_eq!(usage[0].provider, "anthropic");
         assert_eq!(usage[0].fallback_count, 1);
+    }
+
+    #[test]
+    fn unpriced_cloud_models_are_excluded_only_under_a_budget() {
+        let reg = hamza_providers::ProviderRegistry::builtin().unwrap();
+        let mut settings = BTreeMap::new();
+        assert!(unmetered_under_budget(&reg, &settings).is_empty());
+        settings.insert(
+            "gemini".to_string(),
+            ProviderSettings {
+                enabled: true,
+                monthly_budget_usd_micros: Some(1_000_000),
+            },
+        );
+        settings.insert(
+            "openrouter".to_string(),
+            ProviderSettings {
+                enabled: true,
+                monthly_budget_usd_micros: Some(1_000_000),
+            },
+        );
+        let ex = unmetered_under_budget(&reg, &settings);
+        // Gemini models carry no verified price; the free OpenRouter router is priced at 0.
+        assert!(ex.contains(&ModelRef::new("gemini", "gemini-3.8-flash")));
+        assert!(ex.iter().all(|m| m.provider == "gemini"));
     }
 
     #[test]

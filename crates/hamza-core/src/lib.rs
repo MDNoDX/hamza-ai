@@ -16,7 +16,8 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use hamza_agent::ToolRegistry;
 use hamza_agent::tools::{NotesCreateTool, SystemTimeTool};
 use hamza_audit::{
-    AnchorStore, AnchorUpdate, AnchoredChainStatus, AuditDecision, AuditEntry, AuditError, AuditLog,
+    Anchor, AnchorStore, AnchorUpdate, AnchoredChainStatus, AuditDecision, AuditEntry, AuditError,
+    AuditLog,
 };
 use hamza_db::Database;
 use hamza_policy::{PathGuard, PolicyEngine, RiskLevel, redact_secrets};
@@ -112,7 +113,12 @@ pub struct Inner {
     providers: ProviderService,
     tools: Arc<ToolRegistry>,
     chat: ChatState,
+    /// Last verified audit head and when the last full check ran (K18).
+    integrity_cache: Mutex<Option<(Anchor, std::time::Instant)>>,
 }
+
+/// Live integrity checks re-verify only new records; a full check runs at least this often.
+const FULL_INTEGRITY_INTERVAL: std::time::Duration = std::time::Duration::from_secs(300);
 
 /// The application core. Cheap to clone (shared state).
 #[derive(Clone)]
@@ -171,6 +177,7 @@ impl AppCore {
                 providers: ProviderService::new(custom)?,
                 tools: Arc::new(tools),
                 chat: ChatState::default(),
+                integrity_cache: Mutex::new(None),
             }),
         };
         let integrity = core.startup_integrity()?;
@@ -315,6 +322,35 @@ impl Inner {
                 Err(e) => return Err(e.into()),
             },
         )
+    }
+
+    /// Integrity for the per-tool-call gate (P-21): re-verifies only records added since the
+    /// last verified head and runs a full check every [`FULL_INTEGRITY_INTERVAL`] (K18).
+    pub(crate) fn integrity_live(&self) -> Result<ChainView, CoreError> {
+        let mut cache = self
+            .integrity_cache
+            .lock()
+            .map_err(|_| CoreError::Poisoned)?;
+        let since = cache
+            .as_ref()
+            .filter(|(_, at)| at.elapsed() < FULL_INTEGRITY_INTERVAL)
+            .map(|(head, at)| (head.clone(), *at));
+        let db = self.db()?;
+        let result = AuditLog::new(db.conn())
+            .verify_chain_anchored_since(&*self.anchors, since.as_ref().map(|(h, _)| h));
+        let (status, head) = match result {
+            Ok(r) => r,
+            Err(AuditError::Anchor(_)) => {
+                *cache = None;
+                return Ok(ChainView::AnchorUnavailable);
+            }
+            Err(e) => {
+                *cache = None;
+                return Err(e.into());
+            }
+        };
+        *cache = head.map(|h| (h, since.map_or_else(std::time::Instant::now, |(_, at)| at)));
+        Ok(chain_view(&status))
     }
 
     /// Redact and append an audit entry. The only write path to the audit log.

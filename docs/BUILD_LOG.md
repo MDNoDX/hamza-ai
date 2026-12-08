@@ -119,3 +119,6 @@
 - `provider_test` → `test_unsupported` when a cloud provider has no model-list endpoint.
 - K16 and K19 resolved. Tests: hamza-core 58 + providers 61 + adapters pass; vitest 91/91;
   clippy `-D warnings` clean; packaged `HAMZA.app` built. Not verified: any free key in the real app.
+- Grants view (list + audited revoke), K17 (unpriced models excluded under a budget), K18
+  (incremental audit verification, full check ≤5 min). Workspace tests 294 passed, vitest 92/92,
+  clippy clean. Not clicked in the packaged app yet.

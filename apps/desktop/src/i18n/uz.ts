@@ -483,6 +483,7 @@ export const uz = {
     saveBudget: "Chegarani saqlash",
     spent: "Bu oy: {amount} (taxminiy)",
     unknownCost: { one: "{count} ta soʻrov narxi nomaʼlum", other: "{count} ta soʻrov narxi nomaʼlum" },
+    unpricedSkipped: "Chegara qoʻyilganda narxi nomaʼlum modellar ishlatilmaydi: ularning xarajatini hisoblab boʻlmaydi.",
     free: { rate_limited: "Bepul (cheklovli)", monthly_credits: "Har oy bepul kredit", trial: "Bepul sinov" },
     freeTrains: "Bepul tarifda soʻrovlaringiz provayder modellarini oʻqitish yoki yaxshilash uchun ishlatilishi mumkin. Maxfiy maʼlumot yubormang.",
     freeLimits: "Bepul tarif cheklovlari ({date}, provayder matni): {limits}",

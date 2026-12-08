@@ -452,6 +452,7 @@ export const en: Messages = {
     saveBudget: "Save budget",
     spent: "This month: {amount} (estimate)",
     unknownCost: { one: "{count} request with unknown cost", other: "{count} requests with unknown cost" },
+    unpricedSkipped: "While a budget is set, models without a known price are not used: their cost cannot be counted.",
     free: { rate_limited: "Free (rate-limited)", monthly_credits: "Free monthly credit", trial: "Free trial" },
     freeTrains: "On the free tier your prompts may be used to train or improve the provider's models. Do not send confidential data.",
     freeLimits: "Free-tier limits ({date}, provider's wording): {limits}",

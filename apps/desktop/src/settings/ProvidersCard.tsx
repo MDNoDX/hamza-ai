@@ -280,6 +280,9 @@ function BudgetRow({ provider: p, onSave }: { provider: ProviderView; onSave: (m
         {t("providers.spent", { amount: formatUsd(p.monthSpendUsdMicros, i18n) })}
         {p.monthUnknownCostRequests > 0 && <> · {plural("providers.unknownCost", p.monthUnknownCostRequests)}</>}
       </span>
+      {p.monthlyBudgetUsdMicros !== null && p.models.some((m) => m.inputPrice === null || m.outputPrice === null) && (
+        <span className="provider__meta">{t("providers.unpricedSkipped")}</span>
+      )}
     </form>
   );
 }

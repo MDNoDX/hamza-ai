@@ -325,15 +325,38 @@ impl<'c> AuditLog<'c> {
 
     /// Recompute every hash and link from the genesis record.
     pub fn verify_chain(&self) -> Result<ChainStatus> {
+        Ok(self.verify_chain_since(None)?.0)
+    }
+
+    /// Verify the records after `since` (a head verified earlier), linking from its hash, and
+    /// confirm the record at `since.seq` still carries that hash. `None` verifies everything.
+    /// Returns the status (record count = head seq) and the new head when valid.
+    ///
+    /// Incremental checks detect appends that do not link, a rewritten tail and anything that
+    /// changes the hash at `since.seq` (any re-hashed rewrite of earlier rows does), but not an
+    /// in-place edit of an earlier row that leaves later hashes alone: callers must still run
+    /// a full check from time to time.
+    pub fn verify_chain_since(
+        &self,
+        since: Option<&Anchor>,
+    ) -> Result<(ChainStatus, Option<Anchor>)> {
+        let (from_seq, from_hash) = match since {
+            Some(a) if a.seq > 0 => {
+                if !anchored_hash_matches(self.conn, a)? {
+                    return Ok((ChainStatus::Broken { at_seq: a.seq }, None));
+                }
+                (a.seq, a.hash.clone())
+            }
+            _ => (0, GENESIS_HASH.to_owned()),
+        };
         let mut stmt = self.conn.prepare(
             "SELECT seq, ts, task_id, actor, capability, targets, risk, decision, approved_by,
                     outcome, detail, prev_hash, hash
-             FROM audit_log ORDER BY seq ASC",
+             FROM audit_log WHERE seq > ?1 ORDER BY seq ASC",
         )?;
-        let mut rows = stmt.query([])?;
-        let mut expected_prev = GENESIS_HASH.to_owned();
-        let mut expected_seq = 1_i64;
-        let mut records = 0_u64;
+        let mut rows = stmt.query([from_seq])?;
+        let mut expected_prev = from_hash;
+        let mut expected_seq = from_seq + 1;
         while let Some(r) = rows.next()? {
             let row = Row {
                 seq: r.get(0)?,
@@ -352,13 +375,39 @@ impl<'c> AuditLog<'c> {
             let hash: String = r.get(12)?;
             if row.seq != expected_seq || prev_hash != expected_prev || row.hash(&prev_hash) != hash
             {
-                return Ok(ChainStatus::Broken { at_seq: row.seq });
+                return Ok((ChainStatus::Broken { at_seq: row.seq }, None));
             }
             expected_prev = hash;
             expected_seq += 1;
-            records += 1;
         }
-        Ok(ChainStatus::Valid { records })
+        let last_seq = expected_seq - 1;
+        // A row at or below `from_seq` that vanished shows up as a hash mismatch above; a
+        // shorter table than `from_seq` means the verified head itself is gone.
+        let records = u64::try_from(last_seq).unwrap_or(0);
+        Ok((
+            ChainStatus::Valid { records },
+            Some(Anchor {
+                seq: last_seq,
+                hash: expected_prev,
+            }),
+        ))
+    }
+
+    /// Like [`AuditLog::verify_chain_anchored`], but only re-verifies records after `since`
+    /// (see [`AuditLog::verify_chain_since`] for what this does not detect). Returns the
+    /// status and the verified head to pass next time.
+    pub fn verify_chain_anchored_since(
+        &self,
+        anchors: &dyn AnchorStore,
+        since: Option<&Anchor>,
+    ) -> Result<(AnchoredChainStatus, Option<Anchor>)> {
+        let anchor = anchors.load()?;
+        let (chain, head) = self.verify_chain_since(since)?;
+        let status = self.compare_anchor(chain, anchor.as_ref())?;
+        let head = matches!(status, AnchoredChainStatus::Valid { .. })
+            .then_some(head)
+            .flatten();
+        Ok((status, head))
     }
 
     /// Verify the hash chain and check it against the externally stored anchor (K12).
@@ -396,7 +445,16 @@ impl<'c> AuditLog<'c> {
     }
 
     fn check_against(&self, anchor: Option<&Anchor>) -> Result<AnchoredChainStatus> {
-        let records = match self.verify_chain()? {
+        let chain = self.verify_chain()?;
+        self.compare_anchor(chain, anchor)
+    }
+
+    fn compare_anchor(
+        &self,
+        chain: ChainStatus,
+        anchor: Option<&Anchor>,
+    ) -> Result<AnchoredChainStatus> {
+        let records = match chain {
             ChainStatus::Broken { at_seq } => return Ok(AnchoredChainStatus::Broken { at_seq }),
             ChainStatus::Valid { records } => records,
         };
@@ -723,6 +781,55 @@ mod tests {
                 "DROP TRIGGER audit_log_no_delete; DELETE FROM audit_log WHERE seq > {keep};"
             ))
             .unwrap();
+    }
+
+    #[test]
+    fn incremental_check_follows_appends_and_catches_tail_rewrites() {
+        let (db, store) = anchored(3);
+        let log = AuditLog::new(db.conn());
+        let (st, head) = log.verify_chain_anchored_since(&store, None).unwrap();
+        assert!(matches!(st, AnchoredChainStatus::Valid { records: 3, .. }));
+        let head = head.unwrap();
+        assert_eq!(head.seq, 3);
+        for i in 4..=5 {
+            log.append_anchored(&entry(i), &store).unwrap();
+        }
+        let (st, head2) = log
+            .verify_chain_anchored_since(&store, Some(&head))
+            .unwrap();
+        assert!(matches!(st, AnchoredChainStatus::Valid { records: 5, .. }));
+        assert_eq!(head2.as_ref().unwrap().seq, 5);
+        // Rewrite a record after the verified head without re-hashing: caught.
+        db.conn()
+            .execute_batch(
+                "DROP TRIGGER audit_log_no_update;
+                 UPDATE audit_log SET outcome = 'nothing happened' WHERE seq = 4;",
+            )
+            .unwrap();
+        let (st, h) = log
+            .verify_chain_anchored_since(&store, Some(&head))
+            .unwrap();
+        assert!(matches!(st, AnchoredChainStatus::Broken { at_seq: 4 }));
+        assert!(h.is_none());
+    }
+
+    #[test]
+    fn incremental_check_catches_a_changed_or_missing_verified_head() {
+        let (db, store) = anchored(3);
+        let log = AuditLog::new(db.conn());
+        let (_, head) = log.verify_chain_anchored_since(&store, None).unwrap();
+        let head = head.unwrap();
+        db.conn()
+            .execute_batch(
+                "DROP TRIGGER audit_log_no_delete;
+                 DELETE FROM audit_log WHERE seq >= 3;",
+            )
+            .unwrap();
+        let (st, h) = log
+            .verify_chain_anchored_since(&store, Some(&head))
+            .unwrap();
+        assert!(!matches!(st, AnchoredChainStatus::Valid { .. }));
+        assert!(h.is_none());
     }
 
     #[test]
