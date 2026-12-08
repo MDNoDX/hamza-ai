@@ -182,6 +182,11 @@ impl CoreHost {
 
     /// Fail closed (P-21): checked live before every grant lookup, approval and grant
     /// creation, so a chain or anchor that breaks mid-run stops pre-approvals at once.
+    /// Full O(n) check, for rare user-driven security decisions (approvals, new grants).
+    fn integrity_full_ok(&self) -> bool {
+        self.inner.integrity().is_ok_and(|c| c == ChainView::Valid)
+    }
+
     fn integrity_ok(&self) -> bool {
         self.inner
             .integrity_live()
@@ -237,7 +242,7 @@ impl AgentHost for CoreHost {
         request: ApprovalRequest,
         cancel: CancellationToken,
     ) -> ApprovalDecision {
-        if !self.integrity_ok() {
+        if !self.integrity_full_ok() {
             return ApprovalDecision::Deny;
         }
         let (tx, rx) = oneshot::channel();
@@ -258,7 +263,7 @@ impl AgentHost for CoreHost {
         approval_id: &str,
         proposal: &GrantProposal,
     ) -> Result<(), HostError> {
-        if !self.integrity_ok() {
+        if !self.integrity_full_ok() {
             return Err(HostError("audit integrity check failed".into()));
         }
         let grant = Grant::new(

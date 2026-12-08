@@ -1178,6 +1178,27 @@ mod tests {
     }
 
     #[test]
+    fn live_integrity_catches_an_old_row_edited_by_another_process() {
+        let tmp = tempfile::tempdir().unwrap();
+        let data = tmp.path().join("d");
+        let core = open(Arc::new(MemorySecretStore::new()), &data, tmp.path());
+        core.audit_settings_change("test.a", "x", "first");
+        core.audit_settings_change("test.b", "y", "second");
+        assert_eq!(core.integrity_live().unwrap(), ChainView::Valid);
+        // Another process edits the FIRST record in place, below the cached head and
+        // without re-hashing anything after it.
+        let other = hamza_db::rusqlite::Connection::open(data.join(crate::DB_FILE)).unwrap();
+        other
+            .execute_batch(
+                "DROP TRIGGER audit_log_no_update;
+                 UPDATE audit_log SET outcome = 'forged' WHERE seq = 1;",
+            )
+            .unwrap();
+        drop(other);
+        assert_ne!(core.integrity_live().unwrap(), ChainView::Valid);
+    }
+
+    #[test]
     fn live_integrity_is_incremental_and_still_catches_new_tampering() {
         let fx = fixture();
         assert_eq!(fx.core.integrity_live().unwrap(), ChainView::Valid);

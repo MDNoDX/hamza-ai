@@ -113,8 +113,16 @@ pub struct Inner {
     providers: ProviderService,
     tools: Arc<ToolRegistry>,
     chat: ChatState,
-    /// Last verified audit head and when the last full check ran (K18).
-    integrity_cache: Mutex<Option<(Anchor, std::time::Instant)>>,
+    /// Last verified audit head, when the last full check ran and SQLite's `data_version`
+    /// at that time (K18).
+    integrity_cache: Mutex<Option<IntegrityCache>>,
+}
+
+#[derive(Debug, Clone)]
+struct IntegrityCache {
+    head: Anchor,
+    full_at: std::time::Instant,
+    data_version: i64,
 }
 
 /// Live integrity checks re-verify only new records; a full check runs at least this often.
@@ -324,20 +332,30 @@ impl Inner {
         )
     }
 
-    /// Integrity for the per-tool-call gate (P-21): re-verifies only records added since the
-    /// last verified head and runs a full check every [`FULL_INTEGRITY_INTERVAL`] (K18).
+    /// Integrity for the per-tool-call gate (P-21), without an O(n) scan on every call (K18).
+    ///
+    /// A full check runs at startup, at least every [`FULL_INTEGRITY_INTERVAL`], and whenever
+    /// SQLite's `data_version` changed, i.e. another connection or process wrote to the
+    /// database (HAMZA writes only through this connection, which does not change it). In
+    /// between, only records after the last verified head are re-verified. Approvals and grant
+    /// creation use [`Inner::integrity`] (always full).
     pub(crate) fn integrity_live(&self) -> Result<ChainView, CoreError> {
         let mut cache = self
             .integrity_cache
             .lock()
             .map_err(|_| CoreError::Poisoned)?;
+        let db = self.db()?;
+        let data_version: i64 = db
+            .conn()
+            .query_row("PRAGMA data_version", [], |r| r.get(0))?;
         let since = cache
             .as_ref()
-            .filter(|(_, at)| at.elapsed() < FULL_INTEGRITY_INTERVAL)
-            .map(|(head, at)| (head.clone(), *at));
-        let db = self.db()?;
+            .filter(|c| {
+                c.full_at.elapsed() < FULL_INTEGRITY_INTERVAL && c.data_version == data_version
+            })
+            .cloned();
         let result = AuditLog::new(db.conn())
-            .verify_chain_anchored_since(&*self.anchors, since.as_ref().map(|(h, _)| h));
+            .verify_chain_anchored_since(&*self.anchors, since.as_ref().map(|c| &c.head));
         let (status, head) = match result {
             Ok(r) => r,
             Err(AuditError::Anchor(_)) => {
@@ -349,7 +367,13 @@ impl Inner {
                 return Err(e.into());
             }
         };
-        *cache = head.map(|h| (h, since.map_or_else(std::time::Instant::now, |(_, at)| at)));
+        *cache = head.map(|head| IntegrityCache {
+            head,
+            full_at: since
+                .as_ref()
+                .map_or_else(std::time::Instant::now, |c| c.full_at),
+            data_version,
+        });
         Ok(chain_view(&status))
     }
 
