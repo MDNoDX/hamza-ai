@@ -174,4 +174,6 @@
   vitest 105/105, cargo-deny licenses ok, npm license gate ok, gitleaks clean. Commit `bbdc4d4`.
 - `pnpm tauri build --bundles app` ok (9.67 MiB) and launched; the window opened on another Space
   and could not be captured, so the Home card was not seen in the packaged app (owner check).
-
+- Owner approved push; `14befea..77cf613` pushed (private repo). CI run 48082744263 green.
+- Push security review: provider WAV sample rate was unbounded (resampling could allocate without
+  limit). Fixed in `eafcc1c`: 8–96 kHz only, audio cut to 300 s; tests added (Rust 340 passed).
