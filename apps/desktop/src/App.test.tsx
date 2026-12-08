@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   voiceSetAsr: vi.fn(),
   voiceSpeak: vi.fn(),
   voiceSpeakStop: vi.fn(),
+  systemMetrics: vi.fn(),
 }));
 
 vi.mock("./ipc", () => ({
@@ -43,6 +44,7 @@ vi.mock("./ipc", () => ({
     voiceSetAsr: mocks.voiceSetAsr,
     voiceSpeak: mocks.voiceSpeak,
     voiceSpeakStop: mocks.voiceSpeakStop,
+    systemMetrics: mocks.systemMetrics,
   },
 }));
 
@@ -212,6 +214,63 @@ describe("Home", () => {
     expect(within(roadmap).getByText(t("home.roadmap.phase", { phase: 4 }))).toBeTruthy();
     expect(within(roadmap).getByText(`${uz.capabilities.chat.cloud.title} · ${uz.capabilities.chat.local.title}`)).toBeTruthy();
     expect(within(roadmap).getByText(uz.status.blocked)).toBeTruthy();
+  });
+
+  it("metrics: shows live readings from the core once the capability is available", async () => {
+    connected();
+    mocks.capabilities.mockResolvedValue(
+      CAPS.map((c) => (c.id === "system.metrics" ? { ...c, status: { status: "available" } } : c)),
+    );
+    mocks.systemMetrics.mockResolvedValue({
+      cpuPercent: 23.4,
+      cpuCores: 10,
+      load: { one: 2.5, five: 2, fifteen: 1.5 },
+      memoryTotalBytes: 16e9,
+      memoryAvailableBytes: 4e9,
+      swapTotalBytes: 2e9,
+      swapUsedBytes: 0,
+      pressure: "warning",
+      volume: { mountPoint: "/System/Volumes/Data", totalBytes: 500e9, availableBytes: 120e9 },
+      battery: { percent: 8, charging: false, onAc: false, minutesRemaining: 35 },
+      uptimeSeconds: 3600,
+    });
+    render(<App />);
+    const metrics = await screen.findByRole("region", { name: uz.home.metrics.title });
+    const cpu = await within(metrics).findByRole("meter", { name: uz.home.metrics.cpu });
+    expect(cpu.getAttribute("aria-valuenow")).toBe("23");
+    expect(within(metrics).getByText(t("home.metrics.memoryValue", { used: "12", total: "16" }))).toBeTruthy();
+    expect(within(metrics).getByText(uz.home.metrics.pressure.warning)).toBeTruthy();
+    expect(within(metrics).getByText(t("home.metrics.diskValue", { free: "120", total: "500" }))).toBeTruthy();
+    expect(within(metrics).getByText(t("home.metrics.remaining", { hours: 0, minutes: "35" }))).toBeTruthy();
+    const battery = within(metrics).getByRole("meter", { name: uz.home.metrics.battery });
+    expect(battery.querySelector(".gauge__fill--danger")).toBeTruthy();
+    expect(mocks.systemMetrics).toHaveBeenCalled();
+  });
+
+  it("metrics: a desktop Mac says it has no battery and a failed read is shown", async () => {
+    connected();
+    mocks.capabilities.mockResolvedValue(
+      CAPS.map((c) => (c.id === "system.metrics" ? { ...c, status: { status: "available" } } : c)),
+    );
+    mocks.systemMetrics.mockResolvedValueOnce({
+      cpuPercent: null,
+      cpuCores: 8,
+      load: null,
+      memoryTotalBytes: 8e9,
+      memoryAvailableBytes: 6e9,
+      swapTotalBytes: 0,
+      swapUsedBytes: 0,
+      pressure: null,
+      volume: null,
+      battery: null,
+      uptimeSeconds: null,
+    });
+    render(<App />);
+    const metrics = await screen.findByRole("region", { name: uz.home.metrics.title });
+    expect(await within(metrics).findByText(uz.home.metrics.noBattery)).toBeTruthy();
+    expect(within(metrics).getByText(uz.home.metrics.measuring)).toBeTruthy();
+    expect(within(metrics).getByText(uz.home.metrics.notReported)).toBeTruthy();
+    expect(within(metrics).queryByRole("meter", { name: uz.home.metrics.cpu })).toBeNull();
   });
 
   it("mic: listens only while the native mic is open and says when no sound arrives", async () => {

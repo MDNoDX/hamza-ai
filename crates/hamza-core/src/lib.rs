@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use hamza_agent::ToolRegistry;
-use hamza_agent::tools::{NotesCreateTool, SystemTimeTool};
+use hamza_agent::tools::{NotesCreateTool, SystemMetricsTool, SystemTimeTool};
 use hamza_audit::{
     Anchor, AnchorStore, AnchorUpdate, AnchoredChainStatus, AuditDecision, AuditEntry, AuditError,
     AuditLog,
@@ -119,6 +119,8 @@ pub struct Inner {
     /// at that time (K18).
     integrity_cache: Mutex<Option<IntegrityCache>>,
     voice: voice::VoiceState,
+    /// `None` only if the OS refused system readings at startup.
+    metrics: Option<Arc<hamza_system::MetricsReader>>,
 }
 
 #[derive(Debug, Clone)]
@@ -176,6 +178,10 @@ impl AppCore {
             env!("CARGO_PKG_VERSION"),
         )))?;
         tools.register(Arc::new(NotesCreateTool::new(workspace.join("notes"))))?;
+        let metrics = hamza_system::MetricsReader::new().ok().map(Arc::new);
+        if let Some(reader) = &metrics {
+            tools.register(Arc::new(SystemMetricsTool::new(reader.clone())))?;
+        }
         let core = Self {
             inner: Arc::new(Inner {
                 db: Mutex::new(db),
@@ -190,6 +196,7 @@ impl AppCore {
                 chat: ChatState::default(),
                 integrity_cache: Mutex::new(None),
                 voice: voice::VoiceState::default(),
+                metrics,
             }),
         };
         let integrity = core.startup_integrity()?;
@@ -274,6 +281,20 @@ impl AppCore {
                 status: status_view(status),
             })
             .collect()
+    }
+
+    /// One live reading of CPU, memory, pressure, disk and battery. Blocks briefly (pmset,
+    /// sysctl): call it off the UI thread. Not audited: it is the user's own read-only view;
+    /// the agent's `system_metrics` tool goes through the policy gate and the audit log.
+    pub fn system_metrics(&self) -> Result<ipc::MacMetricsView, CoreError> {
+        let reader = self
+            .metrics
+            .as_ref()
+            .ok_or_else(|| CoreError::coded("metrics_unavailable", "system readings refused"))?;
+        reader
+            .read()
+            .map(Into::into)
+            .map_err(|e| CoreError::coded("metrics_unavailable", e.to_string()))
     }
 
     pub fn audit_summary(&self, recent: u32) -> Result<AuditSummary, CoreError> {
@@ -577,11 +598,22 @@ mod tests {
             vec![
                 "core.audit",
                 "notes.create",
+                "system.metrics",
                 "system.time",
                 "tasks.queue",
                 "voice.mic"
             ]
         );
+    }
+
+    #[test]
+    fn system_metrics_reads_this_mac_and_the_agent_has_the_tool() {
+        let tmp = tempfile::tempdir().unwrap();
+        let core = open_test(&tmp.path().join("d"), tmp.path());
+        let m = core.system_metrics().unwrap();
+        assert!(m.memory_total_bytes > 0 && m.cpu_cores > 0);
+        assert!(m.memory_available_bytes <= m.memory_total_bytes);
+        assert!(core.tools.get("system_metrics").is_some());
     }
 
     #[test]

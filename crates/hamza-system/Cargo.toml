@@ -1,0 +1,17 @@
+[package]
+name = "hamza-system"
+description = "HAMZA system intelligence: Mac metrics (CPU, memory, swap, disk, battery)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+# MIT. Only CPU/memory and disk readers are compiled in.
+sysinfo = { version = "0.40", default-features = false, features = ["system", "disk"] }
+serde.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

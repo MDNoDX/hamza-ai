@@ -564,3 +564,96 @@ pub struct TranscriptView {
     /// Speech was longer than the clip limit and was cut.
     pub truncated: bool,
 }
+
+/// macOS memory pressure level.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum MemoryPressureView {
+    Normal,
+    Warning,
+    Critical,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct LoadAverageView {
+    pub one: f64,
+    pub five: f64,
+    pub fifteen: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct VolumeView {
+    pub mount_point: String,
+    pub total_bytes: u64,
+    pub available_bytes: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct BatteryView {
+    pub percent: u8,
+    pub charging: bool,
+    /// Running from the charger (`true`) or the battery.
+    pub on_ac: bool,
+    /// macOS's own estimate; absent while it is still calculating.
+    pub minutes_remaining: Option<u32>,
+}
+
+/// One live reading of the Mac (`system_metrics`). `None` means macOS did not report it.
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct MacMetricsView {
+    /// Whole-machine CPU use since the previous reading; absent on the very first one.
+    pub cpu_percent: Option<f32>,
+    pub cpu_cores: u32,
+    pub load: Option<LoadAverageView>,
+    pub memory_total_bytes: u64,
+    pub memory_available_bytes: u64,
+    pub swap_total_bytes: u64,
+    pub swap_used_bytes: u64,
+    pub pressure: Option<MemoryPressureView>,
+    pub volume: Option<VolumeView>,
+    pub battery: Option<BatteryView>,
+    pub uptime_seconds: Option<u64>,
+}
+
+impl From<hamza_system::MacMetrics> for MacMetricsView {
+    fn from(m: hamza_system::MacMetrics) -> Self {
+        use hamza_system::{PowerSource, Pressure};
+        Self {
+            cpu_percent: m.cpu_percent,
+            cpu_cores: u32::try_from(m.cpu_cores).unwrap_or(u32::MAX),
+            load: m
+                .load
+                .map(|[one, five, fifteen]| LoadAverageView { one, five, fifteen }),
+            memory_total_bytes: m.memory_total_bytes,
+            memory_available_bytes: m.memory_available_bytes,
+            swap_total_bytes: m.swap_total_bytes,
+            swap_used_bytes: m.swap_used_bytes,
+            pressure: m.pressure.map(|p| match p {
+                Pressure::Normal => MemoryPressureView::Normal,
+                Pressure::Warning => MemoryPressureView::Warning,
+                Pressure::Critical => MemoryPressureView::Critical,
+            }),
+            volume: m.volume.map(|v| VolumeView {
+                mount_point: v.mount_point,
+                total_bytes: v.total_bytes,
+                available_bytes: v.available_bytes,
+            }),
+            battery: m.battery.map(|b| BatteryView {
+                percent: b.percent,
+                charging: b.charging,
+                on_ac: b.source == PowerSource::Ac,
+                minutes_remaining: b.minutes_remaining,
+            }),
+            uptime_seconds: m.uptime_seconds,
+        }
+    }
+}

@@ -5,8 +5,9 @@ use std::sync::Arc;
 
 use hamza_core::ipc::{
     AppInfo, AuditSummary, CapabilityView, ChatEventView, ChatRunSummary, ChatSendRequest,
-    GrantView, IpcError, MicEventView, MicInfoView, ProviderTestResult, ProviderView, SpeakView,
-    SpeechEventView, TaskView, TranscriptView, UsageRowView, VoiceChoiceView, VoiceSettingsView,
+    GrantView, IpcError, MacMetricsView, MicEventView, MicInfoView, ProviderTestResult,
+    ProviderView, SpeakView, SpeechEventView, TaskView, TranscriptView, UsageRowView,
+    VoiceChoiceView, VoiceSettingsView,
 };
 use hamza_core::{AppCore, EventSink, MicSink, SpeechSink};
 use tauri::ipc::Channel;
@@ -105,6 +106,19 @@ async fn voice_speak(
 #[tauri::command]
 fn voice_speak_stop(core: State<'_, AppCore>) -> bool {
     core.voice_speak_stop()
+}
+
+/// One live Mac reading; runs on a blocking thread (it shells out to pmset/sysctl).
+#[tauri::command]
+async fn system_metrics(core: State<'_, AppCore>) -> IpcResult<MacMetricsView> {
+    let core = core.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || core.system_metrics())
+        .await
+        .map_err(|e| IpcError {
+            code: "metrics_unavailable".into(),
+            message: e.to_string(),
+        })
+        .and_then(ipc)
 }
 
 #[tauri::command]
@@ -269,7 +283,8 @@ pub fn run() -> tauri::Result<()> {
             voice_ptt_stop,
             voice_set_tts,
             voice_speak,
-            voice_speak_stop
+            voice_speak_stop,
+            system_metrics
         ])
         .run(tauri::generate_context!())
 }

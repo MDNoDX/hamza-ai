@@ -85,7 +85,7 @@ pub fn builtin_catalog() -> Vec<Capability> {
             risk: RiskLevel::ReadOnly,
             dependencies: vec![],
             network: NetworkNeed::Offline,
-            implementation: Implementation::Planned { phase: 5 },
+            implementation: Implementation::Implemented,
         },
         Capability {
             id: "storage.scan".into(),

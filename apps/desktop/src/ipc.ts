@@ -15,6 +15,7 @@ import type {
   ChatSendRequest,
   GrantView,
   IpcError,
+  MacMetricsView,
   MicEventView,
   MicInfoView,
   ProviderTestResult,
@@ -38,6 +39,7 @@ export type {
   ChatSendRequest,
   GrantView,
   IpcError,
+  MacMetricsView,
   MicEventView,
   MicInfoView,
   ProviderTestResult,
@@ -131,6 +133,8 @@ export const ipc = {
   voiceSetTts: (choice: VoiceChoiceView | null) => call<VoiceSettingsView>("voice_set_tts", { choice }),
   voiceSpeak,
   voiceSpeakStop: () => call<boolean>("voice_speak_stop"),
+  /** One live reading of CPU, memory, disk and battery (read-only). */
+  systemMetrics: () => call<MacMetricsView>("system_metrics"),
   grantRevoke: (grantId: number) => call<null>("grant_revoke", { grantId }),
   /** Opens the built-in provider's official API-key page in the default browser (URL from the core registry). */
   providerOpenKeyPage: (providerId: string) => call<null>("provider_open_key_page", { providerId }),

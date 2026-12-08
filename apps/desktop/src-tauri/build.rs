@@ -30,6 +30,7 @@ const COMMANDS: &[&str] = &[
     "voice_set_tts",
     "voice_speak",
     "voice_speak_stop",
+    "system_metrics",
 ];
 
 fn main() {

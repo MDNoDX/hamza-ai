@@ -10,6 +10,7 @@ import { Orb } from "../orb/Orb";
 import { deriveOrbState } from "../orb/orbState";
 import type { CapabilityView } from "../ipc";
 import { hrefFor } from "../router";
+import { LiveMetrics } from "../metrics/LiveMetrics";
 import { useMic } from "../voice/mic";
 import { useSpeech } from "../voice/speech";
 import { countStatuses, groupByPlannedPhase, presentChain, presentStatus } from "../status";
@@ -243,18 +244,7 @@ function MetricsStatus({ capabilities }: { capabilities: CapabilityView[] }) {
     );
   }
   const s = presentStatus(cap.status, cap, i18n);
-  if (cap.status.status === "available") {
-    // Phase 5 replaces this with live readings from the metrics command.
-    return (
-      <EmptyState
-        title={t("home.metrics.availableTitle")}
-        icon={<PulseIcon size={18} />}
-        footer={<StatusBadge tone={s.tone} label={s.label} />}
-      >
-        <p>{t("home.metrics.availableBody")}</p>
-      </EmptyState>
-    );
-  }
+  if (cap.status.status === "available") return <LiveMetrics />;
   return (
     <EmptyState
       title={t("home.metrics.notConnectedTitle")}

@@ -325,7 +325,7 @@ mod tests {
     fn builtin_catalog_registers_cleanly_and_is_honest() {
         let reg = CapabilityRegistry::with_builtins().unwrap();
         assert!(!reg.is_empty());
-        // Only what has code and tests is marked implemented (voice.mic: Phase 5 mic level).
+        // Only what has code and tests is marked implemented (Phase 5: voice.mic, system.metrics).
         let mut implemented: Vec<_> = builtin_catalog()
             .into_iter()
             .filter(|c| c.implementation == Implementation::Implemented)
@@ -339,6 +339,7 @@ mod tests {
                 "chat.local",
                 "core.audit",
                 "notes.create",
+                "system.metrics",
                 "system.time",
                 "tasks.queue",
                 "voice.mic"

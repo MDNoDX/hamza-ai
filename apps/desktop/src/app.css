@@ -1439,3 +1439,65 @@ textarea:focus-visible,
   gap: var(--hz-space-2);
   margin-bottom: var(--hz-space-2);
 }
+
+/* Live Mac metrics (Home). */
+.metrics {
+  display: grid;
+  gap: var(--hz-space-4);
+}
+.gauge {
+  display: grid;
+  gap: var(--hz-space-2);
+}
+.gauge__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--hz-space-3);
+}
+.gauge__label {
+  color: var(--hz-color-text-muted);
+}
+.gauge__value {
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+.gauge__track {
+  height: 6px;
+  border-radius: var(--hz-radius-full);
+  background: var(--hz-color-highlight);
+  overflow: hidden;
+}
+.gauge__fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  transition: width var(--hz-duration-slow) var(--hz-ease-standard);
+}
+.gauge__fill--neutral {
+  background: var(--hz-color-accent);
+}
+.gauge__fill--ok {
+  background: var(--hz-color-success);
+}
+.gauge__fill--warn {
+  background: var(--hz-color-warning);
+}
+.gauge__fill--danger {
+  background: var(--hz-color-danger);
+}
+.gauge__detail {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--hz-space-3);
+  font-size: var(--hz-text-sm);
+}
+.metrics__note {
+  font-size: var(--hz-text-sm);
+}
+@media (prefers-reduced-motion: reduce) {
+  .gauge__fill {
+    transition: none;
+  }
+}
