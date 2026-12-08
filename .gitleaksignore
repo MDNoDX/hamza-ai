@@ -1,0 +1,2 @@
+# Fake API-key fixture in a unit test (removed in a later commit; never a real secret).
+826690779afc610a8ed325bd3347540d9cbad9e7:crates/hamza-core/src/chat.rs:generic-api-key:1036

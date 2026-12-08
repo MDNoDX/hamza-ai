@@ -388,6 +388,8 @@ export const en: Messages = {
   approval: {
     needed: "Approval needed",
     previewLabel: "Exact preview",
+    targets: "What it affects",
+    details: "Content (written by the model, check it)",
     summary: "HAMZA wants to run “{tool}”. Check the preview below, then decide.",
     step: "Step {n}",
     reasons: "Technical reason",

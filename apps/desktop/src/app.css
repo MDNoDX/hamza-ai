@@ -1117,6 +1117,22 @@ textarea:focus-visible,
   color: var(--hz-color-text-subtle);
   font-size: var(--hz-text-xs);
 }
+.approval__section {
+  display: grid;
+  gap: var(--hz-space-1);
+}
+.approval__label {
+  margin: 0;
+  font-size: var(--hz-text-xs);
+  font-weight: var(--hz-weight-semibold);
+  color: var(--hz-color-text-muted);
+}
+.approval__targets {
+  margin: 0;
+  padding-left: var(--hz-space-5);
+  font-size: var(--hz-text-sm);
+  overflow-wrap: anywhere;
+}
 .approval__reasons {
   font-size: var(--hz-text-xs);
   color: var(--hz-color-text-subtle);

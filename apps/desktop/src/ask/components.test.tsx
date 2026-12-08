@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApprovalCard } from "./ApprovalCard";
 import type { PendingApproval } from "./run";
@@ -89,9 +89,20 @@ describe("ApprovalCard", () => {
     render(<ApprovalCard request={request} />);
     expect(screen.getByRole("group", { name: uz.tools.notes_create })).toBeTruthy();
     expect(screen.getByText(uz.risk.MODIFYING)).toBeTruthy();
-    expect(screen.getByLabelText(uz.approval.previewLabel).textContent).toBe(
-      "/data/workspace/notes/shopping.md\n# Shopping",
+    expect(screen.getByLabelText(uz.approval.previewLabel).textContent).toBe("# Shopping");
+    expect(screen.getByLabelText(uz.approval.targets).textContent).toBe("/data/workspace/notes/shopping.md");
+  });
+
+  it("a target cannot hide extra lines or direction tricks", () => {
+    render(
+      <ApprovalCard
+        request={{ ...request, preview: { ...request.preview, targets: ["/safe/a.md\n/Users/me/.ssh/id_rsa", "x\u202Edm.exe"] } }}
+      />,
     );
+    const items = within(screen.getByLabelText(uz.approval.targets)).getAllByRole("listitem");
+    expect(items).toHaveLength(2);
+    expect(items[0]?.textContent).toBe("/safe/a.md⏎/Users/me/.ssh/id_rsa");
+    expect(items[1]?.textContent).toBe("x\\u{202e}dm.exe");
   });
 
   it("disables decisions when no handler is wired", () => {

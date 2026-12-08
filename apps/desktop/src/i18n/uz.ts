@@ -419,6 +419,8 @@ export const uz = {
   approval: {
     needed: "Tasdiq kerak",
     previewLabel: "Aniq koʻrinish",
+    targets: "Nimaga taʼsir qiladi",
+    details: "Mazmuni (model yozgan, tekshiring)",
     summary: "HAMZA «{tool}» amalini bajarmoqchi. Quyidagini tekshirib, qaror qiling.",
     step: "{n}-bosqich",
     reasons: "Texnik sabab",

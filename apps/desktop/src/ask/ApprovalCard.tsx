@@ -5,6 +5,13 @@ import { useI18n } from "../i18n";
 import { riskLabel } from "../status";
 import type { PendingApproval } from "./run";
 
+/** Make line breaks and other control characters in a target visible (no spoofed lines). */
+export function visibleTarget(target: string): string {
+  return target.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029\u200b-\u200f\u202a-\u202e\u2066-\u2069]/gu, (c) =>
+    c === "\n" ? "⏎" : `\\u{${(c.codePointAt(0) ?? 0).toString(16)}}`,
+  );
+}
+
 const RISK_TONE: Record<RiskLevelView, StatusTone> = {
   READ_ONLY: "neutral",
   LOW: "planned",
@@ -29,7 +36,6 @@ export function ApprovalCard({ request, onApprove, onDeny }: ApprovalCardProps) 
   const titleId = useId();
   const [always, setAlways] = useState(false);
   const [sent, setSent] = useState(false);
-  const preview = [...request.preview.targets, ...request.preview.details].join("\n");
   const toolTitle = i18n.toolTitle(request.tool, request.capability);
 
   return (
@@ -44,10 +50,25 @@ export function ApprovalCard({ request, onApprove, onDeny }: ApprovalCardProps) 
         <StatusBadge tone={RISK_TONE[request.risk]} label={riskLabel(request.risk, i18n)} />
       </header>
       <p className="approval__summary">{t("approval.summary", { tool: toolTitle })}</p>
-      {preview.length > 0 && (
-        <pre className="approval__preview" aria-label={t("approval.previewLabel")}>
-          {preview}
-        </pre>
+      {request.preview.targets.length > 0 && (
+        <div className="approval__section">
+          <p className="approval__label">{t("approval.targets")}</p>
+          <ul className="approval__targets" aria-label={t("approval.targets")}>
+            {request.preview.targets.map((target, i) => (
+              <li key={`${i}-${target}`}>
+                <code>{visibleTarget(target)}</code>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {request.preview.details.length > 0 && (
+        <div className="approval__section">
+          <p className="approval__label">{t("approval.details")}</p>
+          <pre className="approval__preview" aria-label={t("approval.previewLabel")}>
+            {request.preview.details.join("\n")}
+          </pre>
+        </div>
       )}
       <p className="approval__meta">
         <code>{request.capability}</code>
