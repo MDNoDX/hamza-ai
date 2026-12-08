@@ -34,6 +34,7 @@ happened. Never mark unfinished work done. Record decisions in `docs/DECISIONS.m
 
 ## Conventions
 - Code, comments, commits in English. Rust: `cargo fmt`, `clippy -D warnings`. TS: strict mode.
+- Gates: `scripts/check.sh [rust|web]` (compact output; full logs in `target/check-logs/`).
 - Check current library docs (context7) before writing code against a library API.
 - Commit only tested changes; major independent work on its own branch/worktree.
 - GitHub remote is private; push only after the owner approves.
