@@ -3,7 +3,7 @@
 use std::time::Duration;
 
 use async_trait::async_trait;
-use chrono::Local;
+use chrono::{Datelike, Local, NaiveDate};
 use hamza_policy::{Origin, RiskLevel, Target};
 use serde_json::{Value, json};
 
@@ -23,7 +23,9 @@ impl SystemTimeTool {
                 name: "system_time".into(),
                 capability: "system.time".into(),
                 description: "Get the current local date, time, weekday and UTC offset of the \
-                              user's Mac, plus the HAMZA app name and version."
+                              user's Mac, plus the HAMZA app name and version. When answering \
+                              in Uzbek, use `weekdayUz` and `dateUz` exactly as given; do not \
+                              translate the English weekday yourself."
                     .into(),
                 input_schema: json!({"type": "object", "properties": {},
                                      "additionalProperties": false}),
@@ -68,6 +70,9 @@ impl Tool for SystemTimeTool {
                 "date": now.format("%Y-%m-%d").to_string(),
                 "time": now.format("%H:%M:%S").to_string(),
                 "weekday": now.format("%A").to_string(),
+                "weekdayUz": weekday_uz(now.date_naive()),
+                "dateUz": date_uz(now.date_naive()),
+                "isoWeekday": now.weekday().number_from_monday(),
                 "utcOffset": now.offset().to_string(),
                 "unix": now.timestamp(),
                 "app": {"name": self.app_name, "version": self.app_version},
@@ -83,6 +88,36 @@ impl Tool for SystemTimeTool {
             _ => Err(ToolError::VerifyFailed("no timestamp in output".into())),
         }
     }
+}
+
+const WEEKDAYS_UZ: [&str; 7] = [
+    "dushanba",
+    "seshanba",
+    "chorshanba",
+    "payshanba",
+    "juma",
+    "shanba",
+    "yakshanba",
+];
+const MONTHS_UZ: [&str; 12] = [
+    "yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avgust", "sentabr", "oktabr",
+    "noyabr", "dekabr",
+];
+
+/// Uzbek (Latin) weekday name, computed, never left to the model (K20).
+fn weekday_uz(d: NaiveDate) -> &'static str {
+    WEEKDAYS_UZ[d.weekday().num_days_from_monday() as usize]
+}
+
+/// "2026-yil 8-dekabr, seshanba".
+fn date_uz(d: NaiveDate) -> String {
+    format!(
+        "{}-yil {}-{}, {}",
+        d.year(),
+        d.day(),
+        MONTHS_UZ[d.month0() as usize],
+        weekday_uz(d)
+    )
 }
 
 #[cfg(test)]
@@ -111,5 +146,15 @@ mod tests {
         );
         t.verify(&json!({}), &out).unwrap();
         assert!(t.targets(&json!({})).unwrap().is_empty());
+        assert!(WEEKDAYS_UZ.contains(&out.content["weekdayUz"].as_str().unwrap()));
+    }
+
+    #[test]
+    fn uzbek_weekday_and_date_are_computed() {
+        let tue = NaiveDate::from_ymd_opt(2026, 12, 8).unwrap();
+        assert_eq!(weekday_uz(tue), "seshanba");
+        assert_eq!(date_uz(tue), "2026-yil 8-dekabr, seshanba");
+        let sun = NaiveDate::from_ymd_opt(2026, 1, 4).unwrap();
+        assert_eq!(date_uz(sun), "2026-yil 4-yanvar, yakshanba");
     }
 }

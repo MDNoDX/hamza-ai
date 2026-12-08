@@ -12,5 +12,5 @@ State on 2026-12-08: integration done and accepted on the real Mac except the ro
 4. Done 2026-12-08: Settings → Doimiy ruxsatlar lists and revokes grants (audited). Not yet clicked in the packaged app.
 5. Done 2026-12-08: Ask conversation kept across navigation (K19).
 6. Done 2026-12-08: history kept on failed/cancelled runs (K16). Done 2026-12-08: K17 (unpriced models excluded under a budget), K18 (incremental live integrity check).
-7. `system_time` should return the weekday in the user's language (K20: qwen3 mistranslates).
+7. Done 2026-12-08: `system_time` returns computed Uzbek weekday/date (K20); re-check with qwen3 in the app.
 8. Native-speaker review of Uzbek copy (K15). Then Phase 5 per `UPDATED_MASTER_ROADMAP.md`.
