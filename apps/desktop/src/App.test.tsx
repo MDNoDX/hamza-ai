@@ -15,6 +15,8 @@ const mocks = vi.hoisted(() => ({
   voicePttStop: vi.fn(),
   voiceSettings: vi.fn(),
   voiceSetAsr: vi.fn(),
+  voiceSpeak: vi.fn(),
+  voiceSpeakStop: vi.fn(),
 }));
 
 vi.mock("./ipc", () => ({
@@ -39,6 +41,8 @@ vi.mock("./ipc", () => ({
     voicePttStop: mocks.voicePttStop,
     voiceSettings: mocks.voiceSettings,
     voiceSetAsr: mocks.voiceSetAsr,
+    voiceSpeak: mocks.voiceSpeak,
+    voiceSpeakStop: mocks.voiceSpeakStop,
   },
 }));
 
@@ -133,7 +137,8 @@ async function go(hash: string) {
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.micStop.mockResolvedValue(true);
-  mocks.voiceSettings.mockResolvedValue({ asr: null, options: [] });
+  mocks.voiceSettings.mockResolvedValue({ asr: null, options: [], tts: null, ttsOptions: [] });
+  mocks.voiceSpeakStop.mockResolvedValue(true);
   window.location.hash = "";
   window.localStorage.clear();
   document.documentElement.lang = "";
@@ -315,6 +320,52 @@ describe("Ask HAMZA with a connected model", () => {
     expect(await screen.findByDisplayValue("Salom. Bugun nima rejalarim bor?")).toBeTruthy();
     expect(mocks.voicePttStop).toHaveBeenCalledWith(false);
     expect(mocks.chatSend).not.toHaveBeenCalled();
+  });
+
+  it("read-aloud: a finished reply is read automatically, the orb speaks with the audio, stop works", async () => {
+    connected();
+    mocks.capabilities.mockResolvedValue(ready);
+    window.localStorage.setItem("hamza.autoRead", "1");
+    mocks.voiceSettings.mockResolvedValue({
+      asr: null,
+      options: [],
+      tts: { provider: "gemini", model: "gemini-3.8-flash-tts" },
+      ttsOptions: [],
+    });
+    let emitChat: (e: unknown) => void = () => undefined;
+    let finish: (v: unknown) => void = () => undefined;
+    mocks.chatSend.mockImplementation((req: { runId: string }, onEvent: (e: unknown) => void) => {
+      emitChat = onEvent;
+      return new Promise((resolve) => {
+        finish = () => resolve({ runId: req.runId, outcome: "ok", errorCode: null });
+      });
+    });
+    let emitSpeech: (e: unknown) => void = () => undefined;
+    mocks.voiceSpeak.mockImplementation((_text: string, _local: boolean, onEvent: (e: unknown) => void) => {
+      emitSpeech = onEvent;
+      return Promise.resolve({ provider: "gemini", model: "gemini-3.8-flash-tts", audioMs: 2000, ttsMs: 800, truncated: false });
+    });
+    render(<App />);
+    await go("#/ask");
+    expect(await screen.findByLabelText(uz.readAloud.auto)).toBeTruthy();
+    const input = screen.getByLabelText(uz.composer.inputLabel);
+    fireEvent.change(input, { target: { value: "Salom" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    const runId = (mocks.chatSend.mock.calls[0]?.[0] as { runId: string }).runId;
+    await act(async () => {
+      emitChat({ event: "run_started", data: { runId, provider: "ollama", model: "qwen3:8b", local: true, taskId: 1 } });
+      emitChat({ event: "text_delta", data: { text: "Va alaykum assalom!" } });
+      emitChat({ event: "done", data: { stopReason: "end_turn" } });
+      finish(null);
+    });
+    await screen.findByRole("button", { name: uz.readAloud.stop });
+    expect(mocks.voiceSpeak).toHaveBeenCalledWith("Va alaykum assalom!", false, expect.any(Function));
+    await act(async () => emitSpeech({ event: "level", data: { level: 0.5, low: 0.4, mid: 0.3, high: 0.1 } }));
+    expect(screen.getByText(uz.orb.state.speaking)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: uz.readAloud.stop }));
+    expect(mocks.voiceSpeakStop).toHaveBeenCalled();
+    expect(await screen.findByRole("button", { name: uz.readAloud.read })).toBeTruthy();
+    expect(screen.getByText(uz.orb.state.idle)).toBeTruthy();
   });
 
   it("push-to-talk: local-only mode is passed on and the refusal is explained", async () => {

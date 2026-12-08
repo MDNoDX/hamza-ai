@@ -25,8 +25,8 @@ use crate::error::{ProviderError, ProviderErrorKind};
 use crate::provider::Provider;
 use crate::registry::{MaxTokensField, ProviderEntry};
 use crate::types::{
-    ApiKey, ChatEvent, ChatRequest, ChatStream, ContentPart, Role, StopReason, ToolCall,
-    ToolChoice, TranscribeRequest, Transcript, Usage,
+    ApiKey, ChatEvent, ChatRequest, ChatStream, ContentPart, Role, Speech, SpeechRequest,
+    StopReason, ToolCall, ToolChoice, TranscribeRequest, Transcript, Usage,
 };
 
 /// OpenAI-compatible adapter. Holds the key; `Debug` is not derived.
@@ -194,6 +194,64 @@ impl Provider for OpenAiCompatProvider {
         })
     }
 
+    /// Gemini speech generation (native `generateContent`, documented for `gemini-3.8-flash-tts`);
+    /// only for entries with the `gemini_native_speech` quirk.
+    async fn synthesize(&self, req: SpeechRequest) -> Result<Speech, ProviderError> {
+        let id = &self.entry.id;
+        if !self.entry.quirks.gemini_native_speech {
+            return Err(ProviderError::new(
+                ProviderErrorKind::InvalidRequest,
+                id.as_str(),
+                "this provider cannot generate speech",
+            ));
+        }
+        let root = self.entry.base_url.trim_end_matches('/');
+        let root = root.strip_suffix("/openai").unwrap_or(root);
+        let url = format!("{root}/models/{}:generateContent", req.model);
+        let mut rb = self.client.post(url).json(&speech_body(&req));
+        if let Some(key) = self.key.as_ref() {
+            let mut v =
+                reqwest::header::HeaderValue::from_str(key.expose().trim()).map_err(|_| {
+                    ProviderError::new(
+                        ProviderErrorKind::Auth,
+                        id.as_str(),
+                        "the API key contains characters that are not allowed in an HTTP header",
+                    )
+                })?;
+            v.set_sensitive(true);
+            rb = rb.header("x-goog-api-key", v);
+        }
+        let v: Value = send(rb, id, &self.entry.base_url, self.key.as_ref())
+            .await?
+            .json()
+            .await
+            .map_err(|_| bad_response(id, "speech response is not valid JSON"))?;
+        let data = v
+            .pointer("/candidates/0/content/parts")
+            .and_then(Value::as_array)
+            .and_then(|parts| {
+                parts.iter().find_map(|p| {
+                    p.get("inlineData")
+                        .or_else(|| p.get("inline_data"))
+                        .and_then(|d| d.get("data"))
+                        .and_then(Value::as_str)
+                })
+            })
+            .ok_or_else(|| bad_response(id, "speech response has no audio"))?;
+        use base64::Engine as _;
+        let bytes = base64::engine::general_purpose::STANDARD
+            .decode(data)
+            .map_err(|_| bad_response(id, "speech audio is not valid base64"))?;
+        let (samples, sample_rate) = decode_pcm16(&bytes, GEMINI_SPEECH_RATE)
+            .ok_or_else(|| bad_response(id, "speech audio is not 16-bit PCM"))?;
+        let usage = v.get("usageMetadata").map(gemini_usage).unwrap_or_default();
+        Ok(Speech {
+            samples,
+            sample_rate,
+            usage,
+        })
+    }
+
     async fn list_models(&self) -> Result<Vec<String>, ProviderError> {
         let Some(path) = self.entry.models_endpoint.as_deref() else {
             return Ok(Vec::new());
@@ -222,6 +280,73 @@ impl Provider for OpenAiCompatProvider {
             })
             .collect())
     }
+}
+
+/// Raw `audio/l16` from Gemini speech generation is 24 kHz mono.
+const GEMINI_SPEECH_RATE: u32 = 24_000;
+
+fn speech_body(req: &SpeechRequest) -> Value {
+    let mut body = json!({
+        "contents": [{"role": "user", "parts": [{"text": req.text}]}],
+        "generationConfig": {"responseModalities": ["AUDIO"]}
+    });
+    if let Some(voice) = &req.voice {
+        body["generationConfig"]["speechConfig"] =
+            json!({"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voice}}});
+    }
+    body
+}
+
+fn gemini_usage(u: &Value) -> Usage {
+    let n = |k: &str| u.get(k).and_then(Value::as_u64);
+    Usage {
+        input_tokens: n("promptTokenCount"),
+        output_tokens: n("candidatesTokenCount"),
+        cached_input_tokens: None,
+        cache_write_tokens: None,
+    }
+}
+
+/// A RIFF/WAVE 16-bit PCM file (any channel count → mono) or headerless 16-bit LE mono PCM
+/// at `raw_rate`.
+pub fn decode_pcm16(bytes: &[u8], raw_rate: u32) -> Option<(Vec<f32>, u32)> {
+    let to_f32 = |b: &[u8]| -> Vec<f32> {
+        b.as_chunks::<2>()
+            .0
+            .iter()
+            .map(|c| f32::from(i16::from_le_bytes(*c)) / 32768.0)
+            .collect()
+    };
+    if bytes.len() < 12 || &bytes[0..4] != b"RIFF" || &bytes[8..12] != b"WAVE" {
+        return Some((to_f32(bytes), raw_rate));
+    }
+    let mut pos = 12;
+    let mut fmt: Option<(u16, u16, u32, u16)> = None;
+    while pos + 8 <= bytes.len() {
+        let id = &bytes[pos..pos + 4];
+        let len = u32::from_le_bytes(bytes[pos + 4..pos + 8].try_into().ok()?) as usize;
+        let body = bytes.get(pos + 8..(pos + 8 + len).min(bytes.len()))?;
+        if id == b"fmt " && body.len() >= 16 {
+            let u16_at = |i: usize| u16::from_le_bytes([body[i], body[i + 1]]);
+            let rate = u32::from_le_bytes(body[4..8].try_into().ok()?);
+            fmt = Some((u16_at(0), u16_at(2), rate, u16_at(14)));
+        } else if id == b"data" {
+            let (format, channels, rate, bits) = fmt?;
+            // 1 = PCM, 0xFFFE = extensible (PCM subformat assumed at 16 bits).
+            if !(format == 1 || format == 0xFFFE) || bits != 16 || channels == 0 {
+                return None;
+            }
+            let all = to_f32(body);
+            let ch = usize::from(channels);
+            let mono = all
+                .chunks(ch)
+                .map(|f| f.iter().sum::<f32>() / f.len() as f32)
+                .collect();
+            return Some((mono, rate));
+        }
+        pos += 8 + len + (len & 1);
+    }
+    None
 }
 
 fn transcribe_body(req: &TranscribeRequest) -> Value {

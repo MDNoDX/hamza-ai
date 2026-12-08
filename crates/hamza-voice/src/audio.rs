@@ -41,13 +41,18 @@ impl Utterance {
 /// Resample to 16 kHz: box-filter average over each output step (anti-aliasing good enough
 /// for speech), then linear interpolation for fractional ratios.
 pub fn resample_to_asr(samples: &[f32], rate: u32) -> Vec<f32> {
-    if rate == 0 || samples.is_empty() {
+    resample(samples, rate, ASR_RATE)
+}
+
+/// Resample mono audio from `from` Hz to `to` Hz (see [`resample_to_asr`] for the method).
+pub fn resample(samples: &[f32], from: u32, to: u32) -> Vec<f32> {
+    if from == 0 || to == 0 || samples.is_empty() {
         return Vec::new();
     }
-    if rate == ASR_RATE {
+    if from == to {
         return samples.to_vec();
     }
-    let step = rate as f64 / ASR_RATE as f64;
+    let step = from as f64 / to as f64;
     let out_len = (samples.len() as f64 / step).floor() as usize;
     let half = (step / 2.0).max(0.5);
     (0..out_len)
@@ -124,6 +129,13 @@ mod tests {
         }
         assert!(resample_to_asr(&[], 48_000).is_empty());
         assert!(resample_to_asr(&[0.1], 0).is_empty());
+    }
+
+    #[test]
+    fn upsampling_tts_audio_to_the_device_rate_keeps_duration() {
+        let out = resample(&sine(440.0, 24_000, 1.0), 24_000, 48_000);
+        assert!((out.len() as i64 - 48_000).abs() <= 2);
+        assert!((rms(&out) - 0.3535).abs() < 0.02);
     }
 
     #[test]

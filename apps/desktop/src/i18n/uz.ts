@@ -255,6 +255,10 @@ export const uz = {
     no_speech: "Nutq eshitilmadi. Mikrofonga yaqinroq gapirib, qayta urinib koʻring.",
     asr_off: "Nutqni matnga aylantirish yoqilmagan. Sozlamalar → Ovoz boʻlimida modelni tanlang.",
     asr_cloud_blocked: "«Faqat lokal» rejimi yoqilgan, nutqni matnga aylantirish esa bulutda ishlaydi. Rejimni oʻchiring yoki matnni yozing.",
+    tts_off: "Ovozda oʻqish yoqilmagan. Sozlamalar → Ovoz boʻlimida modelni tanlang.",
+    tts_cloud_blocked: "«Faqat lokal» rejimi yoqilgan, ovozda oʻqish esa bulutda ishlaydi. Rejimni oʻchiring.",
+    speaker_unavailable: "Karnay (ovoz chiqarish qurilmasi) topilmadi.",
+    speaker_failed: "Ovoz chiqarish toʻxtab qoldi (qurilma uzilgan boʻlishi mumkin).",
     provider_auth: "Provayder kalitni qabul qilmadi. Sozlamalarda API kalitini tekshirib, qayta kiriting.",
     rate_limited: "Provayder soʻrovlarni vaqtincha cheklab qoʻydi. Birozdan soʻng qayta urinib koʻring.",
     network: "Tarmoqqa ulanib boʻlmadi. Internet aloqasini tekshirib, qayta urinib koʻring.",
@@ -546,6 +550,8 @@ export const uz = {
     trains: "Bepul tarifda provayder maʼlumotlardan oʻz mahsulotlarini yaxshilash uchun foydalanadi — maxfiy narsalarni gapirmang.",
     noKey: "Bu provayder uchun API kalit hali kiritilmagan (Provayderlar boʻlimi).",
     noOptions: "Audio qabul qiladigan model roʻyxatda yoʻq.",
+    ttsLabel: "Ovozda oʻqish (matndan nutq)",
+    ttsCloudNote: "Bulut: javob matni shu provayder serverlariga yuboriladi.",
   },
 
   talk: {
@@ -553,6 +559,13 @@ export const uz = {
     stop: "Tugatish",
     transcribing: "Matnga aylantirilmoqda…",
   },
+  readAloud: {
+    auto: "Javoblarni avtomatik oʻqish",
+    read: "Javobni ovozda oʻqish",
+    preparing: "Ovoz tayyorlanmoqda… (toʻxtatish)",
+    stop: "Oʻqishni toʻxtatish",
+  },
+
 
 
   usage: {

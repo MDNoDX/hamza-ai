@@ -294,7 +294,7 @@
       "locality": "cloud",
       "requires_key": true,
       "base_url_verified": true,
-      "quirks": { "strip_models_prefix": true },
+      "quirks": { "strip_models_prefix": true, "gemini_native_speech": true },
       "notes": "Free tier: prompts and responses are used to improve Google products (pricing page, 2026-12-08); do not send confidential data with a free key. Paid usage is not used to improve products. Per-model tool calling not documented on the models page; marked false until verified. Prices not verified: unknown.",
       "models": [
         {
@@ -365,6 +365,33 @@
           "quality_tier": 5,
           "speed_tier": 2,
           "task_classes": ["complex_reasoning", "vision", "audio"]
+        },
+        {
+          "id": "gemini-3.8-flash-tts",
+          "display_name": "Gemini 3.8 Flash TTS",
+          "input_modalities": ["text"],
+          "output_modalities": ["audio"],
+          "tool_calling": false,
+          "structured_output": false,
+          "streaming": false,
+          "reasoning": false,
+          "context_window": null,
+          "max_output_tokens": null,
+          "pricing": {
+            "input": 0.50,
+            "output": 9.00,
+            "cache_read": null,
+            "cache_write": null,
+            "tiered": true,
+            "source_url": "https://aistudio.google.com/docs/pricing",
+            "as_of": "2026-12-08",
+            "notes": "Paid tier: $0.50/1M text input, $9.00/1M audio output through 2026-12-31 ($1.00 / $18.00 from 2027-01-01). Free tier: free of charge, used to improve Google products."
+          },
+          "rate_limits": null,
+          "quality_tier": 3,
+          "speed_tier": 3,
+          "task_classes": [],
+          "notes": "Speech generation only (native generateContent, not the OpenAI-compatible endpoint). Speech-generation page (2026-12-08) lists Northern Uzbek and English among 130+ languages; returns 24 kHz mono 16-bit WAV on unary requests."
         }
       ]
     },

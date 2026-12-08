@@ -224,6 +224,10 @@ export const en: Messages = {
     no_speech: "No speech was heard. Speak closer to the microphone and try again.",
     asr_off: "Speech to text is not set up. Pick a model in Settings → Voice.",
     asr_cloud_blocked: "Local-only mode is on, but speech to text runs in the cloud. Turn the mode off or type instead.",
+    tts_off: "Read-aloud is not set up. Pick a model in Settings → Voice.",
+    tts_cloud_blocked: "Local-only mode is on, but read-aloud runs in the cloud. Turn the mode off.",
+    speaker_unavailable: "No speaker (output device) found.",
+    speaker_failed: "Playback stopped (the device may have been disconnected).",
     provider_auth: "The provider rejected the key. Check your API key in Settings and enter it again.",
     rate_limited: "The provider is temporarily limiting requests. Wait a moment and try again.",
     network: "Could not reach the network. Check your internet connection and try again.",
@@ -514,6 +518,8 @@ export const en: Messages = {
     trains: "On the free tier the provider uses data to improve its products — don't say anything confidential.",
     noKey: "No API key for this provider yet (Providers section).",
     noOptions: "No model that accepts audio is listed.",
+    ttsLabel: "Read aloud (text to speech)",
+    ttsCloudNote: "Cloud: the reply text is sent to this provider's servers.",
   },
 
   talk: {
@@ -521,6 +527,13 @@ export const en: Messages = {
     stop: "Done",
     transcribing: "Turning speech into text…",
   },
+  readAloud: {
+    auto: "Read replies aloud automatically",
+    read: "Read the reply aloud",
+    preparing: "Preparing audio… (stop)",
+    stop: "Stop reading",
+  },
+
 
 
 

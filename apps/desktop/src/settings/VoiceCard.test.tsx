@@ -24,15 +24,21 @@ const FLASH = {
 
 describe("VoiceCard", () => {
   it("is off by default, warns about cloud, training and a missing key, and saves the choice", async () => {
-    mocks.voiceSettings.mockResolvedValue({ asr: null, options: [FLASH] });
-    mocks.voiceSetAsr.mockResolvedValue({ asr: { provider: "gemini", model: "gemini-3.8-flash" }, options: [FLASH] });
+    mocks.voiceSettings.mockResolvedValue({ asr: null, options: [FLASH], tts: null, ttsOptions: [] });
+    mocks.voiceSetAsr.mockResolvedValue({
+      asr: { provider: "gemini", model: "gemini-3.8-flash" },
+      options: [FLASH],
+      tts: null,
+      ttsOptions: [],
+    });
     render(
       <I18nProvider>
         <VoiceCard />
       </I18nProvider>,
     );
-    const off = (await screen.findByLabelText(uz.voice.off)) as HTMLInputElement;
-    expect(off.checked).toBe(true);
+    const off = (await screen.findAllByLabelText(uz.voice.off)) as HTMLInputElement[];
+    expect(off.every((r) => r.checked)).toBe(true);
+    expect(screen.getByText(uz.voice.ttsLabel)).toBeTruthy();
     expect(screen.getByText(uz.voice.cloudNote)).toBeTruthy();
     expect(screen.getByText(uz.voice.trains)).toBeTruthy();
     expect(screen.getByText(uz.voice.noKey)).toBeTruthy();

@@ -370,3 +370,119 @@ async fn transcription_errors_are_typed_and_never_leak_the_key() {
     assert_eq!(e.kind, ProviderErrorKind::Auth);
     assert!(!e.to_string().contains(KEY));
 }
+
+fn wav16(rate: u32, samples: &[i16]) -> Vec<u8> {
+    let data_len = (samples.len() * 2) as u32;
+    let mut w = Vec::new();
+    w.extend_from_slice(b"RIFF");
+    w.extend_from_slice(&(36 + data_len).to_le_bytes());
+    w.extend_from_slice(b"WAVEfmt ");
+    w.extend_from_slice(&16u32.to_le_bytes());
+    w.extend_from_slice(&1u16.to_le_bytes());
+    w.extend_from_slice(&1u16.to_le_bytes());
+    w.extend_from_slice(&rate.to_le_bytes());
+    w.extend_from_slice(&(rate * 2).to_le_bytes());
+    w.extend_from_slice(&2u16.to_le_bytes());
+    w.extend_from_slice(&16u16.to_le_bytes());
+    w.extend_from_slice(b"data");
+    w.extend_from_slice(&data_len.to_le_bytes());
+    for s in samples {
+        w.extend_from_slice(&s.to_le_bytes());
+    }
+    w
+}
+
+/// The registry's Gemini entry (with the native-speech quirk) pointed at the mock server.
+fn gemini_speech_provider(server: &MockServer) -> std::sync::Arc<dyn hamza_providers::Provider> {
+    provider_at(
+        "gemini",
+        &format!("{}/v1beta/openai", server.uri()),
+        Some(KEY),
+    )
+}
+
+#[tokio::test]
+async fn gemini_speech_uses_the_native_endpoint_and_decodes_wav() {
+    use base64::Engine as _;
+    use hamza_providers::SpeechRequest;
+    use wiremock::matchers::header;
+    let server = MockServer::start().await;
+    let audio =
+        base64::engine::general_purpose::STANDARD.encode(wav16(24_000, &[0, 16384, -16384, 0]));
+    Mock::given(method("POST"))
+        .and(path("/v1beta/models/gemini-3.8-flash-tts:generateContent"))
+        .and(header("x-goog-api-key", KEY))
+        .and(body_partial_json(json!({
+            "contents": [{"role": "user", "parts": [{"text": "Salom!"}]}],
+            "generationConfig": {
+                "responseModalities": ["AUDIO"],
+                "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": "Kore"}}}
+            }
+        })))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "candidates": [{"content": {"parts": [{"inlineData": {"mimeType": "audio/wav", "data": audio}}]}}],
+            "usageMetadata": {"promptTokenCount": 3, "candidatesTokenCount": 25}
+        })))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let p = gemini_speech_provider(&server);
+    let s = p
+        .synthesize(SpeechRequest {
+            model: "gemini-3.8-flash-tts".into(),
+            text: "Salom!".into(),
+            voice: Some("Kore".into()),
+        })
+        .await
+        .unwrap();
+    assert_eq!(s.sample_rate, 24_000);
+    assert_eq!(s.samples, vec![0.0, 0.5, -0.5, 0.0]);
+    assert_eq!(s.usage.output_tokens, Some(25));
+}
+
+#[tokio::test]
+async fn speech_is_refused_without_the_quirk_and_errors_hide_the_key() {
+    use hamza_providers::SpeechRequest;
+    let server = MockServer::start().await;
+    let req = || SpeechRequest {
+        model: "m".into(),
+        text: "x".into(),
+        voice: None,
+    };
+    let plain = provider_at("groq", &server.uri(), Some(KEY));
+    assert_eq!(
+        plain.synthesize(req()).await.unwrap_err().kind,
+        ProviderErrorKind::InvalidRequest
+    );
+
+    Mock::given(method("POST"))
+        .respond_with(ResponseTemplate::new(403).set_body_string(format!("denied {KEY}")))
+        .mount(&server)
+        .await;
+    let e = gemini_speech_provider(&server)
+        .synthesize(req())
+        .await
+        .unwrap_err();
+    assert_eq!(e.kind, ProviderErrorKind::Auth);
+    assert!(!e.to_string().contains(KEY));
+}
+
+#[test]
+fn pcm16_decoder_handles_raw_stereo_and_rejects_non_pcm() {
+    use hamza_providers::adapters::openai_compat::decode_pcm16;
+    // Headerless audio/l16.
+    let raw: Vec<u8> = [16384i16, -16384]
+        .iter()
+        .flat_map(|s| s.to_le_bytes())
+        .collect();
+    assert_eq!(decode_pcm16(&raw, 24_000), Some((vec![0.5, -0.5], 24_000)));
+    // Stereo WAV is mixed to mono.
+    let mut stereo = wav16(48_000, &[16384, 0, -16384, -16384]);
+    stereo[22] = 2; // channels
+    let (mono, rate) = decode_pcm16(&stereo, 24_000).unwrap();
+    assert_eq!((mono, rate), (vec![0.25, -0.5], 48_000));
+    // 8-bit WAV is not accepted.
+    let mut eight = wav16(8_000, &[0, 0]);
+    eight[34] = 8;
+    assert_eq!(decode_pcm16(&eight, 24_000), None);
+}

@@ -11,6 +11,7 @@ import { deriveOrbState } from "../orb/orbState";
 import type { CapabilityView } from "../ipc";
 import { hrefFor } from "../router";
 import { useMic } from "../voice/mic";
+import { useSpeech } from "../voice/speech";
 import { countStatuses, groupByPlannedPhase, presentChain, presentStatus } from "../status";
 
 export function HomePage() {
@@ -35,6 +36,7 @@ function Hero({ state }: { state: CoreState }) {
   const { time, seconds } = formatClock(now, intlLocale);
   const { ask } = useAskSession();
   const mic = useMic();
+  const speech = useSpeech();
   return (
     <section className="hero" aria-labelledby="hero-greeting">
       <div className="hero__clock">
@@ -51,7 +53,7 @@ function Hero({ state }: { state: CoreState }) {
         <p className="hero__zone">{t("clock.zoneSource", { zone: timeZoneLabel(now, intlLocale) })}</p>
       </div>
       <div className="hero__voice">
-        <Orb state={deriveOrbState(ask, mic.status.kind === "on")} quality="high" className="hero__orb" />
+        <Orb state={deriveOrbState(ask, mic.status.kind === "on", speech.status.kind === "playing")} quality="high" className="hero__orb" />
         {state.kind === "ready" && <MicControl capabilities={state.capabilities} />}
       </div>
       <dl className="hero__facts" aria-label={t("home.hero.facts")}>

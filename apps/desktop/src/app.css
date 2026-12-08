@@ -1432,3 +1432,10 @@ textarea:focus-visible,
 .talk__msg[role="alert"] {
   color: var(--hz-color-warning);
 }
+.read-aloud {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--hz-space-2);
+  margin-bottom: var(--hz-space-2);
+}

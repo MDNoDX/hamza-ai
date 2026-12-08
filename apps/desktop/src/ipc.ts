@@ -6,8 +6,8 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 import type {
   AppInfo,
-  AsrChoiceView,
-  AsrOptionView,
+  VoiceChoiceView,
+  VoiceModelView,
   AuditSummary,
   CapabilityView,
   ChatEventView,
@@ -18,6 +18,8 @@ import type {
   MicEventView,
   MicInfoView,
   ProviderTestResult,
+  SpeakView,
+  SpeechEventView,
   ProviderView,
   TaskView,
   TranscriptView,
@@ -27,8 +29,8 @@ import type {
 
 export type {
   AppInfo,
-  AsrChoiceView,
-  AsrOptionView,
+  VoiceChoiceView,
+  VoiceModelView,
   AuditSummary,
   CapabilityView,
   ChatEventView,
@@ -39,6 +41,8 @@ export type {
   MicEventView,
   MicInfoView,
   ProviderTestResult,
+  SpeakView,
+  SpeechEventView,
   ProviderView,
   TaskView,
   TranscriptView,
@@ -89,6 +93,13 @@ function micStart(onEvent: (event: MicEventView) => void): Promise<MicInfoView> 
   return call<MicInfoView>("mic_start", { onLevel: channel });
 }
 
+/** Read text aloud with the chosen model; playback events arrive on `onEvent`. */
+function voiceSpeak(text: string, localOnly: boolean, onEvent: (event: SpeechEventView) => void): Promise<SpeakView> {
+  const channel = new Channel<SpeechEventView>();
+  channel.onmessage = onEvent;
+  return call<SpeakView>("voice_speak", { text, localOnly, onEvent: channel });
+}
+
 export const ipc = {
   appInfo: () => call<AppInfo>("app_info"),
   capabilities: () => call<CapabilityView[]>("capabilities"),
@@ -111,11 +122,15 @@ export const ipc = {
   micStop: () => call<boolean>("mic_stop"),
   voiceSettings: () => call<VoiceSettingsView>("voice_settings"),
   /** `null` turns speech-to-text off. */
-  voiceSetAsr: (choice: AsrChoiceView | null) => call<VoiceSettingsView>("voice_set_asr", { choice }),
+  voiceSetAsr: (choice: VoiceChoiceView | null) => call<VoiceSettingsView>("voice_set_asr", { choice }),
   /** Push-to-talk pressed: the open mic starts keeping this clip in memory. */
   voicePttStart: () => call<null>("voice_ptt_start"),
   /** Push-to-talk released: the clip is turned into text by the chosen model. */
   voicePttStop: (localOnly: boolean) => call<TranscriptView>("voice_ptt_stop", { localOnly }),
+  /** `null` turns read-aloud off. */
+  voiceSetTts: (choice: VoiceChoiceView | null) => call<VoiceSettingsView>("voice_set_tts", { choice }),
+  voiceSpeak,
+  voiceSpeakStop: () => call<boolean>("voice_speak_stop"),
   grantRevoke: (grantId: number) => call<null>("grant_revoke", { grantId }),
   /** Opens the built-in provider's official API-key page in the default browser (URL from the core registry). */
   providerOpenKeyPage: (providerId: string) => call<null>("provider_open_key_page", { providerId }),

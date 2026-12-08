@@ -8,12 +8,16 @@ use std::time::{Duration, Instant};
 use hamza_audit::{AuditDecision, AuditEntry};
 use hamza_policy::RiskLevel;
 use hamza_providers::registry::{Locality, Modality};
-use hamza_providers::{TranscribeRequest, Usage, estimate_cost};
-use hamza_voice::{CpalMic, MicEvent, MicSession, MicSource, encode_wav, resample_to_asr};
+use hamza_providers::registry::{ModelEntry, ProviderEntry};
+use hamza_providers::{SpeechRequest, TranscribeRequest, Usage, estimate_cost};
+use hamza_voice::{
+    AudioOut, CpalMic, CpalOut, MicEvent, MicSession, MicSource, Playback, PlaybackEvent,
+    encode_wav, resample_to_asr,
+};
 
 use crate::ipc::{
-    AsrChoiceView, AsrOptionView, BudgetStateView, MicEventView, MicInfoView, TranscriptView,
-    VoiceSettingsView,
+    BudgetStateView, MicEventView, MicInfoView, SpeakView, SpeechEventView, TranscriptView,
+    VoiceChoiceView, VoiceModelView, VoiceSettingsView,
 };
 use crate::ledger::{self, LedgerEntry};
 use crate::{AppCore, CoreError};
@@ -30,6 +34,13 @@ keep English words, names and code identifiers as spoken. Output only the transc
 comments, labels or translation. If there is no speech, output nothing.";
 
 pub type MicSink = Arc<dyn Fn(MicEventView) + Send + Sync>;
+pub type SpeechSink = Arc<dyn Fn(SpeechEventView) + Send + Sync>;
+
+const TTS_SETTING: &str = "voice.tts";
+const TTS_CAPABILITY: &str = "voice.tts";
+const TTS_TIMEOUT: Duration = Duration::from_secs(60);
+/// Read-aloud limit per reply (characters after cleanup); longer replies are cut at a sentence.
+const MAX_SPEAK_CHARS: usize = 1500;
 
 const MIC_CAPABILITY: &str = "voice.mic";
 
@@ -41,6 +52,8 @@ struct Running {
 pub(crate) struct VoiceState {
     source: Mutex<Arc<dyn MicSource>>,
     mic: Mutex<Option<Running>>,
+    out: Mutex<Arc<dyn AudioOut>>,
+    playing: Mutex<Option<Box<dyn Playback>>>,
 }
 
 impl Default for VoiceState {
@@ -48,8 +61,82 @@ impl Default for VoiceState {
         Self {
             source: Mutex::new(Arc::new(CpalMic)),
             mic: Mutex::new(None),
+            out: Mutex::new(Arc::new(CpalOut)),
+            playing: Mutex::new(None),
         }
     }
+}
+
+fn model_view(p: &ProviderEntry, m: &ModelEntry, key_present: bool) -> VoiceModelView {
+    VoiceModelView {
+        provider: p.id.clone(),
+        provider_name: p.display_name.clone(),
+        model: m.id.clone(),
+        model_name: m.display_name.clone(),
+        cloud: p.locality == Locality::Cloud,
+        key_present,
+        may_train_on_data: p.free_tier.as_ref().and_then(|f| f.may_train_on_data),
+    }
+}
+
+/// Text fit for reading aloud: code blocks, links and markdown marks removed; cut at
+/// `MAX_SPEAK_CHARS`, at a sentence end when there is one. Returns (text, truncated).
+pub(crate) fn speakable(text: &str) -> (String, bool) {
+    let mut out = String::new();
+    let mut in_code = false;
+    for line in text.lines() {
+        if line.trim_start().starts_with("```") {
+            in_code = !in_code;
+            continue;
+        }
+        if in_code {
+            continue;
+        }
+        let line = line.trim_start_matches(['#', '>', ' ']);
+        let line = line
+            .strip_prefix("- ")
+            .or_else(|| line.strip_prefix("* "))
+            .unwrap_or(line);
+        let mut l = String::new();
+        let mut rest = line;
+        // [label](url) -> label
+        while let Some(start) = rest.find('[') {
+            l.push_str(&rest[..start]);
+            let after = &rest[start + 1..];
+            match (after.find("]("), after.find(')')) {
+                (Some(mid), Some(end)) if mid < end => {
+                    l.push_str(&after[..mid]);
+                    rest = &after[end + 1..];
+                }
+                _ => {
+                    l.push('[');
+                    rest = after;
+                }
+            }
+        }
+        l.push_str(rest);
+        let l: String = l
+            .chars()
+            .filter(|c| !matches!(c, '*' | '`' | '_' | '|'))
+            .collect();
+        let l = l.trim();
+        if !l.is_empty() {
+            if !out.is_empty() {
+                out.push(' ');
+            }
+            out.push_str(l);
+        }
+    }
+    if out.chars().count() <= MAX_SPEAK_CHARS {
+        return (out, false);
+    }
+    let cut: String = out.chars().take(MAX_SPEAK_CHARS).collect();
+    let end = cut
+        .rfind(['.', '!', '?'])
+        .filter(|&i| i > MAX_SPEAK_CHARS / 2)
+        .map(|i| i + 1)
+        .unwrap_or(cut.len());
+    (cut[..end].trim().to_string(), true)
 }
 
 impl AppCore {
@@ -148,49 +235,260 @@ impl AppCore {
             .map_err(|_| CoreError::coded("internal", "voice state poisoned"))
     }
 
-    /// Speech-to-text models the registry knows (audio input) and the owner's choice.
-    pub fn voice_settings(&self) -> Result<VoiceSettingsView, CoreError> {
-        let options = self
-            .providers
+    fn voice_models(&self, pick: impl Fn(&ModelEntry) -> bool) -> Vec<VoiceModelView> {
+        self.providers
             .with_registry(|r| {
                 r.providers()
                     .iter()
-                    .flat_map(|p| {
-                        p.models
-                            .iter()
-                            .filter(|m| m.input_modalities.contains(&Modality::Audio))
-                            .map(move |m| (p, m))
-                    })
-                    .map(|(p, m)| AsrOptionView {
-                        provider: p.id.clone(),
-                        provider_name: p.display_name.clone(),
-                        model: m.id.clone(),
-                        model_name: m.display_name.clone(),
-                        cloud: p.locality == Locality::Cloud,
-                        key_present: !p.requires_key
-                            || self.providers.key_present(&p.id, &*self.secrets),
-                        may_train_on_data: p.free_tier.as_ref().and_then(|f| f.may_train_on_data),
+                    .flat_map(|p| p.models.iter().filter(|m| pick(m)).map(move |m| (p, m)))
+                    .map(|(p, m)| {
+                        let key =
+                            !p.requires_key || self.providers.key_present(&p.id, &*self.secrets);
+                        model_view(p, m, key)
                     })
                     .collect::<Vec<_>>()
             })
-            .unwrap_or_default();
-        let asr = self
+            .unwrap_or_default()
+    }
+
+    fn voice_choice(
+        &self,
+        key: &str,
+        options: &[VoiceModelView],
+    ) -> Result<Option<VoiceChoiceView>, CoreError> {
+        Ok(self
             .db()?
-            .get_setting(ASR_SETTING)?
-            .and_then(|v| serde_json::from_str::<Option<AsrChoiceView>>(&v).ok())
+            .get_setting(key)?
+            .and_then(|v| serde_json::from_str::<Option<VoiceChoiceView>>(&v).ok())
             .flatten()
             .filter(|c| {
                 options
                     .iter()
                     .any(|o| o.provider == c.provider && o.model == c.model)
-            });
-        Ok(VoiceSettingsView { asr, options })
+            }))
+    }
+
+    /// Voice models the registry knows (audio in = speech-to-text, audio out = text-to-speech)
+    /// and the owner's choices.
+    pub fn voice_settings(&self) -> Result<VoiceSettingsView, CoreError> {
+        let options = self.voice_models(|m| m.input_modalities.contains(&Modality::Audio));
+        let tts_options = self.voice_models(|m| m.output_modalities.contains(&Modality::Audio));
+        Ok(VoiceSettingsView {
+            asr: self.voice_choice(ASR_SETTING, &options)?,
+            tts: self.voice_choice(TTS_SETTING, &tts_options)?,
+            options,
+            tts_options,
+        })
+    }
+
+    /// Pick the text-to-speech model (`None` = off). Only audio-output registry models.
+    pub fn voice_set_tts(
+        &self,
+        choice: Option<VoiceChoiceView>,
+    ) -> Result<VoiceSettingsView, CoreError> {
+        if let Some(c) = &choice {
+            let known = self
+                .voice_settings()?
+                .tts_options
+                .iter()
+                .any(|o| o.provider == c.provider && o.model == c.model);
+            if !known {
+                return Err(CoreError::coded(
+                    "invalid_request",
+                    "this model cannot generate speech",
+                ));
+            }
+        }
+        let json = serde_json::to_string(&choice)
+            .map_err(|e| CoreError::coded("internal", e.to_string()))?;
+        self.db()?.set_setting(TTS_SETTING, &json)?;
+        let (target, outcome) = match &choice {
+            Some(c) => (
+                format!("{}/{}", c.provider, c.model),
+                "read-aloud on; reply text goes to this provider",
+            ),
+            None => ("off".to_string(), "read-aloud off"),
+        };
+        self.audit_settings_change(TTS_CAPABILITY, &target, outcome);
+        self.voice_settings()
+    }
+
+    /// Checks shared by speech-to-text and read-aloud before anything leaves the Mac.
+    fn voice_model_ready(
+        &self,
+        choice: &VoiceChoiceView,
+        options: &[VoiceModelView],
+        local_only: bool,
+        off_code: &'static str,
+    ) -> Result<(), CoreError> {
+        let option = options
+            .iter()
+            .find(|o| o.provider == choice.provider && o.model == choice.model)
+            .ok_or_else(|| CoreError::coded(off_code, "this voice feature is not set up"))?;
+        if option.cloud && local_only {
+            return Err(CoreError::coded(
+                if off_code == "asr_off" {
+                    "asr_cloud_blocked"
+                } else {
+                    "tts_cloud_blocked"
+                },
+                "local-only mode is on; this voice feature would use the cloud",
+            ));
+        }
+        let provider_settings = self.provider_settings()?;
+        if provider_settings
+            .get(&choice.provider)
+            .is_some_and(|s| !s.enabled)
+        {
+            return Err(CoreError::coded(
+                "provider_unavailable",
+                "the voice provider is turned off",
+            ));
+        }
+        let over_budget = self
+            .budgets(&provider_settings)?
+            .get(&choice.provider)
+            .is_some_and(|b| b.state == BudgetStateView::Exceeded);
+        if over_budget {
+            return Err(CoreError::coded(
+                "budget_exceeded",
+                "the monthly budget for this provider is used up",
+            ));
+        }
+        Ok(())
+    }
+
+    /// Read `text` aloud with the chosen model. Returns once playback has started; level,
+    /// end and failure events follow on `sink`. A reading already playing is stopped first.
+    pub async fn voice_speak(
+        &self,
+        text: &str,
+        local_only: bool,
+        sink: SpeechSink,
+    ) -> Result<SpeakView, CoreError> {
+        self.voice_speak_stop();
+        let (spoken, truncated) = speakable(text);
+        if spoken.is_empty() {
+            return Err(CoreError::coded("invalid_request", "nothing to read aloud"));
+        }
+        let settings = self.voice_settings()?;
+        let choice = settings
+            .tts
+            .clone()
+            .ok_or_else(|| CoreError::coded("tts_off", "read-aloud is not set up"))?;
+        self.voice_model_ready(&choice, &settings.tts_options, local_only, "tts_off")?;
+        let provider = self
+            .build_provider(&choice.provider)
+            .map_err(|e| CoreError::coded(e.code(), e.to_string()))?;
+        let started = Instant::now();
+        let result = tokio::time::timeout(
+            TTS_TIMEOUT,
+            provider.synthesize(SpeechRequest {
+                model: choice.model.clone(),
+                text: spoken.clone(),
+                voice: None,
+            }),
+        )
+        .await;
+        let tts_ms = started.elapsed().as_millis() as u64;
+        let result = match result {
+            Ok(r) => r.map_err(|e| CoreError::coded(e.code(), e.to_string())),
+            Err(_) => Err(CoreError::coded(
+                "timeout",
+                "speech generation took too long",
+            )),
+        };
+        let usage = result.as_ref().map(|s| s.usage).unwrap_or_default();
+        self.ledger_voice(
+            &choice,
+            "text_to_speech",
+            usage,
+            tts_ms,
+            result.as_ref().err(),
+        );
+        let speech = result?;
+        let audio_ms = if speech.sample_rate == 0 {
+            0
+        } else {
+            speech.samples.len() as u64 * 1000 / u64::from(speech.sample_rate)
+        };
+        let out = self
+            .voice
+            .out
+            .lock()
+            .map_err(|_| CoreError::coded("internal", "voice state poisoned"))?
+            .clone();
+        let on_event = Box::new(move |e: PlaybackEvent| {
+            sink(match e {
+                PlaybackEvent::Level(l) => SpeechEventView::Level {
+                    level: l.level,
+                    low: l.low,
+                    mid: l.mid,
+                    high: l.high,
+                },
+                PlaybackEvent::Finished { interrupted } => {
+                    SpeechEventView::Finished { interrupted }
+                }
+                PlaybackEvent::Failed(_) => SpeechEventView::Failed {
+                    code: "speaker_failed".into(),
+                },
+            })
+        });
+        let playback = out
+            .play(speech.samples, speech.sample_rate, on_event)
+            .map_err(|e| {
+                let code = match e {
+                    hamza_voice::VoiceError::NoOutputDevice => "speaker_unavailable",
+                    _ => "speaker_failed",
+                };
+                CoreError::coded(code, e.to_string())
+            })?;
+        if let Ok(mut p) = self.voice.playing.lock() {
+            *p = Some(playback);
+        }
+        self.audit_voice(
+            TTS_CAPABILITY,
+            &choice,
+            &format!(
+                "read aloud {} characters as {:.1} s of audio (generated in {tts_ms} ms)",
+                spoken.chars().count(),
+                audio_ms as f64 / 1000.0
+            ),
+        );
+        Ok(SpeakView {
+            provider: choice.provider,
+            model: choice.model,
+            audio_ms,
+            tts_ms,
+            truncated,
+        })
+    }
+
+    /// Stop reading aloud (barge-in by button). Returns whether something was playing.
+    pub fn voice_speak_stop(&self) -> bool {
+        let playing = self.voice.playing.lock().ok().and_then(|mut p| p.take());
+        match playing {
+            Some(p) => {
+                p.stop();
+                drop(p);
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// Tests only: replace the speaker with a fake.
+    #[doc(hidden)]
+    pub fn set_audio_out(&self, out: Arc<dyn AudioOut>) {
+        if let Ok(mut o) = self.voice.out.lock() {
+            *o = out;
+        }
     }
 
     /// Pick the speech-to-text model (`None` = off). Only audio-capable registry models.
     pub fn voice_set_asr(
         &self,
-        choice: Option<AsrChoiceView>,
+        choice: Option<VoiceChoiceView>,
     ) -> Result<VoiceSettingsView, CoreError> {
         if let Some(c) = &choice {
             let known = self
@@ -246,39 +544,9 @@ impl AppCore {
         let settings = self.voice_settings()?;
         let choice = settings
             .asr
+            .clone()
             .ok_or_else(|| CoreError::coded("asr_off", "speech-to-text is not set up"))?;
-        let option = settings
-            .options
-            .iter()
-            .find(|o| o.provider == choice.provider && o.model == choice.model)
-            .cloned()
-            .ok_or_else(|| CoreError::coded("asr_off", "speech-to-text is not set up"))?;
-        if option.cloud && local_only {
-            return Err(CoreError::coded(
-                "asr_cloud_blocked",
-                "local-only mode is on; speech-to-text would use the cloud",
-            ));
-        }
-        let provider_settings = self.provider_settings()?;
-        if provider_settings
-            .get(&choice.provider)
-            .is_some_and(|s| !s.enabled)
-        {
-            return Err(CoreError::coded(
-                "provider_unavailable",
-                "the speech-to-text provider is turned off",
-            ));
-        }
-        let over_budget = self
-            .budgets(&provider_settings)?
-            .get(&choice.provider)
-            .is_some_and(|b| b.state == BudgetStateView::Exceeded);
-        if over_budget {
-            return Err(CoreError::coded(
-                "budget_exceeded",
-                "the monthly budget for this provider is used up",
-            ));
-        }
+        self.voice_model_ready(&choice, &settings.options, local_only, "asr_off")?;
         let provider = self
             .build_provider(&choice.provider)
             .map_err(|e| CoreError::coded(e.code(), e.to_string()))?;
@@ -301,9 +569,16 @@ impl AppCore {
             Err(_) => Err(CoreError::coded("timeout", "speech-to-text took too long")),
         };
         let usage = result.as_ref().map(|t| t.usage).unwrap_or_default();
-        self.ledger_asr(&choice, usage, asr_ms, result.as_ref().err());
+        self.ledger_voice(
+            &choice,
+            "speech_to_text",
+            usage,
+            asr_ms,
+            result.as_ref().err(),
+        );
         let text = result?.text;
-        self.audit_asr(
+        self.audit_voice(
+            ASR_CAPABILITY,
             &choice,
             &format!(
                 "transcribed {:.1} s of speech in {asr_ms} ms ({} characters)",
@@ -321,9 +596,10 @@ impl AppCore {
         })
     }
 
-    fn ledger_asr(
+    fn ledger_voice(
         &self,
-        choice: &AsrChoiceView,
+        choice: &VoiceChoiceView,
+        task_class: &str,
         usage: Usage,
         duration_ms: u64,
         error: Option<&CoreError>,
@@ -338,7 +614,7 @@ impl AppCore {
             task_id: None,
             provider: choice.provider.clone(),
             model: choice.model.clone(),
-            task_class: "speech_to_text".into(),
+            task_class: task_class.into(),
             usage,
             cost_usd_micros: cost.as_ref().map(|c| c.usd_micros),
             pricing_source: cost.map(|c| c.pricing_source),
@@ -356,16 +632,21 @@ impl AppCore {
             eprintln!("hamza: usage ledger write failed: {e}");
         }
         if let Some(e) = error {
-            self.audit_asr(choice, &format!("speech-to-text failed: {}", e.code()));
+            let cap = if task_class == "text_to_speech" {
+                TTS_CAPABILITY
+            } else {
+                ASR_CAPABILITY
+            };
+            self.audit_voice(cap, choice, &format!("{task_class} failed: {}", e.code()));
         }
     }
 
-    fn audit_asr(&self, choice: &AsrChoiceView, outcome: &str) {
+    fn audit_voice(&self, capability: &str, choice: &VoiceChoiceView, outcome: &str) {
         let entry = AuditEntry {
             ts: hamza_db::now_unix(),
             task_id: None,
             actor: "user".into(),
-            capability: ASR_CAPABILITY.into(),
+            capability: capability.into(),
             targets: vec![format!("{}/{}", choice.provider, choice.model)],
             risk: RiskLevel::Low.as_str().into(),
             decision: AuditDecision::Approved,
@@ -401,6 +682,7 @@ impl AppCore {
 mod tests {
     use std::sync::Mutex as StdMutex;
 
+    use crate::ipc::SpeechEventView;
     use hamza_voice::{Level, MicInfo, Utterance, VoiceError};
 
     use super::*;
@@ -547,6 +829,7 @@ mod tests {
     /// Records what it was asked and answers with a fixed transcript.
     struct FakeAsr {
         seen: StdMutex<Vec<TranscribeRequest>>,
+        spoken: StdMutex<Vec<String>>,
     }
     #[async_trait::async_trait]
     impl hamza_providers::Provider for FakeAsr {
@@ -572,6 +855,48 @@ mod tests {
                 usage: Usage::default(),
             })
         }
+        async fn synthesize(
+            &self,
+            req: SpeechRequest,
+        ) -> Result<hamza_providers::Speech, hamza_providers::ProviderError> {
+            self.spoken.lock().unwrap().push(req.text);
+            Ok(hamza_providers::Speech {
+                samples: vec![0.2; 12_000],
+                sample_rate: 24_000,
+                usage: Usage::default(),
+            })
+        }
+    }
+
+    /// Plays nothing; reports a level and the end at once.
+    struct FakeOut {
+        played: StdMutex<Vec<(usize, u32)>>,
+    }
+    struct FakePlayback;
+    impl Playback for FakePlayback {
+        fn stop(&self) {}
+    }
+    impl AudioOut for FakeOut {
+        fn play(
+            &self,
+            samples: Vec<f32>,
+            sample_rate: u32,
+            mut on_event: Box<dyn FnMut(PlaybackEvent) + Send>,
+        ) -> Result<Box<dyn Playback>, VoiceError> {
+            self.played
+                .lock()
+                .unwrap()
+                .push((samples.len(), sample_rate));
+            on_event(PlaybackEvent::Level(Level {
+                level: 0.6,
+                low: 0.5,
+                mid: 0.4,
+                high: 0.1,
+                silent_input: false,
+            }));
+            on_event(PlaybackEvent::Finished { interrupted: false });
+            Ok(Box::new(FakePlayback))
+        }
     }
 
     fn speech(seconds: f32) -> Utterance {
@@ -594,6 +919,7 @@ mod tests {
         core.mic_start(sink).unwrap();
         let asr = Arc::new(FakeAsr {
             seen: StdMutex::new(vec![]),
+            spoken: StdMutex::new(vec![]),
         });
         core.providers
             .install_test_provider("gemini", asr.clone(), &[]);
@@ -603,7 +929,7 @@ mod tests {
     const FLASH: &str = "gemini-3.8-flash";
 
     fn choose_flash(core: &AppCore) {
-        core.voice_set_asr(Some(AsrChoiceView {
+        core.voice_set_asr(Some(VoiceChoiceView {
             provider: "gemini".into(),
             model: FLASH.into(),
         }))
@@ -624,7 +950,7 @@ mod tests {
         assert_eq!(flash.may_train_on_data, Some(true));
         assert!(s.options.iter().all(|o| o.model != "gpt-oss-120b"));
 
-        let bad = core.voice_set_asr(Some(AsrChoiceView {
+        let bad = core.voice_set_asr(Some(VoiceChoiceView {
             provider: "sambanova".into(),
             model: "gpt-oss-120b".into(),
         }));
@@ -721,5 +1047,100 @@ mod tests {
             "no_speech"
         );
         assert!(asr.seen.lock().unwrap().is_empty() && asr2.seen.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn replies_are_cleaned_and_cut_before_reading_aloud() {
+        let (t, cut) = speakable(
+            "## Natija\n**Bugun** havo `issiq`.\n```rust\nfn main() {}\n```\n- [Manba](https://x.uz) bor.",
+        );
+        assert_eq!(t, "Natija Bugun havo issiq. Manba bor.");
+        assert!(!cut);
+        let long = "Bu gap. ".repeat(400);
+        let (t, cut) = speakable(&long);
+        assert!(cut && t.ends_with('.') && t.chars().count() <= MAX_SPEAK_CHARS);
+        assert_eq!(speakable("```\nonly code\n```").0, "");
+    }
+
+    #[tokio::test]
+    async fn read_aloud_is_opt_in_and_plays_with_levels() {
+        let (_dir, core) = open_core();
+        let fake = with_clip(&core, speech(1.0));
+        let out = Arc::new(FakeOut {
+            played: StdMutex::new(vec![]),
+        });
+        core.set_audio_out(out.clone());
+        let events = Arc::new(StdMutex::new(Vec::new()));
+        let ev = events.clone();
+        let sink: SpeechSink = Arc::new(move |e| ev.lock().unwrap().push(e));
+
+        let s = core.voice_settings().unwrap();
+        assert_eq!(s.tts, None);
+        assert!(
+            s.tts_options
+                .iter()
+                .any(|o| o.model == "gemini-3.8-flash-tts")
+        );
+        assert!(s.options.iter().all(|o| o.model != "gemini-3.8-flash-tts"));
+        assert_eq!(
+            core.voice_speak("Salom", false, sink.clone())
+                .await
+                .unwrap_err()
+                .code(),
+            "tts_off"
+        );
+        assert_eq!(
+            core.voice_set_tts(Some(VoiceChoiceView {
+                provider: "gemini".into(),
+                model: FLASH.into(),
+            }))
+            .unwrap_err()
+            .code(),
+            "invalid_request",
+            "a text model cannot speak"
+        );
+        core.voice_set_tts(Some(VoiceChoiceView {
+            provider: "gemini".into(),
+            model: "gemini-3.8-flash-tts".into(),
+        }))
+        .unwrap();
+        assert_eq!(
+            core.voice_speak("Salom", true, sink.clone())
+                .await
+                .unwrap_err()
+                .code(),
+            "tts_cloud_blocked"
+        );
+        assert!(fake.spoken.lock().unwrap().is_empty());
+
+        let r = core
+            .voice_speak("**Salom**, men Hamza.", false, sink)
+            .await
+            .unwrap();
+        assert_eq!(r.audio_ms, 500);
+        assert_eq!(
+            fake.spoken.lock().unwrap().as_slice(),
+            ["Salom, men Hamza."]
+        );
+        assert_eq!(out.played.lock().unwrap().as_slice(), [(12_000, 24_000)]);
+        let ev = events.lock().unwrap();
+        assert!(matches!(ev[0], SpeechEventView::Level { level, .. } if level == 0.6));
+        assert_eq!(ev[1], SpeechEventView::Finished { interrupted: false });
+        drop(ev);
+        assert!(core.voice_speak_stop());
+        assert!(!core.voice_speak_stop());
+        assert_eq!(
+            core.usage_recent(5).unwrap()[0].task_class,
+            "text_to_speech"
+        );
+        let audit = core.audit_summary(30).unwrap().recent;
+        let row = audit
+            .iter()
+            .find(|r| r.capability == TTS_CAPABILITY && r.outcome.starts_with("read aloud"))
+            .unwrap();
+        assert!(
+            !row.outcome.contains("Salom"),
+            "the spoken text is not written to the audit log"
+        );
     }
 }

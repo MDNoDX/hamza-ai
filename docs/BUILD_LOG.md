@@ -153,3 +153,13 @@
 - Tests: Rust 320 passed (voice 11, adapter transcription 2 wiremock, core ASR 3), clippy clean,
   vitest 102/102, cargo-deny licenses ok, npm license gate ok. Not tested: real mic, real key (K25).
 
+## 2026-12-08 — Phase 5 read-aloud (TTS)
+- Registry: `gemini-3.8-flash-tts` (speech-generation page lists Northern Uzbek; free tier free of
+  charge and used to improve Google products; paid $0.50/$9.00 per 1M until 2026-12-31) and quirk
+  `gemini_native_speech`. Router ignores it (text output required).
+- Provider `synthesize` + PCM16 WAV/L16 decoder; `hamza-voice` playback (resample to the device
+  rate, level stream, stop within one buffer); core TTS commands with the same opt-in, local-only,
+  enabled and budget checks as speech-to-text; Settings → Ovoz has both choices.
+- Tests: Rust 328 passed, clippy clean; vitest 103/103; cargo-deny licenses ok. Not tested on the
+  real speaker or with a real key (K25).
+

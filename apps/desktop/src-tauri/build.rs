@@ -27,6 +27,9 @@ const COMMANDS: &[&str] = &[
     "voice_set_asr",
     "voice_ptt_start",
     "voice_ptt_stop",
+    "voice_set_tts",
+    "voice_speak",
+    "voice_speak_stop",
 ];
 
 fn main() {

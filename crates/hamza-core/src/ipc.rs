@@ -477,11 +477,11 @@ pub enum MicEventView {
     Ended { code: String },
 }
 
-/// A model that can turn speech into text (registry: audio input), as offered in Settings.
+/// The owner's choice of a voice model (speech-to-text or text-to-speech).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
-pub struct AsrChoiceView {
+pub struct VoiceChoiceView {
     pub provider: String,
     pub model: String,
 }
@@ -489,25 +489,64 @@ pub struct AsrChoiceView {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
-pub struct AsrOptionView {
+pub struct VoiceModelView {
     pub provider: String,
     pub provider_name: String,
     pub model: String,
     pub model_name: String,
-    /// Always true today: no local speech-to-text is installed yet.
+    /// Runs in the cloud (audio or text leaves the Mac).
     pub cloud: bool,
     pub key_present: bool,
     /// From the registry's free-tier facts (None = not stated).
     pub may_train_on_data: Option<bool>,
 }
 
-/// Voice settings. Speech-to-text is off until the owner picks a model.
+/// Voice settings. Speech-to-text and text-to-speech are off until the owner picks a model.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct VoiceSettingsView {
-    pub asr: Option<AsrChoiceView>,
-    pub options: Vec<AsrOptionView>,
+    pub asr: Option<VoiceChoiceView>,
+    /// Models that take audio input (speech-to-text).
+    pub options: Vec<VoiceModelView>,
+    pub tts: Option<VoiceChoiceView>,
+    /// Models that produce audio (text-to-speech).
+    pub tts_options: Vec<VoiceModelView>,
+}
+
+/// A reply being read aloud (`voice_speak`); playback events follow on the channel.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct SpeakView {
+    pub provider: String,
+    pub model: String,
+    /// Length of the generated audio.
+    pub audio_ms: u64,
+    /// Time from request to audio (generation + download).
+    pub tts_ms: u64,
+    /// The text was longer than the read-aloud limit and was cut.
+    pub truncated: bool,
+}
+
+/// Streamed while a reply is read aloud.
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(tag = "event", content = "data", rename_all = "snake_case")]
+#[ts(export)]
+pub enum SpeechEventView {
+    /// Playback level, 0..1 (same scale as the mic).
+    Level {
+        level: f32,
+        low: f32,
+        mid: f32,
+        high: f32,
+    },
+    Finished {
+        interrupted: bool,
+    },
+    Failed {
+        code: String,
+    },
 }
 
 /// One push-to-talk turn turned into text.

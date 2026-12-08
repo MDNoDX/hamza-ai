@@ -35,7 +35,7 @@ use crate::ipc::{
 };
 use crate::keychain::{KeychainStore, SecretAnchorStore, SecretStore};
 use crate::providers::{ProviderService, ProviderSettings};
-pub use crate::voice::MicSink;
+pub use crate::voice::{MicSink, SpeechSink};
 
 pub use crate::chat::EventSink;
 

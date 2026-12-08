@@ -4,11 +4,11 @@
 use std::sync::Arc;
 
 use hamza_core::ipc::{
-    AppInfo, AsrChoiceView, AuditSummary, CapabilityView, ChatEventView, ChatRunSummary,
-    ChatSendRequest, GrantView, IpcError, MicEventView, MicInfoView, ProviderTestResult,
-    ProviderView, TaskView, TranscriptView, UsageRowView, VoiceSettingsView,
+    AppInfo, AuditSummary, CapabilityView, ChatEventView, ChatRunSummary, ChatSendRequest,
+    GrantView, IpcError, MicEventView, MicInfoView, ProviderTestResult, ProviderView, SpeakView,
+    SpeechEventView, TaskView, TranscriptView, UsageRowView, VoiceChoiceView, VoiceSettingsView,
 };
-use hamza_core::{AppCore, EventSink, MicSink};
+use hamza_core::{AppCore, EventSink, MicSink, SpeechSink};
 use tauri::ipc::Channel;
 use tauri::{Manager, State};
 
@@ -74,9 +74,37 @@ fn voice_settings(core: State<'_, AppCore>) -> IpcResult<VoiceSettingsView> {
 #[tauri::command]
 fn voice_set_asr(
     core: State<'_, AppCore>,
-    choice: Option<AsrChoiceView>,
+    choice: Option<VoiceChoiceView>,
 ) -> IpcResult<VoiceSettingsView> {
     ipc(core.voice_set_asr(choice))
+}
+
+#[tauri::command]
+fn voice_set_tts(
+    core: State<'_, AppCore>,
+    choice: Option<VoiceChoiceView>,
+) -> IpcResult<VoiceSettingsView> {
+    ipc(core.voice_set_tts(choice))
+}
+
+/// Reads `text` aloud with the chosen model; playback events stream over `on_event`.
+#[tauri::command]
+async fn voice_speak(
+    core: State<'_, AppCore>,
+    text: String,
+    local_only: bool,
+    on_event: Channel<SpeechEventView>,
+) -> IpcResult<SpeakView> {
+    let core = core.inner().clone();
+    let sink: SpeechSink = Arc::new(move |event| {
+        let _ = on_event.send(event);
+    });
+    ipc(core.voice_speak(&text, local_only, sink).await)
+}
+
+#[tauri::command]
+fn voice_speak_stop(core: State<'_, AppCore>) -> bool {
+    core.voice_speak_stop()
 }
 
 #[tauri::command]
@@ -238,7 +266,10 @@ pub fn run() -> tauri::Result<()> {
             voice_settings,
             voice_set_asr,
             voice_ptt_start,
-            voice_ptt_stop
+            voice_ptt_stop,
+            voice_set_tts,
+            voice_speak,
+            voice_speak_stop
         ])
         .run(tauri::generate_context!())
 }

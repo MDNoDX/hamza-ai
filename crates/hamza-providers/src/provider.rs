@@ -3,7 +3,7 @@
 use async_trait::async_trait;
 
 use crate::error::{ProviderError, ProviderErrorKind};
-use crate::types::{ChatRequest, ChatStream, TranscribeRequest, Transcript};
+use crate::types::{ChatRequest, ChatStream, Speech, SpeechRequest, TranscribeRequest, Transcript};
 
 #[async_trait]
 pub trait Provider: Send + Sync {
@@ -27,6 +27,17 @@ pub trait Provider: Send + Sync {
             ProviderErrorKind::InvalidRequest,
             self.id(),
             "this provider cannot transcribe audio",
+        ))
+    }
+
+    /// Generate speech with a model whose registry `output_modalities` contains `audio`.
+    /// Adapters without speech generation refuse.
+    async fn synthesize(&self, req: SpeechRequest) -> Result<Speech, ProviderError> {
+        let _ = req;
+        Err(ProviderError::new(
+            ProviderErrorKind::InvalidRequest,
+            self.id(),
+            "this provider cannot generate speech",
         ))
     }
 }

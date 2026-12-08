@@ -24,8 +24,13 @@ Next, in order:
    Monitor/Instruments → `docs/BENCHMARKS.md` (acceptance needs numbers).
 3. Silero VAD (auto end of speech, hands-free turn) and a local English ASR (whisper.cpp or Apple
    SpeechAnalyzer via the Phase 6 Swift helper) so voice works offline for English.
-4. TTS + SPEAKING driven by playback level. Candidate for Uzbek: `gemini-3.8-flash-tts` (docs say
-   130+ languages; check Uzbek and terms first); English: AVSpeechSynthesizer (write it into `orbAudio`; add "speaking" to `followsAudio`); barge-in by button (AEC is Phase 6).
+Done: read-aloud (`Provider::synthesize` → Gemini native `generateContent` with the
+`gemini_native_speech` quirk; WAV/L16 decode; `hamza-voice` cpal playback with levels and stop;
+core `voice_set_tts`/`voice_speak`/`voice_speak_stop`, text cleaned of code/markdown and capped at
+1500 chars; ledger `text_to_speech`; Ask "Javobni ovozda oʻqish" + auto-read; SPEAKING orb).
+4. Latency trace per voice turn (speech_end → asr_final → first_token → tts_first_audio →
+   playback_start) in a developer panel and `BENCHMARKS.md`; local English TTS via `say`/AVSpeech
+   (Phase 6 helper) so English read-aloud works offline. (write it into `orbAudio`; add "speaking" to `followsAudio`); barge-in by button (AEC is Phase 6).
 
 ## Waiting on the owner
 1. Answer open questions: Apple Developer Program membership; commercial intent; HAMZA's own

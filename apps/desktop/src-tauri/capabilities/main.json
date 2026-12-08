@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main",
-  "description": "Main window: HAMZA core commands only (queries, chat runs, approvals, provider settings). No fs, shell, http or opener access; provider_open_key_page opens only a built-in registry https URL; mic_start streams mic levels only (no audio); push-to-talk clips go only to the speech-to-text model the owner chose.",
+  "description": "Main window: HAMZA core commands only (queries, chat runs, approvals, provider settings). No fs, shell, http or opener access; provider_open_key_page opens only a built-in registry https URL; mic_start streams mic levels only (no audio); push-to-talk clips go only to the speech-to-text model the owner chose; voice_speak sends reply text only to the read-aloud model the owner chose.",
   "windows": [
     "main"
   ],
@@ -31,6 +31,9 @@
     "allow-voice-settings",
     "allow-voice-set-asr",
     "allow-voice-ptt-start",
-    "allow-voice-ptt-stop"
+    "allow-voice-ptt-stop",
+    "allow-voice-set-tts",
+    "allow-voice-speak",
+    "allow-voice-speak-stop"
   ]
 }

@@ -1,7 +1,8 @@
 /**
  * Orb state, derived only from real Ask run state (VOICE_AND_ORB_DESIGN §B3).
  * LISTENING comes from the native mic being open; its motion follows the real mic level.
- * Until TTS exists, SPEAKING follows the streamed reply text, the real output signal.
+ * SPEAKING follows the streamed reply text while it arrives and the playback level while a reply
+ * is read aloud.
  */
 import type { AskState } from "../ask/run";
 
@@ -9,7 +10,7 @@ export type OrbState = "idle" | "listening" | "thinking" | "speaking" | "executi
 
 export const ORB_STATES: readonly OrbState[] = ["idle", "listening", "thinking", "speaking", "executing", "error", "sleep"];
 
-export function deriveOrbState(ask: AskState, micOn = false): OrbState {
+export function deriveOrbState(ask: AskState, micOn = false, speaking = false): OrbState {
   const { run } = ask;
   const messages = ask.conversation.messages;
   if (run.runId !== null) {
@@ -20,6 +21,7 @@ export function deriveOrbState(ask: AskState, micOn = false): OrbState {
     if (streaming && streaming.text.length > 0) return "speaking";
     return "thinking";
   }
+  if (speaking) return "speaking";
   if (micOn) return "listening";
   const last = messages[messages.length - 1];
   if (last && last.role === "assistant" && last.status === "error") return "error";
@@ -76,7 +78,7 @@ export const orbAudio: { current: AudioLevel } = { current: { ...SILENT } };
 
 /** States whose motion follows the audio level. */
 export function followsAudio(state: OrbState): boolean {
-  return state === "listening";
+  return state === "listening" || state === "speaking";
 }
 
 /** Targets with the audio level mixed in (louder → more energy, size and glow). */

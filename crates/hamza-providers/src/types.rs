@@ -289,3 +289,29 @@ pub struct Transcript {
     pub text: String,
     pub usage: Usage,
 }
+
+/// Text to speak with a speech-generation model.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SpeechRequest {
+    pub model: String,
+    pub text: String,
+    /// Provider voice name (e.g. Gemini "Kore"); `None` = provider default.
+    pub voice: Option<String>,
+}
+
+/// Generated speech, decoded to mono samples.
+#[derive(Clone, PartialEq)]
+pub struct Speech {
+    pub samples: Vec<f32>,
+    pub sample_rate: u32,
+    pub usage: Usage,
+}
+
+impl std::fmt::Debug for Speech {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Speech")
+            .field("samples", &self.samples.len())
+            .field("sample_rate", &self.sample_rate)
+            .finish()
+    }
+}

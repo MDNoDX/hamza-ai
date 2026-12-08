@@ -38,6 +38,7 @@ pub use router::{
 };
 pub use types::{
     ApiKey, ChatEvent, ChatRequest, ChatStream, ContentPart, Message, PrivacyTier, ReasoningMode,
-    Role, StopReason, ToolCall, ToolChoice, ToolSpec, TranscribeRequest, Transcript, Usage,
+    Role, Speech, SpeechRequest, StopReason, ToolCall, ToolChoice, ToolSpec, TranscribeRequest,
+    Transcript, Usage,
 };
 pub use usage::{CostEstimate, estimate_cost};

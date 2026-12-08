@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-voice-set-tts"
+description = "Enables the voice_set_tts command without any pre-configured scope."
+commands.allow = ["voice_set_tts"]
+
+[[permission]]
+identifier = "deny-voice-set-tts"
+description = "Denies the voice_set_tts command without any pre-configured scope."
+commands.deny = ["voice_set_tts"]

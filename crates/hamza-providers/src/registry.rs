@@ -100,6 +100,9 @@ pub struct Quirks {
     pub max_tokens_field: MaxTokensField,
     /// Strip a leading `models/` from ids returned by the model-list endpoint (Gemini compat).
     pub strip_models_prefix: bool,
+    /// Speech generation through Gemini's native `models/{model}:generateContent` (base URL
+    /// without the `/openai` suffix, `x-goog-api-key` auth).
+    pub gemini_native_speech: bool,
 }
 
 impl Default for Quirks {
@@ -108,6 +111,7 @@ impl Default for Quirks {
             stream_usage: true,
             max_tokens_field: MaxTokensField::MaxTokens,
             strip_models_prefix: false,
+            gemini_native_speech: false,
         }
     }
 }

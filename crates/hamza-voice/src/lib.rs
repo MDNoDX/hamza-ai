@@ -4,6 +4,7 @@
 
 mod audio;
 mod level;
+mod playback;
 mod recorder;
 
 use std::sync::{Arc, mpsc};
@@ -12,14 +13,17 @@ use std::thread::JoinHandle;
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{FromSample, SampleFormat, SizedSample};
 
-pub use audio::{ASR_RATE, MAX_CLIP_SECONDS, Utterance, encode_wav, resample_to_asr};
+pub use audio::{ASR_RATE, MAX_CLIP_SECONDS, Utterance, encode_wav, resample, resample_to_asr};
 pub use level::{LEVELS_PER_SECOND, Level, LevelMeter};
+pub use playback::{AudioOut, CpalOut, Playback, PlaybackEvent};
 pub use recorder::Recorder;
 
 #[derive(Debug, thiserror::Error)]
 pub enum VoiceError {
     #[error("no microphone (input device) is available")]
     NoInputDevice,
+    #[error("no speaker (output device) is available")]
+    NoOutputDevice,
     #[error("microphone access was denied")]
     PermissionDenied,
     #[error("unsupported input sample format {0}")]
@@ -34,6 +38,7 @@ impl VoiceError {
         match self {
             VoiceError::NoInputDevice => "mic_unavailable",
             VoiceError::PermissionDenied => "mic_denied",
+            VoiceError::NoOutputDevice => "speaker_unavailable",
             VoiceError::UnsupportedFormat(_) | VoiceError::Backend(_) => "mic_failed",
         }
     }

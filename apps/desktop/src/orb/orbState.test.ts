@@ -29,15 +29,16 @@ describe("deriveOrbState", () => {
     expect(seen.has("listening")).toBe(false);
     expect(deriveOrbState(emptyAsk, true)).toBe("listening");
     expect(deriveOrbState(sent, true)).toBe("thinking");
+    expect(deriveOrbState(emptyAsk, true, true)).toBe("speaking");
   });
 
-  it("mixes the mic level into listening only; silence changes nothing", () => {
+  it("mixes the audio level into listening and speaking; silence changes nothing", () => {
     const base = ORB_TARGETS.listening;
     expect(withAudio(base, SILENT)).toEqual(base);
     const loud = withAudio(base, { level: 1, low: 1, mid: 1, high: 1 });
     expect(loud.energy).toBeGreaterThan(base.energy);
     expect(loud.scale).toBeGreaterThan(base.scale);
-    expect(ORB_STATES.filter(followsAudio)).toEqual(["listening"]);
+    expect(ORB_STATES.filter(followsAudio)).toEqual(["listening", "speaking"]);
   });
 
   it("has targets, a frame rate and uz/en labels for every state", () => {

@@ -10,6 +10,7 @@ import { HomePage } from "./pages/HomePage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { useRoute } from "./router";
 import { MicProvider } from "./voice/mic";
+import { SpeechProvider } from "./voice/speech";
 
 function Page({ route }: { route: DestinationId }) {
   switch (route) {
@@ -33,9 +34,11 @@ export function App() {
       <CoreProvider>
         <AskSessionProvider>
           <MicProvider>
-            <AppShell route={route} navigate={navigate}>
-              <Page route={route} />
-            </AppShell>
+            <SpeechProvider>
+              <AppShell route={route} navigate={navigate}>
+                <Page route={route} />
+              </AppShell>
+            </SpeechProvider>
           </MicProvider>
         </AskSessionProvider>
       </CoreProvider>
