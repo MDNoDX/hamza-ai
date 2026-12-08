@@ -141,4 +141,6 @@
 - Tests: Rust 304 passed (level meter 4, core mic 2 with a fake source), clippy clean; vitest 99/99.
   `pnpm tauri build --bundles app` ok (9.44 MB); bundle has the mic usage string, `audio-input`
   entitlement, hardened runtime (ad-hoc). Not tested: real microphone capture.
+- Owner approved push; `cc33801..14befea` pushed (private repo). CI run 48041124768: secret scan,
+  license gate, build/lint/test (macOS) all green.
 
