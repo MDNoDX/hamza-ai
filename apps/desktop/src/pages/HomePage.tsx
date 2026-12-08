@@ -4,7 +4,10 @@ import { pickCapabilities, useCore, type CoreState } from "../core";
 import { AuditList } from "../components/AuditList";
 import { CoreNotice } from "../components/CoreNotice";
 import { ArrowRightIcon, PulseIcon, ShieldIcon } from "../components/icons";
+import { useAskSession } from "../ask/session";
 import { useI18n } from "../i18n";
+import { Orb } from "../orb/Orb";
+import { deriveOrbState } from "../orb/orbState";
 import type { CapabilityView } from "../ipc";
 import { hrefFor } from "../router";
 import { countStatuses, groupByPlannedPhase, presentChain, presentStatus } from "../status";
@@ -29,6 +32,7 @@ function Hero({ state }: { state: CoreState }) {
   const { t, intlLocale } = i18n;
   const now = useNow("second");
   const { time, seconds } = formatClock(now, intlLocale);
+  const { ask } = useAskSession();
   return (
     <section className="hero" aria-labelledby="hero-greeting">
       <div className="hero__clock">
@@ -44,6 +48,7 @@ function Hero({ state }: { state: CoreState }) {
         <p className="hero__date">{formatLongDate(now, intlLocale)}</p>
         <p className="hero__zone">{t("clock.zoneSource", { zone: timeZoneLabel(now, intlLocale) })}</p>
       </div>
+      <Orb state={deriveOrbState(ask)} quality="high" className="hero__orb" />
       <dl className="hero__facts" aria-label={t("home.hero.facts")}>
         {state.kind === "ready" ? (
           <>

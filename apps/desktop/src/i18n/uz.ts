@@ -505,6 +505,18 @@ export const uz = {
     revoke: "Bekor qilish",
   },
 
+  orb: {
+    state: {
+      idle: "Tayyor",
+      listening: "Tinglayapman",
+      thinking: "Oʻylayapman",
+      speaking: "Javob bermoqda",
+      executing: "Amal bajarilmoqda",
+      error: "Xatolik yuz berdi",
+      sleep: "Pauzada",
+    },
+  },
+
   usage: {
     title: "Foydalanish jurnali",
     description:

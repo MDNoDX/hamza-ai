@@ -122,3 +122,11 @@
 - Grants view (list + audited revoke), K17 (unpriced models excluded under a budget), K18
   (incremental audit verification, full check ≤5 min). Workspace tests 294 passed, vitest 92/92,
   clippy clean. Not clicked in the packaged app yet.
+
+## 2026-12-08 — Security fix + Phase 5 orb slice
+- Automated review of `cc33801` found a fail-open window in the incremental audit gate; fixed
+  (`861fb70`): full check on SQLite `data_version` change and before approvals/grants; regression
+  test proven to fail without the fix.
+- `scripts/check.sh` gates (compact output). Orb: three 0.187 + @react-three/fiber 9.8.2 (MIT),
+  lazy chunk 245 KB gzip; browser check rendered core/shells/membrane/particles, label "Tayyor".
+  vitest 96/96, license gate ok. Not checked: packaged app view, fps/CPU numbers.

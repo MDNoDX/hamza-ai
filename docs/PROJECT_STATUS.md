@@ -1,6 +1,6 @@
 # Project Status
 
-Last updated: 2026-12-08 (Phase 4 integrated and checked in the packaged app — `PHASE_04_STATUS.md`)
+Last updated: 2026-12-08 (Phase 4 leftovers closed; Phase 5 orb slice started — see NEXT_STEPS)
 
 | Phase | Status | Notes |
 |---|---|---|
@@ -8,8 +8,9 @@ Last updated: 2026-12-08 (Phase 4 integrated and checked in the packaged app —
 | 1 Research & architecture | VERIFIED | All Phase 1 docs written; decisions D1–D30 approved by owner 2026-12-06 |
 | 2 Foundation | VERIFIED | All exit checks pass locally on the dev Mac and CI is green on GitHub (run 47654228918, `ccf3013`) |
 | 3 Interface | VERIFIED | Built and reviewed in `pnpm tauri dev` on the dev Mac; pushed, CI green (run 47745802190, `2412269`) — see below |
-| 4 Intelligence & agent foundation | IMPLEMENTED (most rows VERIFIED) | Session HAMZA-PHASE-04; Anthropic TESTED with mocks only; UI responsiveness not measured; not pushed — see `PHASE_04_STATUS.md` |
-| 5–14 | PLANNED | New order in `UPDATED_MASTER_ROADMAP.md` (expansion directive 2026-12-07) |
+| 4 Intelligence & agent foundation | IMPLEMENTED (most rows VERIFIED) | Pushed `cc33801`, CI green (run 47998708301). Free providers (Gemini, OpenRouter, SambaNova), grants view, K16–K20 done. Open: free keys not yet tested in the app (owner), UI responsiveness not measured, Anthropic mocks only — `PHASE_04_STATUS.md`, `PHASE_04_NEXT_STEPS.md` |
+| 5 Live voice & orb | IN_DEVELOPMENT | Orb (R3F + own GLSL) on Home and Ask, driven by real run state; rendered in a browser check, not yet seen in the packaged app; fps/CPU not measured. Voice pipeline not started |
+| 6–14 | PLANNED | New order in `UPDATED_MASTER_ROADMAP.md` (expansion directive 2026-12-07) |
 
 ## Phase 2 exit check (2026-12-06)
 

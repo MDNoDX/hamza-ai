@@ -1,6 +1,19 @@
 # Next Steps
 
-> From 2026-12-07 the active phase is tracked in `PHASE_04_NEXT_STEPS.md`; phase order in `UPDATED_MASTER_ROADMAP.md`.
+> Phase order: `UPDATED_MASTER_ROADMAP.md`. Phase 4 leftovers: `PHASE_04_NEXT_STEPS.md`.
+
+## Phase 5 checkpoint (2026-12-08, branch `main`)
+Done: orb (`apps/desktop/src/orb/`: `orbState.ts` derives idle/thinking/speaking/executing/error/sleep
+from real Ask run state; `OrbScene.tsx` lazy R3F scene, calm states at 20/8 fps, stops when the
+window is hidden; `Orb.tsx` static fallback for reduced motion / no WebGL2). Tests: `orbState.test.ts`.
+Next, in order:
+1. Look at the orb in the packaged app (WKWebView) and measure fps/CPU/GPU per state with Activity
+   Monitor/Instruments → `docs/BENCHMARKS.md` (acceptance needs numbers).
+2. Native mic capture (Rust `cpal`) → level stream over a Tauri Channel → LISTENING state + orb
+   membrane driven by RMS. Needs mic TCC; ad-hoc signing may reset it (K4/K13).
+3. Silero VAD + push-to-talk turn; ASR: English local (whisper.cpp) and Uzbek via an owner-approved
+   cloud option (Gemini audio input with the free key is a candidate — verify Uzbek quality first).
+4. TTS + SPEAKING driven by playback level; barge-in by button (AEC is Phase 6).
 
 ## Waiting on the owner
 1. Answer open questions: Apple Developer Program membership; commercial intent; HAMZA's own

@@ -5,6 +5,8 @@ import { ApprovalCard } from "../ask/ApprovalCard";
 import { Composer } from "../ask/Composer";
 import { MessageList } from "../ask/MessageList";
 import { newId, useAskSession } from "../ask/session";
+import { Orb } from "../orb/Orb";
+import { deriveOrbState } from "../orb/orbState";
 import { isRunning, type AskState, type PlanState, type ToolActivity } from "../ask/run";
 import { errorCode, pickCapabilities, useCore, type CoreState } from "../core";
 import { CoreNotice } from "../components/CoreNotice";
@@ -105,6 +107,7 @@ export function AskPage() {
   const empty = ask.conversation.messages.length === 0;
   return (
     <div className="ask">
+      <Orb state={deriveOrbState(ask)} quality="low" className="ask__orb" />
       <div className="ask__thread">
         {empty ? <AskWelcome state={state} /> : <MessageList messages={ask.conversation.messages} />}
       </div>

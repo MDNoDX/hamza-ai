@@ -474,6 +474,18 @@ export const en: Messages = {
     revoke: "Revoke",
   },
 
+  orb: {
+    state: {
+      idle: "Ready",
+      listening: "Listening",
+      thinking: "Thinking",
+      speaking: "Answering",
+      executing: "Working on it",
+      error: "Something went wrong",
+      sleep: "Paused",
+    },
+  },
+
   usage: {
     title: "Usage ledger",
     description: "Every model request, failed and cancelled ones included. Costs are estimates from registry prices.",
