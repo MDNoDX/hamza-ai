@@ -1392,3 +1392,43 @@ textarea:focus-visible,
   align-items: center;
   justify-content: start;
 }
+
+.voice-opts {
+  display: grid;
+  gap: var(--hz-space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.voice-opts__legend {
+  margin-bottom: var(--hz-space-2);
+  font-weight: 600;
+}
+.voice-opt {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: var(--hz-space-2);
+  align-items: baseline;
+}
+.voice-opt__note,
+.voice-opt__warn {
+  grid-column: 2;
+  font-size: var(--hz-text-xs);
+  color: var(--hz-color-text-muted);
+}
+.voice-opt__warn {
+  color: var(--hz-color-warning);
+}
+.talk {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--hz-space-2);
+  margin-left: auto;
+}
+.talk__msg {
+  font-size: var(--hz-text-xs);
+  color: var(--hz-color-text-muted);
+}
+.talk__msg[role="alert"] {
+  color: var(--hz-color-warning);
+}

@@ -476,3 +476,52 @@ pub enum MicEventView {
     /// Capture stopped on its own (device removed, …).
     Ended { code: String },
 }
+
+/// A model that can turn speech into text (registry: audio input), as offered in Settings.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct AsrChoiceView {
+    pub provider: String,
+    pub model: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct AsrOptionView {
+    pub provider: String,
+    pub provider_name: String,
+    pub model: String,
+    pub model_name: String,
+    /// Always true today: no local speech-to-text is installed yet.
+    pub cloud: bool,
+    pub key_present: bool,
+    /// From the registry's free-tier facts (None = not stated).
+    pub may_train_on_data: Option<bool>,
+}
+
+/// Voice settings. Speech-to-text is off until the owner picks a model.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct VoiceSettingsView {
+    pub asr: Option<AsrChoiceView>,
+    pub options: Vec<AsrOptionView>,
+}
+
+/// One push-to-talk turn turned into text.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct TranscriptView {
+    pub text: String,
+    pub provider: String,
+    pub model: String,
+    /// Length of the recorded speech.
+    pub audio_ms: u64,
+    /// Time from release to text (upload + recognition).
+    pub asr_ms: u64,
+    /// Speech was longer than the clip limit and was cut.
+    pub truncated: bool,
+}

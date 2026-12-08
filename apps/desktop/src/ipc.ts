@@ -6,6 +6,8 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 import type {
   AppInfo,
+  AsrChoiceView,
+  AsrOptionView,
   AuditSummary,
   CapabilityView,
   ChatEventView,
@@ -18,11 +20,15 @@ import type {
   ProviderTestResult,
   ProviderView,
   TaskView,
+  TranscriptView,
   UsageRowView,
+  VoiceSettingsView,
 } from "@hamza/ipc-types";
 
 export type {
   AppInfo,
+  AsrChoiceView,
+  AsrOptionView,
   AuditSummary,
   CapabilityView,
   ChatEventView,
@@ -35,7 +41,9 @@ export type {
   ProviderTestResult,
   ProviderView,
   TaskView,
+  TranscriptView,
   UsageRowView,
+  VoiceSettingsView,
 };
 
 /** True when running inside the Tauri webview (false in a plain browser or tests). */
@@ -101,6 +109,13 @@ export const ipc = {
   grantsList: () => call<GrantView[]>("grants_list"),
   micStart,
   micStop: () => call<boolean>("mic_stop"),
+  voiceSettings: () => call<VoiceSettingsView>("voice_settings"),
+  /** `null` turns speech-to-text off. */
+  voiceSetAsr: (choice: AsrChoiceView | null) => call<VoiceSettingsView>("voice_set_asr", { choice }),
+  /** Push-to-talk pressed: the open mic starts keeping this clip in memory. */
+  voicePttStart: () => call<null>("voice_ptt_start"),
+  /** Push-to-talk released: the clip is turned into text by the chosen model. */
+  voicePttStop: (localOnly: boolean) => call<TranscriptView>("voice_ptt_stop", { localOnly }),
   grantRevoke: (grantId: number) => call<null>("grant_revoke", { grantId }),
   /** Opens the built-in provider's official API-key page in the default browser (URL from the core registry). */
   providerOpenKeyPage: (providerId: string) => call<null>("provider_open_key_page", { providerId }),

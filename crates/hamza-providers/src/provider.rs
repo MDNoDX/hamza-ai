@@ -2,8 +2,8 @@
 
 use async_trait::async_trait;
 
-use crate::error::ProviderError;
-use crate::types::{ChatRequest, ChatStream};
+use crate::error::{ProviderError, ProviderErrorKind};
+use crate::types::{ChatRequest, ChatStream, TranscribeRequest, Transcript};
 
 #[async_trait]
 pub trait Provider: Send + Sync {
@@ -18,4 +18,15 @@ pub trait Provider: Send + Sync {
     /// Settings "test connection" button). Providers without such an endpoint return
     /// `Ok(vec![])`.
     async fn list_models(&self) -> Result<Vec<String>, ProviderError>;
+
+    /// Transcribe a short speech clip with a model that takes audio input (registry
+    /// `input_modalities` contains `audio`). Adapters without audio support refuse.
+    async fn transcribe(&self, req: TranscribeRequest) -> Result<Transcript, ProviderError> {
+        let _ = req;
+        Err(ProviderError::new(
+            ProviderErrorKind::InvalidRequest,
+            self.id(),
+            "this provider cannot transcribe audio",
+        ))
+    }
 }

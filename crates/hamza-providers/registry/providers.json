@@ -300,10 +300,10 @@
         {
           "id": "gemini-3.8-flash",
           "display_name": "Gemini 3.8 Flash",
-          "input_modalities": ["text"],
+          "input_modalities": ["text", "image", "audio", "video"],
           "output_modalities": ["text"],
-          "tool_calling": false,
-          "structured_output": false,
+          "tool_calling": true,
+          "structured_output": true,
           "streaming": true,
           "reasoning": false,
           "context_window": null,
@@ -313,7 +313,7 @@
           "quality_tier": 3,
           "speed_tier": 4,
           "task_classes": ["simple_chat", "fast_system"],
-          "notes": "Listed as free-tier eligible on the pricing page (2026-12-08). Tool calling not verified for this id."
+          "notes": "Listed as free-tier eligible on the pricing page (2026-12-08). Model page (2026-12-08): inputs text, image, video, audio, PDF; function calling and structured outputs supported. Used for opt-in cloud speech-to-text."
         },
         {
           "id": "gemini-4-hydrogen",

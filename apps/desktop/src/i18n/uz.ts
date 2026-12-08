@@ -251,6 +251,10 @@ export const uz = {
     mic_unavailable: "Mikrofon topilmadi. Mikrofon ulanganini tekshiring.",
     mic_denied: "Mikrofonga ruxsat berilmagan. Tizim sozlamalari → Maxfiylik va xavfsizlik → Mikrofon boʻlimida HAMZAʼga ruxsat bering.",
     mic_failed: "Mikrofon toʻxtab qoldi (qurilma uzilgan boʻlishi mumkin). Qayta yoqib koʻring.",
+    mic_off: "Mikrofon oʻchiq yoki hech narsa yozilmadi. «Gapirish»ni bosib, keyin gapiring.",
+    no_speech: "Nutq eshitilmadi. Mikrofonga yaqinroq gapirib, qayta urinib koʻring.",
+    asr_off: "Nutqni matnga aylantirish yoqilmagan. Sozlamalar → Ovoz boʻlimida modelni tanlang.",
+    asr_cloud_blocked: "«Faqat lokal» rejimi yoqilgan, nutqni matnga aylantirish esa bulutda ishlaydi. Rejimni oʻchiring yoki matnni yozing.",
     provider_auth: "Provayder kalitni qabul qilmadi. Sozlamalarda API kalitini tekshirib, qayta kiriting.",
     rate_limited: "Provayder soʻrovlarni vaqtincha cheklab qoʻydi. Birozdan soʻng qayta urinib koʻring.",
     network: "Tarmoqqa ulanib boʻlmadi. Internet aloqasini tekshirib, qayta urinib koʻring.",
@@ -533,6 +537,23 @@ export const uz = {
       "Mikrofondan ovoz kelmayapti. Tizim sozlamalari → Maxfiylik va xavfsizlik → Mikrofon boʻlimida HAMZAʼga ruxsat bering.",
     note: "Hozircha faqat ovoz balandligi ishlatiladi; nutqni tanish keyingi qadamda. Audio saqlanmaydi.",
   },
+  voice: {
+    title: "Ovoz",
+    description: "Bosib gapirganingizda nutqni matnga qaysi model aylantirishini tanlang. Odatda oʻchiq. Audio faqat siz «Gapirish»ni bosgan paytda yoziladi va faqat shu modelga yuboriladi; HAMZA uni saqlamaydi.",
+    asrLabel: "Nutqni matnga aylantirish",
+    off: "Oʻchiq",
+    cloudNote: "Bulut: ovoz yozuvi shu provayder serverlariga yuboriladi.",
+    trains: "Bepul tarifda provayder maʼlumotlardan oʻz mahsulotlarini yaxshilash uchun foydalanadi — maxfiy narsalarni gapirmang.",
+    noKey: "Bu provayder uchun API kalit hali kiritilmagan (Provayderlar boʻlimi).",
+    noOptions: "Audio qabul qiladigan model roʻyxatda yoʻq.",
+  },
+
+  talk: {
+    start: "Gapirish",
+    stop: "Tugatish",
+    transcribing: "Matnga aylantirilmoqda…",
+  },
+
 
   usage: {
     title: "Foydalanish jurnali",

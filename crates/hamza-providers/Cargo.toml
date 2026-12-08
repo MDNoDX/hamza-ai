@@ -10,6 +10,8 @@ publish.workspace = true
 # Must not depend on any other hamza-* crate.
 [dependencies]
 async-trait.workspace = true
+# Audio clips for speech-to-text are sent base64-encoded (MIT OR Apache-2.0).
+base64 = "0.22"
 futures-util.workspace = true
 reqwest.workspace = true
 serde.workspace = true

@@ -23,6 +23,10 @@ const COMMANDS: &[&str] = &[
     "grant_revoke",
     "mic_start",
     "mic_stop",
+    "voice_settings",
+    "voice_set_asr",
+    "voice_ptt_start",
+    "voice_ptt_stop",
 ];
 
 fn main() {

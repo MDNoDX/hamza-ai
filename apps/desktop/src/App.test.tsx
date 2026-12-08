@@ -11,6 +11,10 @@ const mocks = vi.hoisted(() => ({
   chatCancel: vi.fn(),
   micStart: vi.fn(),
   micStop: vi.fn(),
+  voicePttStart: vi.fn(),
+  voicePttStop: vi.fn(),
+  voiceSettings: vi.fn(),
+  voiceSetAsr: vi.fn(),
 }));
 
 vi.mock("./ipc", () => ({
@@ -31,6 +35,10 @@ vi.mock("./ipc", () => ({
     grantsList: () => Promise.resolve([]),
     micStart: mocks.micStart,
     micStop: mocks.micStop,
+    voicePttStart: mocks.voicePttStart,
+    voicePttStop: mocks.voicePttStop,
+    voiceSettings: mocks.voiceSettings,
+    voiceSetAsr: mocks.voiceSetAsr,
   },
 }));
 
@@ -125,6 +133,7 @@ async function go(hash: string) {
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.micStop.mockResolvedValue(true);
+  mocks.voiceSettings.mockResolvedValue({ asr: null, options: [] });
   window.location.hash = "";
   window.localStorage.clear();
   document.documentElement.lang = "";
@@ -278,6 +287,49 @@ describe("Ask HAMZA", () => {
 
 describe("Ask HAMZA with a connected model", () => {
   const ready = CAPS.map((c) => (c.id === "chat.local" ? { ...c, status: { status: "available" } } : c));
+
+  it("push-to-talk: opens the mic, turns speech into text in the composer, never sends by itself", async () => {
+    connected();
+    mocks.capabilities.mockResolvedValue(ready);
+    mocks.micStart.mockResolvedValue({ device: "MacBook Pro Microphone", sampleRate: 48000, channels: 1 });
+    mocks.voicePttStart.mockResolvedValue(null);
+    mocks.voicePttStop.mockResolvedValue({
+      text: "Bugun nima rejalarim bor?",
+      provider: "gemini",
+      model: "gemini-3.8-flash",
+      audioMs: 1800,
+      asrMs: 900,
+      truncated: false,
+    });
+    render(<App />);
+    await go("#/ask");
+    expect(await screen.findByRole("heading", { name: uz.ask.readyTitle })).toBeTruthy();
+    const input = screen.getByLabelText(uz.composer.inputLabel) as HTMLTextAreaElement;
+    fireEvent.change(input, { target: { value: "Salom." } });
+    fireEvent.click(screen.getByRole("button", { name: uz.talk.start }));
+    expect(await screen.findByRole("button", { name: uz.talk.stop })).toBeTruthy();
+    expect(mocks.micStart).toHaveBeenCalledTimes(1);
+    expect(mocks.voicePttStart).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(uz.orb.state.listening)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: uz.talk.stop }));
+    expect(await screen.findByDisplayValue("Salom. Bugun nima rejalarim bor?")).toBeTruthy();
+    expect(mocks.voicePttStop).toHaveBeenCalledWith(false);
+    expect(mocks.chatSend).not.toHaveBeenCalled();
+  });
+
+  it("push-to-talk: local-only mode is passed on and the refusal is explained", async () => {
+    connected();
+    mocks.capabilities.mockResolvedValue(ready);
+    mocks.micStart.mockResolvedValue({ device: "Mic", sampleRate: 48000, channels: 1 });
+    mocks.voicePttStart.mockResolvedValue(null);
+    mocks.voicePttStop.mockRejectedValue(Object.assign(new Error("blocked"), { code: "asr_cloud_blocked" }));
+    render(<App />);
+    await go("#/ask");
+    fireEvent.click(await screen.findByRole("button", { name: uz.talk.start }));
+    fireEvent.click(await screen.findByRole("button", { name: uz.talk.stop }));
+    expect((await screen.findByRole("alert")).textContent).toBe(uz.errors.asr_cloud_blocked);
+    expect(screen.getByRole("button", { name: uz.talk.start })).toBeTruthy();
+  });
 
   it("streams a reply, shows the approval card, answers it for this run and finishes", async () => {
     connected();

@@ -14,7 +14,8 @@ export type MicStatus =
 
 export interface Mic {
   status: MicStatus;
-  start: () => Promise<void>;
+  /** Resolves true when the mic is open. */
+  start: () => Promise<boolean>;
   stop: () => Promise<void>;
 }
 
@@ -45,9 +46,12 @@ export function MicProvider({ children }: { children: ReactNode }) {
     setStatus({ kind: "starting" });
     try {
       const info = await ipc.micStart((e) => onEvent(gen, e));
-      if (gen === generation.current) setStatus({ kind: "on", device: info.device, silentInput: false });
+      if (gen !== generation.current) return false;
+      setStatus({ kind: "on", device: info.device, silentInput: false });
+      return true;
     } catch (e) {
       if (gen === generation.current) setStatus({ kind: "error", code: codeOf(e) });
+      return false;
     }
   }, [onEvent]);
 

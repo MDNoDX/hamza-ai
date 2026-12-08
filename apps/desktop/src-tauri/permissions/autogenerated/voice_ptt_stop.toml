@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-voice-ptt-stop"
+description = "Enables the voice_ptt_stop command without any pre-configured scope."
+commands.allow = ["voice_ptt_stop"]
+
+[[permission]]
+identifier = "deny-voice-ptt-stop"
+description = "Denies the voice_ptt_stop command without any pre-configured scope."
+commands.deny = ["voice_ptt_stop"]

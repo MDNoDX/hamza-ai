@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-voice-ptt-start"
+description = "Enables the voice_ptt_start command without any pre-configured scope."
+commands.allow = ["voice_ptt_start"]
+
+[[permission]]
+identifier = "deny-voice-ptt-start"
+description = "Denies the voice_ptt_start command without any pre-configured scope."
+commands.deny = ["voice_ptt_start"]

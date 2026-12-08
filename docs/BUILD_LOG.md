@@ -144,3 +144,12 @@
 - Owner approved push; `cc33801..14befea` pushed (private repo). CI run 48041124768: secret scan,
   license gate, build/lint/test (macOS) all green.
 
+## 2026-12-08 — Phase 5 push-to-talk speech-to-text
+- Registry: `gemini-3.8-flash` inputs text/image/audio/video, tool calling and structured output
+  true (model page, 2026-12-08). New dep `base64` 0.22 (MIT/Apache).
+- `Provider::transcribe` (default: refuse) + OpenAI-compatible implementation; voice clip recorder
+  (try-lock, never blocks the audio thread), 16 kHz resampler and WAV encoder; core ASR commands;
+  Settings → Ovoz card (off by default, cloud/training/no-key notes); Ask "Gapirish" toggle.
+- Tests: Rust 320 passed (voice 11, adapter transcription 2 wiremock, core ASR 3), clippy clean,
+  vitest 102/102, cargo-deny licenses ok, npm license gate ok. Not tested: real mic, real key (K25).
+

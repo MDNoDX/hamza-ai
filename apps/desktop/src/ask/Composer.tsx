@@ -1,5 +1,5 @@
 import { Button } from "@hamza/ui";
-import { useId, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useId, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { useI18n } from "../i18n";
 import { SendIcon } from "../components/icons";
 
@@ -11,11 +11,18 @@ export interface ComposerProps {
   busy?: boolean;
   /** Replaces the default hint (e.g. while a reply is running). */
   hint?: string;
+  /** Dictated text to append to the field (a new `seq` appends once); the user still sends. */
+  dictated?: { seq: number; text: string };
+  /** Extra control next to the send button (push-to-talk). */
+  voice?: ReactNode;
 }
 
-export function Composer({ onSend, disabledReason, busy = false, hint }: ComposerProps) {
+export function Composer({ onSend, disabledReason, busy = false, hint, dictated, voice }: ComposerProps) {
   const { t } = useI18n();
   const [text, setText] = useState("");
+  useEffect(() => {
+    if (dictated && dictated.text) setText((cur) => (cur.trim() ? `${cur.trimEnd()} ${dictated.text}` : dictated.text));
+  }, [dictated]);
   const reasonId = useId();
   const canSend = Boolean(onSend) && !busy && text.trim().length > 0;
 
@@ -56,6 +63,7 @@ export function Composer({ onSend, disabledReason, busy = false, hint }: Compose
         ) : (
           <p className="composer__hint">{hint ?? t("composer.hint")}</p>
         )}
+        {voice}
         <Button type="submit" variant="primary" size="sm" disabled={!canSend} aria-label={t("composer.sendAria")}>
           <SendIcon size={16} />
         </Button>

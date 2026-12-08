@@ -220,6 +220,10 @@ export const en: Messages = {
     mic_unavailable: "No microphone found. Check that one is connected.",
     mic_denied: "Microphone access is off. Allow HAMZA in System Settings → Privacy & Security → Microphone.",
     mic_failed: "The microphone stopped (the device may have been disconnected). Try turning it on again.",
+    mic_off: "The microphone is off or nothing was recorded. Press “Talk”, then speak.",
+    no_speech: "No speech was heard. Speak closer to the microphone and try again.",
+    asr_off: "Speech to text is not set up. Pick a model in Settings → Voice.",
+    asr_cloud_blocked: "Local-only mode is on, but speech to text runs in the cloud. Turn the mode off or type instead.",
     provider_auth: "The provider rejected the key. Check your API key in Settings and enter it again.",
     rate_limited: "The provider is temporarily limiting requests. Wait a moment and try again.",
     network: "Could not reach the network. Check your internet connection and try again.",
@@ -501,6 +505,23 @@ export const en: Messages = {
       "No sound is coming from the microphone. Allow HAMZA in System Settings → Privacy & Security → Microphone.",
     note: "Only the sound level is used for now; speech recognition comes next. No audio is kept.",
   },
+  voice: {
+    title: "Voice",
+    description: "Choose which model turns your push-to-talk speech into text. Off by default. Audio is recorded only while you press “Talk” and goes only to this model; HAMZA does not keep it.",
+    asrLabel: "Speech to text",
+    off: "Off",
+    cloudNote: "Cloud: the recording is sent to this provider's servers.",
+    trains: "On the free tier the provider uses data to improve its products — don't say anything confidential.",
+    noKey: "No API key for this provider yet (Providers section).",
+    noOptions: "No model that accepts audio is listed.",
+  },
+
+  talk: {
+    start: "Talk",
+    stop: "Done",
+    transcribing: "Turning speech into text…",
+  },
+
 
 
   usage: {

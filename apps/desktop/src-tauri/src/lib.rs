@@ -4,9 +4,9 @@
 use std::sync::Arc;
 
 use hamza_core::ipc::{
-    AppInfo, AuditSummary, CapabilityView, ChatEventView, ChatRunSummary, ChatSendRequest,
-    GrantView, IpcError, MicEventView, MicInfoView, ProviderTestResult, ProviderView, TaskView,
-    UsageRowView,
+    AppInfo, AsrChoiceView, AuditSummary, CapabilityView, ChatEventView, ChatRunSummary,
+    ChatSendRequest, GrantView, IpcError, MicEventView, MicInfoView, ProviderTestResult,
+    ProviderView, TaskView, TranscriptView, UsageRowView, VoiceSettingsView,
 };
 use hamza_core::{AppCore, EventSink, MicSink};
 use tauri::ipc::Channel;
@@ -64,6 +64,32 @@ fn mic_start(core: State<'_, AppCore>, on_level: Channel<MicEventView>) -> IpcRe
 #[tauri::command]
 fn mic_stop(core: State<'_, AppCore>) -> bool {
     core.mic_stop()
+}
+
+#[tauri::command]
+fn voice_settings(core: State<'_, AppCore>) -> IpcResult<VoiceSettingsView> {
+    ipc(core.voice_settings())
+}
+
+#[tauri::command]
+fn voice_set_asr(
+    core: State<'_, AppCore>,
+    choice: Option<AsrChoiceView>,
+) -> IpcResult<VoiceSettingsView> {
+    ipc(core.voice_set_asr(choice))
+}
+
+#[tauri::command]
+fn voice_ptt_start(core: State<'_, AppCore>) -> IpcResult<()> {
+    ipc(core.voice_ptt_start())
+}
+
+/// Push-to-talk released: speech-to-text with the chosen model (refused in local-only mode
+/// when that model is in the cloud).
+#[tauri::command]
+async fn voice_ptt_stop(core: State<'_, AppCore>, local_only: bool) -> IpcResult<TranscriptView> {
+    let core = core.inner().clone();
+    ipc(core.voice_ptt_stop(local_only).await)
 }
 
 #[tauri::command]
@@ -208,7 +234,11 @@ pub fn run() -> tauri::Result<()> {
             grants_list,
             grant_revoke,
             mic_start,
-            mic_stop
+            mic_stop,
+            voice_settings,
+            voice_set_asr,
+            voice_ptt_start,
+            voice_ptt_stop
         ])
         .run(tauri::generate_context!())
 }

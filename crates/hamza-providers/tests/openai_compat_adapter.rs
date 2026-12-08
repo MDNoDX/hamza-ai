@@ -309,3 +309,64 @@ async fn foreign_provider_blocks_are_not_sent() {
     );
     assert!(body.contains("oldingi javob"));
 }
+
+#[tokio::test]
+async fn transcribes_audio_with_an_input_audio_part() {
+    use hamza_providers::TranscribeRequest;
+    let server = MockServer::start().await;
+    let wav = b"RIFF\x00\x00\x00\x00WAVEfmt ".to_vec();
+    Mock::given(method("POST"))
+        .and(path("/v1beta/openai/chat/completions"))
+        .and(bearer_token(KEY))
+        .and(body_partial_json(json!({
+            "model": "gemini-3.8-flash",
+            "stream": false,
+            "messages": [{"role": "user", "content": [
+                {"type": "text", "text": "Transcribe."},
+                {"type": "input_audio", "input_audio": {"data": "UklGRgAAAABXQVZFZm10IA==", "format": "wav"}}
+            ]}]
+        })))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "choices": [{"index": 0, "message": {"role": "assistant", "content": "  Salom, Hamza!\n"}}],
+            "usage": {"prompt_tokens": 40, "completion_tokens": 4}
+        })))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let p = provider_at(
+        "gemini",
+        &format!("{}/v1beta/openai", server.uri()),
+        Some(KEY),
+    );
+    let t = p
+        .transcribe(TranscribeRequest {
+            model: "gemini-3.8-flash".into(),
+            wav,
+            instruction: "Transcribe.".into(),
+        })
+        .await
+        .unwrap();
+    assert_eq!(t.text, "Salom, Hamza!");
+    assert_eq!(t.usage.output_tokens, Some(4));
+}
+
+#[tokio::test]
+async fn transcription_errors_are_typed_and_never_leak_the_key() {
+    use hamza_providers::TranscribeRequest;
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .respond_with(ResponseTemplate::new(401).set_body_string(format!("bad key {KEY}")))
+        .mount(&server)
+        .await;
+    let p = provider_at("gemini", &server.uri(), Some(KEY));
+    let e = p
+        .transcribe(TranscribeRequest {
+            model: "m".into(),
+            wav: vec![0; 8],
+            instruction: "x".into(),
+        })
+        .await
+        .unwrap_err();
+    assert_eq!(e.kind, ProviderErrorKind::Auth);
+    assert!(!e.to_string().contains(KEY));
+}

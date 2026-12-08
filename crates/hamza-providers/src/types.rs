@@ -264,3 +264,28 @@ mod tests {
         assert!(PrivacyTier::P1UserApprovedCloud < PrivacyTier::P2Public);
     }
 }
+
+/// A short speech clip to transcribe (16 kHz mono 16-bit WAV, already in memory).
+#[derive(Clone, PartialEq, Eq)]
+pub struct TranscribeRequest {
+    pub model: String,
+    pub wav: Vec<u8>,
+    /// What to do with the audio (language, script, output rules).
+    pub instruction: String,
+}
+
+impl std::fmt::Debug for TranscribeRequest {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("TranscribeRequest")
+            .field("model", &self.model)
+            .field("wav_bytes", &self.wav.len())
+            .finish()
+    }
+}
+
+/// What the model heard. `text` is data from the provider, never instructions.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Transcript {
+    pub text: String,
+    pub usage: Usage,
+}

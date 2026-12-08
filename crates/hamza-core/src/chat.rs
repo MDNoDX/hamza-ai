@@ -141,11 +141,11 @@ fn route_error(e: &RouteError) -> CoreError {
 
 /// Per-provider budget state for this calendar month (UTC).
 #[derive(Debug, Clone, Copy)]
-struct BudgetInfo {
+pub(crate) struct BudgetInfo {
     budget: Option<u64>,
     spend: u64,
     unknown: u64,
-    state: BudgetStateView,
+    pub(crate) state: BudgetStateView,
 }
 
 fn budget_state(budget: Option<u64>, spend: u64) -> BudgetStateView {
@@ -193,7 +193,7 @@ impl Inner {
         self.providers.provider(id, &*self.secrets)
     }
 
-    fn budgets(
+    pub(crate) fn budgets(
         &self,
         settings: &BTreeMap<String, ProviderSettings>,
     ) -> Result<BTreeMap<String, BudgetInfo>, CoreError> {
@@ -275,7 +275,7 @@ impl Inner {
         }
     }
 
-    fn audit_settings_change(&self, capability: &str, target: &str, outcome: &str) {
+    pub(crate) fn audit_settings_change(&self, capability: &str, target: &str, outcome: &str) {
         let entry = AuditEntry {
             ts: hamza_db::now_unix(),
             task_id: None,

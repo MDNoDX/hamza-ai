@@ -1,5 +1,7 @@
 // Re-exports of ts-rs generated types. Regenerate with `cargo test -p hamza-core`.
 export type * from "./generated/AppInfo";
+export type * from "./generated/AsrChoiceView";
+export type * from "./generated/AsrOptionView";
 export type * from "./generated/AuditRecordView";
 export type * from "./generated/AuditSummary";
 export type * from "./generated/BudgetStateView";
@@ -26,4 +28,6 @@ export type * from "./generated/StepStatusView";
 export type * from "./generated/TaskStepView";
 export type * from "./generated/TaskView";
 export type * from "./generated/ToolPreviewView";
+export type * from "./generated/TranscriptView";
 export type * from "./generated/UsageRowView";
+export type * from "./generated/VoiceSettingsView";

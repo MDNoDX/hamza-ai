@@ -26,7 +26,7 @@ use crate::provider::Provider;
 use crate::registry::{MaxTokensField, ProviderEntry};
 use crate::types::{
     ApiKey, ChatEvent, ChatRequest, ChatStream, ContentPart, Role, StopReason, ToolCall,
-    ToolChoice, Usage,
+    ToolChoice, TranscribeRequest, Transcript, Usage,
 };
 
 /// OpenAI-compatible adapter. Holds the key; `Debug` is not derived.
@@ -170,6 +170,30 @@ impl Provider for OpenAiCompatProvider {
         ))
     }
 
+    /// Chat Completions with an `input_audio` part (Gemini's OpenAI-compatible endpoint
+    /// documents this shape), non-streaming.
+    async fn transcribe(&self, req: TranscribeRequest) -> Result<Transcript, ProviderError> {
+        let body = transcribe_body(&req);
+        let rb = self
+            .client
+            .post(join_url(&self.entry.base_url, "/chat/completions"))
+            .json(&body);
+        let rb = apply_auth(rb, &self.entry.id, self.entry.auth, self.key.as_ref())?;
+        let v: Value = send(rb, &self.entry.id, &self.entry.base_url, self.key.as_ref())
+            .await?
+            .json()
+            .await
+            .map_err(|_| bad_response(&self.entry.id, "transcription is not valid JSON"))?;
+        let text = v
+            .pointer("/choices/0/message/content")
+            .and_then(Value::as_str)
+            .ok_or_else(|| bad_response(&self.entry.id, "transcription has no message content"))?;
+        Ok(Transcript {
+            text: text.trim().to_string(),
+            usage: v.get("usage").map(parse_usage).unwrap_or_default(),
+        })
+    }
+
     async fn list_models(&self) -> Result<Vec<String>, ProviderError> {
         let Some(path) = self.entry.models_endpoint.as_deref() else {
             return Ok(Vec::new());
@@ -198,6 +222,22 @@ impl Provider for OpenAiCompatProvider {
             })
             .collect())
     }
+}
+
+fn transcribe_body(req: &TranscribeRequest) -> Value {
+    use base64::Engine as _;
+    let data = base64::engine::general_purpose::STANDARD.encode(&req.wav);
+    json!({
+        "model": req.model,
+        "stream": false,
+        "messages": [{
+            "role": "user",
+            "content": [
+                {"type": "text", "text": req.instruction},
+                {"type": "input_audio", "input_audio": {"data": data, "format": "wav"}}
+            ]
+        }]
+    })
 }
 
 #[derive(Default)]

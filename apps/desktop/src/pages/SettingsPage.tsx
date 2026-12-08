@@ -8,6 +8,7 @@ import { useMotion, type MotionPreference } from "../motion";
 import { GrantsCard } from "../settings/GrantsCard";
 import { ProvidersCard } from "../settings/ProvidersCard";
 import { UsageCard } from "../settings/UsageCard";
+import { VoiceCard } from "../settings/VoiceCard";
 
 export function SettingsPage() {
   const { state } = useCore();
@@ -43,6 +44,7 @@ export function SettingsPage() {
       </Card>
       <LanguageCard />
       <ProvidersCard />
+      <VoiceCard />
       <GrantsCard />
       <UsageCard />
       <MotionCard />

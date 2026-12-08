@@ -3,6 +3,8 @@ import { useCallback, useEffect, useState } from "react";
 import type { ModelRefView, ProviderView } from "@hamza/ipc-types";
 import { ApprovalCard } from "../ask/ApprovalCard";
 import { Composer } from "../ask/Composer";
+import { TalkButton } from "../voice/TalkButton";
+import { useMic } from "../voice/mic";
 import { MessageList } from "../ask/MessageList";
 import { newId, useAskSession } from "../ask/session";
 import { Orb } from "../orb/Orb";
@@ -49,6 +51,8 @@ export function AskPage() {
   const reason = chatDisabledReason(state, i18n);
   const running = isRunning(ask);
   const runId = ask.run.runId;
+  const mic = useMic();
+  const [dictated, setDictated] = useState<{ seq: number; text: string } | null>(null);
 
   const send = useCallback(
     (text: string) => {
@@ -107,7 +111,7 @@ export function AskPage() {
   const empty = ask.conversation.messages.length === 0;
   return (
     <div className="ask">
-      <Orb state={deriveOrbState(ask)} quality="low" className="ask__orb" />
+      <Orb state={deriveOrbState(ask, mic.status.kind === "on")} quality="low" className="ask__orb" />
       <div className="ask__thread">
         {empty ? <AskWelcome state={state} /> : <MessageList messages={ask.conversation.messages} />}
       </div>
@@ -126,6 +130,10 @@ export function AskPage() {
           onNew={empty ? undefined : newConversation}
         />
         <Composer
+          {...(dictated ? { dictated } : {})}
+          {...(reason === undefined
+            ? { voice: <TalkButton localOnly={localOnly} onText={(text) => setDictated((d) => ({ seq: (d?.seq ?? 0) + 1, text }))} /> }
+            : {})}
           {...(reason === undefined ? { onSend: send } : {})}
           {...(reason === undefined ? {} : { disabledReason: reason })}
           {...(running ? { hint: i18n.t("ask.instructHint") } : {})}

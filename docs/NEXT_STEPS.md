@@ -11,14 +11,21 @@ at 30/s, digital-silence flag for a denied permission; `hamza-core/src/voice.rs`
 audited as `voice.mic`; Home has a mic toggle; `voice/mic.tsx` feeds `orbAudio` → LISTENING).
 `Info.plist` (NSMicrophoneUsageDescription) + `Entitlements.plist` (`audio-input`) checked in the
 built bundle. Not done: a real-mic run (owner must click Allow in the macOS prompt).
+Done: push-to-talk speech-to-text. `hamza-voice` keeps a clip in memory only while "Gapirish" is
+on (≤60 s, non-blocking audio thread), resamples to 16 kHz WAV; `Provider::transcribe` (OpenAI-compatible
+`input_audio`, Gemini docs); core `voice_settings`/`voice_set_asr`/`voice_ptt_start`/`voice_ptt_stop`
+with opt-in, local-only refusal, budget and enabled checks, ledger row `speech_to_text`, audit
+`voice.asr` (length only, never the text). Ask composer gets the text; the user sends it.
 Next, in order:
 1. Owner: open the packaged app, press "Mikrofonni yoqish", allow the prompt; check the orb reacts.
+   Then add a Gemini key, choose it in Settings → Ovoz, test Uzbek/English phrases (K25).
    Ad-hoc signing may reset the permission on each rebuild (K4/K13).
 2. Look at the orb in the packaged app (WKWebView) and measure fps/CPU/GPU per state with Activity
    Monitor/Instruments → `docs/BENCHMARKS.md` (acceptance needs numbers).
-3. Silero VAD + push-to-talk turn; ASR: English local (whisper.cpp) and Uzbek via an owner-approved
-   cloud option (Gemini audio input with the free key is a candidate — verify Uzbek quality first).
-4. TTS + SPEAKING driven by playback level (write it into `orbAudio`; add "speaking" to `followsAudio`); barge-in by button (AEC is Phase 6).
+3. Silero VAD (auto end of speech, hands-free turn) and a local English ASR (whisper.cpp or Apple
+   SpeechAnalyzer via the Phase 6 Swift helper) so voice works offline for English.
+4. TTS + SPEAKING driven by playback level. Candidate for Uzbek: `gemini-3.8-flash-tts` (docs say
+   130+ languages; check Uzbek and terms first); English: AVSpeechSynthesizer (write it into `orbAudio`; add "speaking" to `followsAudio`); barge-in by button (AEC is Phase 6).
 
 ## Waiting on the owner
 1. Answer open questions: Apple Developer Program membership; commercial intent; HAMZA's own
