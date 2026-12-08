@@ -32,6 +32,15 @@ core `voice_set_tts`/`voice_speak`/`voice_speak_stop`, text cleaned of code/mark
    playback_start) in a developer panel and `BENCHMARKS.md`; local English TTS via `say`/AVSpeech
    (Phase 6 helper) so English read-aloud works offline. (write it into `orbAudio`; add "speaking" to `followsAudio`); barge-in by button (AEC is Phase 6).
 
+Done: live Mac metrics. `crates/hamza-system` (sysinfo 0.40 CPU two-sample, memory, swap, load,
+uptime; data volume `/System/Volumes/Data`; `sysctl kern.memorystatus_vm_pressure_level`;
+`pmset -g batt` parser), agent tool `system_metrics` (READ_ONLY, through the policy gate), Tauri
+command `system_metrics`, Home gauges polled every 3 s only while the window is visible.
+5. Owner: look at the Home "Mac koʻrsatkichlari" card in the packaged app and compare with Activity
+   Monitor (CPU %, memory used, disk free, battery).
+6. Next Phase 5 Mac slice: `storage.scan` (read-only largest folders under Home, cached, cancellable)
+   then `storage.cleanup` (Trash only, with restore list and approval card).
+
 ## Waiting on the owner
 1. Answer open questions: Apple Developer Program membership; commercial intent; HAMZA's own
    license; which cloud provider keys come first.

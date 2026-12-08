@@ -163,3 +163,15 @@
 - Tests: Rust 328 passed, clippy clean; vitest 103/103; cargo-deny licenses ok. Not tested on the
   real speaker or with a real key (K25).
 
+## 2026-12-08 — Phase 5 live Mac metrics
+- New crate `hamza-system` (sysinfo 0.40, MIT; features `system`, `disk` only). CPU is `None` until
+  two samples ≥200 ms apart; battery/pressure/disk/load/uptime are `None` when macOS does not give
+  them. `pmset` and `sysctl` run by absolute path; parsers unit-tested with real output shapes.
+- `system_metrics` agent tool (READ_ONLY, rounded GB values, nulls kept) and core/Tauri command;
+  `system.metrics` Implemented in the catalog (honesty tests updated).
+- Home: gauges for CPU, memory (+ pressure badge, swap), disk, battery; polling pauses while hidden.
+- Tests: Rust 339 passed (reader on this Mac, parsers, tool JSON, core command), clippy clean,
+  vitest 105/105, cargo-deny licenses ok, npm license gate ok, gitleaks clean. Commit `bbdc4d4`.
+- `pnpm tauri build --bundles app` ok (9.67 MiB) and launched; the window opened on another Space
+  and could not be captured, so the Home card was not seen in the packaged app (owner check).
+
