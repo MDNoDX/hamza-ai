@@ -9,6 +9,8 @@ const mocks = vi.hoisted(() => ({
   chatSend: vi.fn(),
   approvalRespond: vi.fn(),
   chatCancel: vi.fn(),
+  micStart: vi.fn(),
+  micStop: vi.fn(),
 }));
 
 vi.mock("./ipc", () => ({
@@ -27,6 +29,8 @@ vi.mock("./ipc", () => ({
     usageRecent: () => Promise.resolve([]),
     tasksRecent: () => Promise.resolve([]),
     grantsList: () => Promise.resolve([]),
+    micStart: mocks.micStart,
+    micStop: mocks.micStop,
   },
 }));
 
@@ -120,6 +124,7 @@ async function go(hash: string) {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  mocks.micStop.mockResolvedValue(true);
   window.location.hash = "";
   window.localStorage.clear();
   document.documentElement.lang = "";
@@ -193,6 +198,54 @@ describe("Home", () => {
     expect(within(roadmap).getByText(t("home.roadmap.phase", { phase: 4 }))).toBeTruthy();
     expect(within(roadmap).getByText(`${uz.capabilities.chat.cloud.title} · ${uz.capabilities.chat.local.title}`)).toBeTruthy();
     expect(within(roadmap).getByText(uz.status.blocked)).toBeTruthy();
+  });
+
+  it("mic: listens only while the native mic is open and says when no sound arrives", async () => {
+    connected();
+    const MIC = {
+      id: "voice.mic",
+      title: "Microphone",
+      description: "Listen.",
+      risk: "LOW",
+      network: "offline",
+      status: { status: "available" },
+    };
+    mocks.capabilities.mockResolvedValue([...CAPS, MIC]);
+    let emit: (e: unknown) => void = () => undefined;
+    mocks.micStart.mockImplementation((onEvent: (e: unknown) => void) => {
+      emit = onEvent;
+      return Promise.resolve({ device: "MacBook Pro Microphone", sampleRate: 48000, channels: 1 });
+    });
+    render(<App />);
+    expect(await screen.findByText(uz.orb.state.idle)).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: uz.mic.start }));
+    expect(await screen.findByText(uz.orb.state.listening)).toBeTruthy();
+    expect(screen.getByText("MacBook Pro Microphone")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    const level = (silentInput: boolean) =>
+      act(async () => emit({ event: "level", data: { level: 0, low: 0, mid: 0, high: 0, silentInput } }));
+    await level(true);
+    expect(screen.getByRole("alert").textContent).toBe(uz.mic.silent);
+    await level(false);
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: uz.mic.stop }));
+    expect(await screen.findByText(uz.orb.state.idle)).toBeTruthy();
+    expect(mocks.micStop).toHaveBeenCalled();
+  });
+
+  it("mic: a denied permission is explained, not hidden", async () => {
+    connected();
+    mocks.capabilities.mockResolvedValue([
+      ...CAPS,
+      { id: "voice.mic", title: "Microphone", description: "", risk: "LOW", network: "offline", status: { status: "available" } },
+    ]);
+    mocks.micStart.mockRejectedValue(Object.assign(new Error("denied"), { code: "mic_denied" }));
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: uz.mic.start }));
+    expect((await screen.findByRole("alert")).textContent).toBe(uz.errors.mic_denied);
+    expect(screen.getByText(uz.orb.state.idle)).toBeTruthy();
   });
 
   it("shows a localized message for the error code and the raw message only as detail", async () => {

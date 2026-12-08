@@ -325,7 +325,7 @@ mod tests {
     fn builtin_catalog_registers_cleanly_and_is_honest() {
         let reg = CapabilityRegistry::with_builtins().unwrap();
         assert!(!reg.is_empty());
-        // Only what has code and tests through Phase 4 is marked implemented.
+        // Only what has code and tests is marked implemented (voice.mic: Phase 5 mic level).
         let mut implemented: Vec<_> = builtin_catalog()
             .into_iter()
             .filter(|c| c.implementation == Implementation::Implemented)
@@ -340,7 +340,8 @@ mod tests {
                 "core.audit",
                 "notes.create",
                 "system.time",
-                "tasks.queue"
+                "tasks.queue",
+                "voice.mic"
             ]
         );
         // The SystemProbe never claims a key or a local model, so chat stays unavailable until

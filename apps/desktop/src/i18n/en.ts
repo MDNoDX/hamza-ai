@@ -186,6 +186,10 @@ export const en: Messages = {
     },
     voice: {
       live: { title: "Live voice", description: "Push-to-talk conversation with barge-in." },
+      mic: {
+        title: "Microphone",
+        description: "Listen through the Mac's microphone; only the sound level is used so far, no audio is kept.",
+      },
     },
     documents: {
       office: { title: "Documents", description: "Read and produce PDF, DOCX, XLSX and PPTX files." },
@@ -213,6 +217,9 @@ export const en: Messages = {
   errors: {
     test_unsupported: "This provider has no model list, so HAMZA cannot check the key without sending a request. Send a short chat message to check it.",
     open_failed: "Could not open the browser. Open the provider's website yourself.",
+    mic_unavailable: "No microphone found. Check that one is connected.",
+    mic_denied: "Microphone access is off. Allow HAMZA in System Settings → Privacy & Security → Microphone.",
+    mic_failed: "The microphone stopped (the device may have been disconnected). Try turning it on again.",
     provider_auth: "The provider rejected the key. Check your API key in Settings and enter it again.",
     rate_limited: "The provider is temporarily limiting requests. Wait a moment and try again.",
     network: "Could not reach the network. Check your internet connection and try again.",
@@ -485,6 +492,16 @@ export const en: Messages = {
       sleep: "Paused",
     },
   },
+  mic: {
+    start: "Turn on microphone",
+    stop: "Turn off microphone",
+    starting: "Opening the microphone…",
+    device: "Microphone:",
+    silent:
+      "No sound is coming from the microphone. Allow HAMZA in System Settings → Privacy & Security → Microphone.",
+    note: "Only the sound level is used for now; speech recognition comes next. No audio is kept.",
+  },
+
 
   usage: {
     title: "Usage ledger",

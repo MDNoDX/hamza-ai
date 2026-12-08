@@ -130,3 +130,15 @@
 - `scripts/check.sh` gates (compact output). Orb: three 0.187 + @react-three/fiber 9.8.2 (MIT),
   lazy chunk 245 KB gzip; browser check rendered core/shells/membrane/particles, label "Tayyor".
   vitest 96/96, license gate ok. Not checked: packaged app view, fps/CPU numbers.
+
+## 2026-12-08 — Phase 5 native mic level
+- New crate `hamza-voice` (cpal 0.18.2, Apache-2.0; cargo-deny licenses ok): default input on a
+  dedicated thread, levels only (no samples kept), transient errors (route change, xrun) ignored,
+  others end capture with `mic_failed`. Core: `mic_start`/`mic_stop`, audit `voice.mic`, capability
+  `voice.mic` Implemented; `voice.live` moved to Phase 5 in the catalog.
+- UI: Home mic toggle (only when the registry says Available), LISTENING orb follows the level,
+  silent-input and permission messages in uz/en.
+- Tests: Rust 304 passed (level meter 4, core mic 2 with a fake source), clippy clean; vitest 99/99.
+  `pnpm tauri build --bundles app` ok (9.44 MB); bundle has the mic usage string, `audio-input`
+  entitlement, hardened runtime (ad-hoc). Not tested: real microphone capture.
+

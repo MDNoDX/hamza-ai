@@ -68,6 +68,8 @@ vi.mock("../ipc", () => ({
     usageRecent: () => Promise.resolve(USAGE),
     tasksRecent: () => Promise.resolve(TASKS),
     grantsList: () => Promise.resolve(GRANTS),
+    micStart: () => new Promise(() => undefined),
+    micStop: () => Promise.resolve(true),
   },
 }));
 
@@ -166,7 +168,7 @@ describe("catalog integrity", () => {
       "provider_auth", "rate_limited", "network", "timeout", "cancelled", "invalid_request", "model_not_found",
       "provider_unavailable", "bad_response", "policy_denied", "approval_denied", "tool_failed", "tool_timeout",
       "invalid_plan", "budget_exceeded", "no_eligible_model", "keychain", "internal", "unknown", "busy",
-      "test_unsupported", "open_failed",
+      "test_unsupported", "open_failed", "mic_unavailable", "mic_denied", "mic_failed",
     ];
     for (const code of codes) {
       expect(UZ[`errors.${code}`], code).toBeTruthy();
@@ -237,7 +239,7 @@ const ENGLISH_BLOCKED_REASON = "Not usable within 16 GB of unified memory.";
 
 function status(id: string, index: number) {
   if (id === "video.generate") return { status: "blocked", reason: ENGLISH_BLOCKED_REASON };
-  if (["core.audit", "system.time", "notes.create"].includes(id)) return { status: "available" };
+  if (["core.audit", "system.time", "notes.create", "voice.mic"].includes(id)) return { status: "available" };
   if (id === "chat.cloud") return { status: "missing", missing: [{ kind: "api_key", provider: "anthropic" }] };
   if (id === "chat.local") return { status: "missing", missing: [{ kind: "binary", name: "ollama" }] };
   if (id === "browser.research") return { status: "planned", phase: 6, missing: [{ kind: "worker", name: "node-playwright" }] };

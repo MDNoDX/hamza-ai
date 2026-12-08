@@ -61,6 +61,15 @@ pub fn builtin_catalog() -> Vec<Capability> {
             implementation: Implementation::Implemented,
         },
         Capability {
+            id: "voice.mic".into(),
+            title: "Microphone".into(),
+            description: "Listen through the Mac's microphone; only the sound level is used so far, no audio is kept.".into(),
+            risk: RiskLevel::Low,
+            dependencies: vec![],
+            network: NetworkNeed::Offline,
+            implementation: Implementation::Implemented,
+        },
+        Capability {
             id: "notes.create".into(),
             title: "Create note".into(),
             description: "Create a note in HAMZA's workspace folder (asks first).".into(),
@@ -187,7 +196,7 @@ pub fn builtin_catalog() -> Vec<Capability> {
             "Live voice",
             "Push-to-talk conversation with barge-in.",
             RiskLevel::ReadOnly,
-            9,
+            5,
         ),
         planned(
             "documents.office",

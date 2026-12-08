@@ -1,6 +1,6 @@
 /**
  * Orb state, derived only from real Ask run state (VOICE_AND_ORB_DESIGN §B3).
- * LISTENING needs the native mic pipeline (not built yet), so it is never produced here.
+ * LISTENING comes from the native mic being open; its motion follows the real mic level.
  * Until TTS exists, SPEAKING follows the streamed reply text, the real output signal.
  */
 import type { AskState } from "../ask/run";
@@ -9,7 +9,7 @@ export type OrbState = "idle" | "listening" | "thinking" | "speaking" | "executi
 
 export const ORB_STATES: readonly OrbState[] = ["idle", "listening", "thinking", "speaking", "executing", "error", "sleep"];
 
-export function deriveOrbState(ask: AskState): OrbState {
+export function deriveOrbState(ask: AskState, micOn = false): OrbState {
   const { run } = ask;
   const messages = ask.conversation.messages;
   if (run.runId !== null) {
@@ -20,6 +20,7 @@ export function deriveOrbState(ask: AskState): OrbState {
     if (streaming && streaming.text.length > 0) return "speaking";
     return "thinking";
   }
+  if (micOn) return "listening";
   const last = messages[messages.length - 1];
   if (last && last.role === "assistant" && last.status === "error") return "error";
   return "idle";
@@ -58,4 +59,33 @@ export function orbFrameRate(state: OrbState): "full" | number {
   if (state === "idle" || state === "error") return 20;
   if (state === "sleep") return 8;
   return "full";
+}
+
+/** Latest audio level (0..1, dB scale), written by the native level stream, read per frame. */
+export interface AudioLevel {
+  level: number;
+  low: number;
+  mid: number;
+  high: number;
+}
+
+export const SILENT: AudioLevel = { level: 0, low: 0, mid: 0, high: 0 };
+
+/** Shared, mutable on purpose: 30 updates/s must not re-render React. */
+export const orbAudio: { current: AudioLevel } = { current: { ...SILENT } };
+
+/** States whose motion follows the audio level. */
+export function followsAudio(state: OrbState): boolean {
+  return state === "listening";
+}
+
+/** Targets with the audio level mixed in (louder → more energy, size and glow). */
+export function withAudio(t: OrbTargets, a: AudioLevel): OrbTargets {
+  return {
+    ...t,
+    energy: t.energy + a.level * 0.7 + a.low * 0.2,
+    scale: t.scale + a.level * 0.06,
+    glow: t.glow + a.mid * 0.35,
+    speed: t.speed + a.high * 0.5,
+  };
 }

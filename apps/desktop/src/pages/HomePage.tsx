@@ -1,4 +1,4 @@
-import { Card, EmptyState, Skeleton, StatusBadge } from "@hamza/ui";
+import { Button, Card, EmptyState, Skeleton, StatusBadge } from "@hamza/ui";
 import { formatClock, formatLongDate, greetingPeriod, timeZoneLabel, useNow } from "../clock";
 import { pickCapabilities, useCore, type CoreState } from "../core";
 import { AuditList } from "../components/AuditList";
@@ -10,6 +10,7 @@ import { Orb } from "../orb/Orb";
 import { deriveOrbState } from "../orb/orbState";
 import type { CapabilityView } from "../ipc";
 import { hrefFor } from "../router";
+import { useMic } from "../voice/mic";
 import { countStatuses, groupByPlannedPhase, presentChain, presentStatus } from "../status";
 
 export function HomePage() {
@@ -33,6 +34,7 @@ function Hero({ state }: { state: CoreState }) {
   const now = useNow("second");
   const { time, seconds } = formatClock(now, intlLocale);
   const { ask } = useAskSession();
+  const mic = useMic();
   return (
     <section className="hero" aria-labelledby="hero-greeting">
       <div className="hero__clock">
@@ -48,7 +50,10 @@ function Hero({ state }: { state: CoreState }) {
         <p className="hero__date">{formatLongDate(now, intlLocale)}</p>
         <p className="hero__zone">{t("clock.zoneSource", { zone: timeZoneLabel(now, intlLocale) })}</p>
       </div>
-      <Orb state={deriveOrbState(ask)} quality="high" className="hero__orb" />
+      <div className="hero__voice">
+        <Orb state={deriveOrbState(ask, mic.status.kind === "on")} quality="high" className="hero__orb" />
+        {state.kind === "ready" && <MicControl capabilities={state.capabilities} />}
+      </div>
       <dl className="hero__facts" aria-label={t("home.hero.facts")}>
         {state.kind === "ready" ? (
           <>
@@ -87,6 +92,44 @@ function Hero({ state }: { state: CoreState }) {
         )}
       </dl>
     </section>
+  );
+}
+
+/** Mic on/off. Shown only when the registry says the mic capability is available. */
+function MicControl({ capabilities }: { capabilities: CapabilityView[] }) {
+  const { t, errorMessage } = useI18n();
+  const { status, start, stop } = useMic();
+  const cap = pickCapabilities(capabilities, ["voice.mic"]).found[0];
+  if (cap?.status.status !== "available") return null;
+  const on = status.kind === "on";
+  return (
+    <div className="mic">
+      <Button
+        variant={on ? "primary" : "ghost"}
+        size="sm"
+        aria-pressed={on}
+        disabled={status.kind === "starting"}
+        onClick={() => void (on ? stop() : start())}
+      >
+        {status.kind === "starting" ? t("mic.starting") : on ? t("mic.stop") : t("mic.start")}
+      </Button>
+      {status.kind === "on" && (
+        <p className="mic__meta">
+          {t("mic.device")} <span data-raw>{status.device}</span>
+        </p>
+      )}
+      {status.kind === "on" && status.silentInput && (
+        <p className="mic__warn" role="alert">
+          {t("mic.silent")}
+        </p>
+      )}
+      {status.kind === "error" && (
+        <p className="mic__warn" role="alert">
+          {errorMessage(status.code)}
+        </p>
+      )}
+      {on && <p className="mic__meta">{t("mic.note")}</p>}
+    </div>
   );
 }
 

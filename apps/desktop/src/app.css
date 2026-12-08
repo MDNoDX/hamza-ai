@@ -1360,9 +1360,31 @@ textarea:focus-visible,
 .orb__static[data-state="sleep"] {
   opacity: 0.45;
 }
+.hero__voice {
+  display: grid;
+  justify-items: center;
+  align-self: center;
+  gap: var(--hz-space-2);
+  max-width: 260px;
+}
 .hero__orb {
   --orb-size: 200px;
-  align-self: center;
+}
+.mic {
+  display: grid;
+  justify-items: center;
+  gap: var(--hz-space-1);
+  text-align: center;
+}
+.mic__meta {
+  margin: 0;
+  font-size: var(--hz-text-xs);
+  color: var(--hz-color-text-muted);
+}
+.mic__warn {
+  margin: 0;
+  font-size: var(--hz-text-xs);
+  color: var(--hz-color-warning);
 }
 .ask__orb {
   --orb-size: 72px;

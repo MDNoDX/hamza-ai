@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main",
-  "description": "Main window: HAMZA core commands only (queries, chat runs, approvals, provider settings). No fs, shell, http or opener access; provider_open_key_page opens only a built-in registry https URL.",
+  "description": "Main window: HAMZA core commands only (queries, chat runs, approvals, provider settings). No fs, shell, http or opener access; provider_open_key_page opens only a built-in registry https URL; mic_start streams mic levels only (no audio).",
   "windows": [
     "main"
   ],
@@ -25,6 +25,8 @@
     "allow-usage-recent",
     "allow-tasks-recent",
     "allow-grants-list",
-    "allow-grant-revoke"
+    "allow-grant-revoke",
+    "allow-mic-start",
+    "allow-mic-stop"
   ]
 }

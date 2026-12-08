@@ -446,3 +446,33 @@ pub struct TaskView {
     pub error_code: Option<String>,
     pub steps: Vec<TaskStepView>,
 }
+
+/// The microphone HAMZA opened (`mic_start`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct MicInfoView {
+    pub device: String,
+    pub sample_rate: u32,
+    pub channels: u16,
+}
+
+/// Streamed over a Tauri channel while the mic is open (~30 levels per second). Levels only:
+/// no audio leaves the native side.
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(tag = "event", content = "data", rename_all = "snake_case")]
+#[ts(export)]
+pub enum MicEventView {
+    /// All values 0..1 (dB scale, -60..-6 dBFS).
+    #[serde(rename_all = "camelCase")]
+    Level {
+        level: f32,
+        low: f32,
+        mid: f32,
+        high: f32,
+        /// Only exact zeros so far: on macOS that usually means mic permission is off.
+        silent_input: bool,
+    },
+    /// Capture stopped on its own (device removed, …).
+    Ended { code: String },
+}

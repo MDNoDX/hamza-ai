@@ -13,6 +13,8 @@ import type {
   ChatSendRequest,
   GrantView,
   IpcError,
+  MicEventView,
+  MicInfoView,
   ProviderTestResult,
   ProviderView,
   TaskView,
@@ -28,6 +30,8 @@ export type {
   ChatSendRequest,
   GrantView,
   IpcError,
+  MicEventView,
+  MicInfoView,
   ProviderTestResult,
   ProviderView,
   TaskView,
@@ -70,6 +74,13 @@ function chatSend(request: ChatSendRequest, onEvent: (event: ChatEventView) => v
   return call<ChatRunSummary>("chat_send", { request, onEvent: channel });
 }
 
+/** Open the native microphone; ~30 level events per second arrive on `onEvent` until `micStop`. */
+function micStart(onEvent: (event: MicEventView) => void): Promise<MicInfoView> {
+  const channel = new Channel<MicEventView>();
+  channel.onmessage = onEvent;
+  return call<MicInfoView>("mic_start", { onLevel: channel });
+}
+
 export const ipc = {
   appInfo: () => call<AppInfo>("app_info"),
   capabilities: () => call<CapabilityView[]>("capabilities"),
@@ -88,6 +99,8 @@ export const ipc = {
   providerRemoveKey: (providerId: string) => call<null>("provider_remove_key", { providerId }),
   providerTest: (providerId: string) => call<ProviderTestResult>("provider_test", { providerId }),
   grantsList: () => call<GrantView[]>("grants_list"),
+  micStart,
+  micStop: () => call<boolean>("mic_stop"),
   grantRevoke: (grantId: number) => call<null>("grant_revoke", { grantId }),
   /** Opens the built-in provider's official API-key page in the default browser (URL from the core registry). */
   providerOpenKeyPage: (providerId: string) => call<null>("provider_open_key_page", { providerId }),

@@ -8,6 +8,7 @@ pub mod ipc;
 pub mod keychain;
 mod ledger;
 mod providers;
+mod voice;
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -34,6 +35,7 @@ use crate::ipc::{
 };
 use crate::keychain::{KeychainStore, SecretAnchorStore, SecretStore};
 use crate::providers::{ProviderService, ProviderSettings};
+pub use crate::voice::MicSink;
 
 pub use crate::chat::EventSink;
 
@@ -116,6 +118,7 @@ pub struct Inner {
     /// Last verified audit head, when the last full check ran and SQLite's `data_version`
     /// at that time (K18).
     integrity_cache: Mutex<Option<IntegrityCache>>,
+    voice: voice::VoiceState,
 }
 
 #[derive(Debug, Clone)]
@@ -186,6 +189,7 @@ impl AppCore {
                 tools: Arc::new(tools),
                 chat: ChatState::default(),
                 integrity_cache: Mutex::new(None),
+                voice: voice::VoiceState::default(),
             }),
         };
         let integrity = core.startup_integrity()?;
@@ -570,7 +574,13 @@ mod tests {
             .collect();
         assert_eq!(
             available,
-            vec!["core.audit", "notes.create", "system.time", "tasks.queue"]
+            vec![
+                "core.audit",
+                "notes.create",
+                "system.time",
+                "tasks.queue",
+                "voice.mic"
+            ]
         );
     }
 

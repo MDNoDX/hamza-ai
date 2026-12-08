@@ -6,14 +6,19 @@
 Done: orb (`apps/desktop/src/orb/`: `orbState.ts` derives idle/thinking/speaking/executing/error/sleep
 from real Ask run state; `OrbScene.tsx` lazy R3F scene, calm states at 20/8 fps, stops when the
 window is hidden; `Orb.tsx` static fallback for reduced motion / no WebGL2). Tests: `orbState.test.ts`.
+Done: native mic level (`crates/hamza-voice`: cpal 0.18 default input on its own thread, RMS + 3 bands
+at 30/s, digital-silence flag for a denied permission; `hamza-core/src/voice.rs` `mic_start`/`mic_stop`
+audited as `voice.mic`; Home has a mic toggle; `voice/mic.tsx` feeds `orbAudio` → LISTENING).
+`Info.plist` (NSMicrophoneUsageDescription) + `Entitlements.plist` (`audio-input`) checked in the
+built bundle. Not done: a real-mic run (owner must click Allow in the macOS prompt).
 Next, in order:
-1. Look at the orb in the packaged app (WKWebView) and measure fps/CPU/GPU per state with Activity
+1. Owner: open the packaged app, press "Mikrofonni yoqish", allow the prompt; check the orb reacts.
+   Ad-hoc signing may reset the permission on each rebuild (K4/K13).
+2. Look at the orb in the packaged app (WKWebView) and measure fps/CPU/GPU per state with Activity
    Monitor/Instruments → `docs/BENCHMARKS.md` (acceptance needs numbers).
-2. Native mic capture (Rust `cpal`) → level stream over a Tauri Channel → LISTENING state + orb
-   membrane driven by RMS. Needs mic TCC; ad-hoc signing may reset it (K4/K13).
 3. Silero VAD + push-to-talk turn; ASR: English local (whisper.cpp) and Uzbek via an owner-approved
    cloud option (Gemini audio input with the free key is a candidate — verify Uzbek quality first).
-4. TTS + SPEAKING driven by playback level; barge-in by button (AEC is Phase 6).
+4. TTS + SPEAKING driven by playback level (write it into `orbAudio`; add "speaking" to `followsAudio`); barge-in by button (AEC is Phase 6).
 
 ## Waiting on the owner
 1. Answer open questions: Apple Developer Program membership; commercial intent; HAMZA's own

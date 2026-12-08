@@ -19,6 +19,7 @@ hamza-tools = { path = "crates/hamza-tools" }
 hamza-providers = { path = "crates/hamza-providers" }
 hamza-tasks = { path = "crates/hamza-tasks" }
 hamza-agent = { path = "crates/hamza-agent" }
+hamza-voice = { path = "crates/hamza-voice" }
 
 async-trait = "0.1"
 futures-util = "0.3"

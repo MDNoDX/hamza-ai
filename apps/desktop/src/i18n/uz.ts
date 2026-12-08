@@ -217,6 +217,10 @@ export const uz = {
     },
     voice: {
       live: { title: "Jonli ovoz", description: "Bosib gaplashish rejimida suhbat, gapni boʻlish imkoniyati bilan." },
+      mic: {
+        title: "Mikrofon",
+        description: "Mac mikrofoni orqali tinglash; hozircha faqat ovoz balandligi ishlatiladi, audio saqlanmaydi.",
+      },
     },
     documents: {
       office: { title: "Hujjatlar", description: "PDF, DOCX, XLSX va PPTX fayllarni oʻqish va yaratish." },
@@ -244,6 +248,9 @@ export const uz = {
   errors: {
     test_unsupported: "Bu provayderda modellar roʻyxati yoʻq, shuning uchun HAMZA kalitni soʻrov yubormasdan tekshira olmaydi. Tekshirish uchun qisqa xabar yuboring.",
     open_failed: "Brauzerni ochib boʻlmadi. Provayder saytini oʻzingiz oching.",
+    mic_unavailable: "Mikrofon topilmadi. Mikrofon ulanganini tekshiring.",
+    mic_denied: "Mikrofonga ruxsat berilmagan. Tizim sozlamalari → Maxfiylik va xavfsizlik → Mikrofon boʻlimida HAMZAʼga ruxsat bering.",
+    mic_failed: "Mikrofon toʻxtab qoldi (qurilma uzilgan boʻlishi mumkin). Qayta yoqib koʻring.",
     provider_auth: "Provayder kalitni qabul qilmadi. Sozlamalarda API kalitini tekshirib, qayta kiriting.",
     rate_limited: "Provayder soʻrovlarni vaqtincha cheklab qoʻydi. Birozdan soʻng qayta urinib koʻring.",
     network: "Tarmoqqa ulanib boʻlmadi. Internet aloqasini tekshirib, qayta urinib koʻring.",
@@ -515,6 +522,16 @@ export const uz = {
       error: "Xatolik yuz berdi",
       sleep: "Pauzada",
     },
+  },
+
+  mic: {
+    start: "Mikrofonni yoqish",
+    stop: "Mikrofonni oʻchirish",
+    starting: "Mikrofon ochilmoqda…",
+    device: "Mikrofon:",
+    silent:
+      "Mikrofondan ovoz kelmayapti. Tizim sozlamalari → Maxfiylik va xavfsizlik → Mikrofon boʻlimida HAMZAʼga ruxsat bering.",
+    note: "Hozircha faqat ovoz balandligi ishlatiladi; nutqni tanish keyingi qadamda. Audio saqlanmaydi.",
   },
 
   usage: {

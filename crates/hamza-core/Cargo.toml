@@ -17,6 +17,7 @@ hamza-policy.workspace = true
 hamza-providers.workspace = true
 hamza-tasks.workspace = true
 hamza-tools.workspace = true
+hamza-voice.workspace = true
 reqwest.workspace = true
 serde_json.workspace = true
 tokio.workspace = true

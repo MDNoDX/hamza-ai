@@ -5,9 +5,10 @@ use std::sync::Arc;
 
 use hamza_core::ipc::{
     AppInfo, AuditSummary, CapabilityView, ChatEventView, ChatRunSummary, ChatSendRequest,
-    GrantView, IpcError, ProviderTestResult, ProviderView, TaskView, UsageRowView,
+    GrantView, IpcError, MicEventView, MicInfoView, ProviderTestResult, ProviderView, TaskView,
+    UsageRowView,
 };
-use hamza_core::{AppCore, EventSink};
+use hamza_core::{AppCore, EventSink, MicSink};
 use tauri::ipc::Channel;
 use tauri::{Manager, State};
 
@@ -49,6 +50,20 @@ async fn chat_send(
         let _ = on_event.send(event);
     });
     ipc(core.chat_send(request, sink).await)
+}
+
+/// Opens the default microphone; levels stream over `on_level` until `mic_stop`.
+#[tauri::command]
+fn mic_start(core: State<'_, AppCore>, on_level: Channel<MicEventView>) -> IpcResult<MicInfoView> {
+    let sink: MicSink = Arc::new(move |event| {
+        let _ = on_level.send(event);
+    });
+    ipc(core.mic_start(sink))
+}
+
+#[tauri::command]
+fn mic_stop(core: State<'_, AppCore>) -> bool {
+    core.mic_stop()
 }
 
 #[tauri::command]
@@ -191,7 +206,9 @@ pub fn run() -> tauri::Result<()> {
             usage_recent,
             tasks_recent,
             grants_list,
-            grant_revoke
+            grant_revoke,
+            mic_start,
+            mic_stop
         ])
         .run(tauri::generate_context!())
 }

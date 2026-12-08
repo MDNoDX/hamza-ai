@@ -6,7 +6,7 @@
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
-import { ORB_TARGETS, orbFrameRate, type OrbState, type OrbTargets } from "./orbState";
+import { followsAudio, ORB_TARGETS, orbAudio, orbFrameRate, SILENT, withAudio, type OrbState, type OrbTargets } from "./orbState";
 
 export type OrbQuality = "low" | "medium" | "high";
 
@@ -227,9 +227,10 @@ function OrbBody({ state, quality }: { state: OrbState; quality: OrbQuality }) {
 
   useFrame((_, rawDelta) => {
     const dt = Math.min(rawDelta, 0.1);
-    const target = ORB_TARGETS[state];
     const l = live.current;
-    const k = 1 - Math.exp(-dt * 6); // ~400 ms settle
+    const target = withAudio(ORB_TARGETS[state], followsAudio(state) ? orbAudio.current : SILENT);
+    // Audio-driven states react fast (~100 ms); state changes settle in ~400 ms.
+    const k = 1 - Math.exp(-dt * (followsAudio(state) ? 20 : 6));
     l.energy += (target.energy - l.energy) * k;
     l.speed += (target.speed - l.speed) * k;
     l.glow += (target.glow - l.glow) * k;

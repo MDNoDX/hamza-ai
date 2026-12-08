@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { askReducer, emptyAsk, type AskState } from "../ask/run";
-import { deriveOrbState, ORB_STATES, ORB_TARGETS, orbFrameRate } from "./orbState";
+import { deriveOrbState, followsAudio, ORB_STATES, ORB_TARGETS, orbFrameRate, SILENT, withAudio } from "./orbState";
 import { uz, en } from "../i18n";
 
 const sent: AskState = askReducer(emptyAsk, { type: "send", runId: "r1", userId: "u1", assistantId: "a1", text: "Salom" });
@@ -24,9 +24,20 @@ describe("deriveOrbState", () => {
     expect(deriveOrbState(failed)).toBe("error");
   });
 
-  it("never claims to listen (no mic pipeline yet)", () => {
-    const seen = new Set([emptyAsk, sent].map(deriveOrbState));
+  it("listens only while the mic is really open, and a run still wins", () => {
+    const seen = new Set([emptyAsk, sent].map((a) => deriveOrbState(a)));
     expect(seen.has("listening")).toBe(false);
+    expect(deriveOrbState(emptyAsk, true)).toBe("listening");
+    expect(deriveOrbState(sent, true)).toBe("thinking");
+  });
+
+  it("mixes the mic level into listening only; silence changes nothing", () => {
+    const base = ORB_TARGETS.listening;
+    expect(withAudio(base, SILENT)).toEqual(base);
+    const loud = withAudio(base, { level: 1, low: 1, mid: 1, high: 1 });
+    expect(loud.energy).toBeGreaterThan(base.energy);
+    expect(loud.scale).toBeGreaterThan(base.scale);
+    expect(ORB_STATES.filter(followsAudio)).toEqual(["listening"]);
   });
 
   it("has targets, a frame rate and uz/en labels for every state", () => {

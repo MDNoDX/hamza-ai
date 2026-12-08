@@ -21,6 +21,8 @@ const COMMANDS: &[&str] = &[
     "tasks_recent",
     "grants_list",
     "grant_revoke",
+    "mic_start",
+    "mic_stop",
 ];
 
 fn main() {
