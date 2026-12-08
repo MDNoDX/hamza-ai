@@ -111,3 +111,11 @@
 - Verified locally before push: clippy `-D warnings` clean, 73 Rust tests, vitest 81 + 49,
   typecheck, gitleaks full history (no leaks); reviewed screenshots in `docs/screenshots/phase3/`.
 - Owner approved push; `0194a43..2412269` pushed. CI run 47745802190: all jobs green.
+
+## 2026-12-08 — Free providers, K16, K19 (main session)
+- Registry `key_url` + `free_tier` (built-in only); free tiers read on official pages: Gemini,
+  OpenRouter `:free`, SambaNova (new entry). Settings shows a free badge, limits, the Gemini
+  training warning and "Kalit olish" (opens the registry URL via `/usr/bin/open`).
+- `provider_test` → `test_unsupported` when a cloud provider has no model-list endpoint.
+- K16 and K19 resolved. Tests: hamza-core 58 + providers 61 + adapters pass; vitest 91/91;
+  clippy `-D warnings` clean; packaged `HAMZA.app` built. Not verified: any free key in the real app.

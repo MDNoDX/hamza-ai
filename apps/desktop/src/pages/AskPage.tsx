@@ -1,10 +1,11 @@
 import { Button, EmptyState, Skeleton, StatusBadge, type StatusTone } from "@hamza/ui";
-import { useCallback, useEffect, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { ModelRefView, ProviderView } from "@hamza/ipc-types";
 import { ApprovalCard } from "../ask/ApprovalCard";
 import { Composer } from "../ask/Composer";
 import { MessageList } from "../ask/MessageList";
-import { askReducer, emptyAsk, isRunning, type AskState, type PlanState, type ToolActivity } from "../ask/run";
+import { newId, useAskSession } from "../ask/session";
+import { isRunning, type AskState, type PlanState, type ToolActivity } from "../ask/run";
 import { errorCode, pickCapabilities, useCore, type CoreState } from "../core";
 import { CoreNotice } from "../components/CoreNotice";
 import { AskIcon, ShieldIcon } from "../components/icons";
@@ -14,14 +15,6 @@ import { DESTINATIONS } from "../navigation";
 import { presentStatus } from "../status";
 
 const CHAT_IDS = DESTINATIONS.ask.capabilities;
-
-function newId(prefix: string): string {
-  const raw =
-    typeof crypto !== "undefined" && "randomUUID" in crypto
-      ? crypto.randomUUID()
-      : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
-  return `${prefix}-${raw}`;
-}
 
 /** True when the registry says at least one chat capability is Available. */
 export function chatAvailable(state: CoreState): boolean {
@@ -49,10 +42,7 @@ export function chatDisabledReason(state: CoreState, i18n: I18n): string | undef
 export function AskPage() {
   const { state } = useCore();
   const i18n = useI18n();
-  const [ask, dispatch] = useReducer(askReducer, emptyAsk);
-  const conversationId = useRef(newId("conv"));
-  const [localOnly, setLocalOnly] = useState(false);
-  const [model, setModel] = useState<ModelRefView | null>(null);
+  const { ask, dispatch, conversationId, localOnly, setLocalOnly, model, setModel } = useAskSession();
   const providers = useProviders(state.kind === "ready");
   const reason = chatDisabledReason(state, i18n);
   const running = isRunning(ask);
@@ -94,7 +84,7 @@ export function AskPage() {
           }),
         );
     },
-    [runId, i18n.locale, localOnly, model],
+    [runId, i18n.locale, localOnly, model, dispatch, conversationId],
   );
 
   const stop = () => {

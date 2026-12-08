@@ -1,3 +1,4 @@
+import { AskSessionProvider } from "./ask/session";
 import { AppShell } from "./components/AppShell";
 import { CoreProvider } from "./core";
 import { I18nProvider } from "./i18n";
@@ -29,9 +30,11 @@ export function App() {
   return (
     <I18nProvider>
       <CoreProvider>
-        <AppShell route={route} navigate={navigate}>
-          <Page route={route} />
-        </AppShell>
+        <AskSessionProvider>
+          <AppShell route={route} navigate={navigate}>
+            <Page route={route} />
+          </AppShell>
+        </AskSessionProvider>
       </CoreProvider>
     </I18nProvider>
   );

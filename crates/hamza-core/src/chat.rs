@@ -403,6 +403,8 @@ impl AppCore {
             .cloned()
             .unwrap_or_default();
         messages.push(Message::user(text));
+        // Kept if the run fails or is cancelled, so the model still sees what the user asked.
+        let asked = messages.clone();
 
         let result = agent.run(messages, control).await;
         guard.finished = true;
@@ -421,6 +423,15 @@ impl AppCore {
             Err(e) => {
                 let cancelled = e.is_cancelled() || cancel.is_cancelled();
                 let code = if cancelled { "cancelled" } else { e.code() };
+                // Keep the user's turn (K16). The assistant turn is a marker, not invented
+                // content: it keeps roles alternating and tells the model the turn ended early.
+                let mut kept = asked;
+                kept.push(Message::assistant(format!(
+                    "[This turn ended without a complete answer ({code}). No result was produced.]"
+                )));
+                if let Ok(mut c) = self.chat.conversations.lock() {
+                    c.insert(req.conversation_id.clone(), kept);
+                }
                 let info = TaskErrorInfo::new(code, redact_secrets(&e.to_string()).into_owned());
                 let status = if cancelled {
                     TaskStatus::Cancelled
@@ -1046,6 +1057,18 @@ mod tests {
         assert_eq!(tasks[0].status, "cancelled");
         let usage = fx.core.usage_recent(5).unwrap();
         assert_eq!(usage[0].outcome, "cancelled");
+
+        // K16: the cancelled user turn stays in the history, closed by a marker turn.
+        mock.push_events(text_turn("Mana."));
+        let (_, sink) = collector();
+        fx.core
+            .chat_send(request("run-d", "Davom et", true), sink)
+            .await
+            .unwrap();
+        let last = mock.requests().pop().unwrap();
+        assert_eq!(last.messages.len(), 3, "user, marker, new user");
+        assert_eq!(last.messages[0].text(), "Uzun");
+        assert!(last.messages[1].text().contains("cancelled"));
     }
 
     #[tokio::test]
