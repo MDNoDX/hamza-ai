@@ -485,4 +485,7 @@ fn pcm16_decoder_handles_raw_stereo_and_rejects_non_pcm() {
     let mut eight = wav16(8_000, &[0, 0]);
     eight[34] = 8;
     assert_eq!(decode_pcm16(&eight, 24_000), None);
+    // A header claiming 1 Hz (or 10 MHz) would make resampling allocate without bound.
+    assert_eq!(decode_pcm16(&wav16(1, &[0, 0]), 24_000), None);
+    assert_eq!(decode_pcm16(&wav16(10_000_000, &[0, 0]), 24_000), None);
 }

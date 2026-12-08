@@ -309,6 +309,10 @@ fn gemini_usage(u: &Value) -> Usage {
 
 /// A RIFF/WAVE 16-bit PCM file (any channel count → mono) or headerless 16-bit LE mono PCM
 /// at `raw_rate`.
+/// Sample rates accepted from a provider's WAV header. Anything else is a broken or hostile
+/// response: a tiny rate would make resampling to the device rate allocate without bound.
+pub const SPEECH_RATES: std::ops::RangeInclusive<u32> = 8_000..=96_000;
+
 pub fn decode_pcm16(bytes: &[u8], raw_rate: u32) -> Option<(Vec<f32>, u32)> {
     let to_f32 = |b: &[u8]| -> Vec<f32> {
         b.as_chunks::<2>()
@@ -333,7 +337,11 @@ pub fn decode_pcm16(bytes: &[u8], raw_rate: u32) -> Option<(Vec<f32>, u32)> {
         } else if id == b"data" {
             let (format, channels, rate, bits) = fmt?;
             // 1 = PCM, 0xFFFE = extensible (PCM subformat assumed at 16 bits).
-            if !(format == 1 || format == 0xFFFE) || bits != 16 || channels == 0 {
+            if !(format == 1 || format == 0xFFFE)
+                || bits != 16
+                || channels == 0
+                || !SPEECH_RATES.contains(&rate)
+            {
                 return None;
             }
             let all = to_f32(body);

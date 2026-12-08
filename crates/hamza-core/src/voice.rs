@@ -41,6 +41,10 @@ const TTS_CAPABILITY: &str = "voice.tts";
 const TTS_TIMEOUT: Duration = Duration::from_secs(60);
 /// Read-aloud limit per reply (characters after cleanup); longer replies are cut at a sentence.
 const MAX_SPEAK_CHARS: usize = 1500;
+/// Longest generated audio played (1500 chars is ~2 minutes of speech).
+const MAX_SPEECH_SECONDS: u64 = 300;
+/// Sample rates accepted from any speech provider (bounds the resampling buffer).
+const SPEECH_RATES: std::ops::RangeInclusive<u32> = 8_000..=96_000;
 
 const MIC_CAPABILITY: &str = "voice.mic";
 
@@ -81,6 +85,20 @@ fn model_view(p: &ProviderEntry, m: &ModelEntry, key_present: bool) -> VoiceMode
 
 /// Text fit for reading aloud: code blocks, links and markdown marks removed; cut at
 /// `MAX_SPEAK_CHARS`, at a sentence end when there is one. Returns (text, truncated).
+/// Reject provider audio with an implausible sample rate and cut it to [`MAX_SPEECH_SECONDS`],
+/// so playback never resamples an unbounded buffer.
+fn fit_speech(samples: &mut Vec<f32>, rate: u32) -> Result<(), CoreError> {
+    if !SPEECH_RATES.contains(&rate) {
+        return Err(CoreError::coded(
+            "speaker_failed",
+            format!("unsupported speech sample rate {rate}"),
+        ));
+    }
+    let max = usize::try_from(MAX_SPEECH_SECONDS * u64::from(rate)).unwrap_or(usize::MAX);
+    samples.truncate(max);
+    Ok(())
+}
+
 pub(crate) fn speakable(text: &str) -> (String, bool) {
     let mut out = String::new();
     let mut in_code = false;
@@ -406,12 +424,9 @@ impl AppCore {
             tts_ms,
             result.as_ref().err(),
         );
-        let speech = result?;
-        let audio_ms = if speech.sample_rate == 0 {
-            0
-        } else {
-            speech.samples.len() as u64 * 1000 / u64::from(speech.sample_rate)
-        };
+        let mut speech = result?;
+        fit_speech(&mut speech.samples, speech.sample_rate)?;
+        let audio_ms = speech.samples.len() as u64 * 1000 / u64::from(speech.sample_rate);
         let out = self
             .voice
             .out
@@ -897,6 +912,19 @@ mod tests {
             on_event(PlaybackEvent::Finished { interrupted: false });
             Ok(Box::new(FakePlayback))
         }
+    }
+
+    #[test]
+    fn provider_audio_with_a_bad_rate_is_refused_and_long_audio_is_cut() {
+        let mut s = vec![0.0; 10];
+        assert_eq!(fit_speech(&mut s, 1).unwrap_err().code(), "speaker_failed");
+        assert_eq!(
+            fit_speech(&mut s, 10_000_000).unwrap_err().code(),
+            "speaker_failed"
+        );
+        let mut long = vec![0.0; 8_000 * (MAX_SPEECH_SECONDS as usize + 5)];
+        fit_speech(&mut long, 8_000).unwrap();
+        assert_eq!(long.len(), 8_000 * MAX_SPEECH_SECONDS as usize);
     }
 
     fn speech(seconds: f32) -> Utterance {
