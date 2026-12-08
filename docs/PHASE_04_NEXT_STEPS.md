@@ -1,9 +1,9 @@
 # Phase 4 Next Steps
 
 State on 2026-12-08: integration done and accepted on the real Mac except the rows listed in
-`PHASE_04_STATUS.md` as NOT MEASURED / TESTED. Nothing pushed yet.
+`PHASE_04_STATUS.md` as NOT MEASURED / TESTED.
 
-1. **Owner:** approve the push of `main` to the private remote, then check that CI is green.
+1. Done 2026-12-08: `main` pushed (`719afd3`), CI green.
 2. **Owner (optional):** enter an Anthropic API key in Settings → AI provayderlar to move the
    Anthropic path from TESTED to VERIFIED (one chat + ledger row with cached tokens).
 3. Measure UI responsiveness during streaming (long-task observer in a dev build with devtools,

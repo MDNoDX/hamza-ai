@@ -42,7 +42,7 @@ wiremock tests; no real request was ever sent to Anthropic.
 | Uzbek default, English switch | VERIFIED | See deliverable 11; quality test passes |
 | UI responsiveness preserved | NOT MEASURED | The packaged app has no devtools, so no long-task trace was taken. Streaming looked smooth by eye; that is not a measurement |
 | No credentials in git | VERIFIED | gitleaks full-history scan clean (one fake test fixture fingerprint in `.gitleaksignore`) |
-| Tests pass | TESTED locally | CI not run: nothing pushed (owner approval required) |
+| Tests pass | VERIFIED | Local suite green; pushed `719afd3` with owner approval on 2026-12-08, CI run 47994841829 green (macOS build/lint/test, secret scan, license gate) |
 
 ## What the owner did during the GUI check
 The owner answered a macOS SecurityAgent prompt (K14) and, while the session drove the app,
