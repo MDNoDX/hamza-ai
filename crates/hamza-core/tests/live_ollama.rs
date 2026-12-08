@@ -2,6 +2,7 @@
 //! router → agent → policy gate → audit → ledger → tasks. Run on the Mac with:
 //!   cargo test -p hamza-core --test live_ollama -- --ignored --nocapture --test-threads=1
 //! The model is unloaded at the end (16 GB RAM rule).
+#![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
