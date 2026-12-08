@@ -4,7 +4,11 @@ export type FreeTierView = {
 /**
  * "rate_limited" | "monthly_credits" | "trial"
  */
-kind: string, cardRequired: boolean, 
+kind: string, 
+/**
+ * `None` = not stated on the vendor page.
+ */
+cardRequired: boolean | null, 
 /**
  * Whether free-tier prompts may be used for training (`None` = not stated).
  */
