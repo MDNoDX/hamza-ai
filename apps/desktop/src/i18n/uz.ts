@@ -133,6 +133,8 @@ export const uz = {
     worker: "{name} ishchi jarayoni",
     permission: "{name} ruxsati",
     model: "{id} modeli",
+    cloudKey: "bulutli provayder API kaliti",
+    localModel: "mahalliy model (Ollama)",
   },
 
   capabilities: {
@@ -259,6 +261,7 @@ export const uz = {
     keychain: "Keychain bilan ishlashda xato. macOS ruxsatini tekshirib, qayta urinib koʻring.",
     internal: "Ichki xato yuz berdi. Ilovani qayta ishga tushiring; takrorlansa, Faollik sahifasini koʻring.",
     unknown: "Nomaʼlum xato. Qayta urinib koʻring.",
+    busy: "HAMZA hali oldingi javobni yozmoqda. U tugashini kuting yoki toʻxtating.",
   },
 
   audit: {
@@ -356,11 +359,43 @@ export const uz = {
     part: "{title}: {status}",
     welcomeTitle: "Chat hali ulanmagan",
     welcomeLead:
-      "Bu yerda HAMZA bilan suhbatlashasiz. Bu versiyada hech qanday model ulanmagan, shuning uchun yozganingiz hech qayerga yuborilmaydi.",
+      "Bu yerda HAMZA bilan suhbatlashasiz. Hozir hech qanday model ulanmagan, shuning uchun yozganingiz hech qayerga yuborilmaydi. Sozlamalarda API kaliti qoʻshing yoki Ollamani ishga tushiring.",
     loading: "Chat holati yuklanmoqda…",
     approvalsTitle: "Amaldan oldin tasdiq",
     approvalsBody:
-      "HAMZA Macʼingizda biror narsani oʻzgartirmoqchi boʻlsa, toʻxtab, tasdiq kartasini koʻrsatadi: aniq koʻrinish, xavf darajasi va bekor qilish mumkinligi. Siz tasdiqlamaguncha hech narsa bajarilmaydi.",
+      "HAMZA Macʼingizda biror narsani oʻzgartirmoqchi boʻlsa, toʻxtab, tasdiq kartasini koʻrsatadi: aniq koʻrinish va xavf darajasi. Siz tasdiqlamaguncha hech narsa bajarilmaydi.",
+    readyTitle: "Nima haqida gaplashamiz?",
+    readyLead:
+      "Savol bering yoki vazifa topshiring. Mahalliy model maʼlumotni Macʼdan chiqarmaydi; bulutli model faqat siz kalit qoʻshgan provayderga yuboriladi.",
+    instructHint: "HAMZA javob yozayotganda yuborganingiz qoʻshimcha koʻrsatma boʻladi",
+    localOnly: "Faqat mahalliy",
+    modelLabel: "Modelni tanlash",
+    modelAuto: "Avtomatik tanlov",
+    servedLocal: "Mahalliy · {model}",
+    servedCloud: "Bulut · {model}",
+    pause: "Pauza",
+    resume: "Davom ettirish",
+    stop: "Toʻxtatish",
+    newConversation: "Yangi suhbat",
+    runPanel: "Joriy ish",
+    toolActivity: "Vositalar",
+    toolState: {
+      proposed: "Soʻraldi",
+      running: "Bajarilmoqda",
+      ok: "Bajarildi",
+      failed: "Xato",
+      denied: "Rad etildi",
+    },
+    plan: { label: "Reja bosqichlari", title: "Reja", progress: "{done} / {total} bajarildi" },
+    stepState: {
+      pending: "Kutmoqda",
+      running: "Bajarilmoqda",
+      waiting_approval: "Tasdiq kutilmoqda",
+      succeeded: "Bajarildi",
+      failed: "Xato",
+      skipped: "Oʻtkazib yuborildi",
+      cancelled: "Bekor qilindi",
+    },
   },
 
   composer: {
@@ -384,11 +419,106 @@ export const uz = {
   approval: {
     needed: "Tasdiq kerak",
     previewLabel: "Aniq koʻrinish",
-    reversible: "Bekor qilish mumkin",
-    irreversible: "Bekor qilib boʻlmaydi",
+    summary: "HAMZA «{tool}» amalini bajarmoqchi. Quyidagini tekshirib, qaror qiling.",
+    step: "{n}-bosqich",
+    reasons: "Texnik sabab",
+    alwaysAllow: "Shu turdagi amalga doim ruxsat berish",
+    neverAlways: "Yuqori xavfli amalga doimiy ruxsat berib boʻlmaydi — har safar soʻraladi.",
     deny: "Rad etish",
     approveOnce: "Bir marta tasdiqlash",
+    approveAlways: "Tasdiqlash va eslab qolish",
   },
+  tools: {
+    system_time: "Vaqt va sanani bilish",
+    notes_create: "Eslatma yaratish",
+    plan_submit: "Reja tuzish",
+  },
+
+  notices: {
+    budget_warning: "{provider}: oylik xarajat chegarasining 80 foizidan koʻpi ishlatildi.",
+    budget_exceeded: "{provider}: oylik xarajat chegarasiga yetildi, bu provayder ishlatilmaydi.",
+    audit_integrity:
+      "Audit jurnali tekshiruvdan oʻtmadi: xavfsizlik uchun vositalarga ruxsat berilmaydi. Faollik sahifasini koʻring.",
+    tools_unavailable: "Tanlangan model vositalar bilan ishlay olmaydi, shuning uchun HAMZA faqat matn bilan javob beradi.",
+  },
+
+  providers: {
+    title: "AI provayderlar",
+    description:
+      "API kalitlari faqat macOS Keychainʼda saqlanadi va ekranga qaytarilmaydi. Mahalliy model (Ollama) maʼlumotni Macʼdan chiqarmaydi.",
+    unavailableTitle: "Yadro ulanmagan",
+    unavailableBody: "Bu maʼlumot faqat HAMZA ilovasi ichida koʻrinadi.",
+    listLabel: "Provayderlar",
+    state: {
+      disabled: "Oʻchirilgan",
+      budget: "Chegara tugadi",
+      notRunning: "Ishlamayapti",
+      ready: "Tayyor",
+      noModel: "Model oʻrnatilmagan",
+      noKey: "Kalit yoʻq",
+    },
+    local: "Mahalliy",
+    cloud: "Bulut",
+    models: { one: "{count} ta model", other: "{count} ta model" },
+    unverifiedUrl: "manzil hali tekshirilmagan",
+    custom: "qoʻlda qoʻshilgan",
+    enabled: "Yoqilgan",
+    test: "Ulanishni tekshirish",
+    testing: "Tekshirilmoqda…",
+    testOk: { one: "Ulandi: {count} ta model topildi.", other: "Ulandi: {count} ta model topildi." },
+    testFailed: "Ulanmadi: {error}",
+    keyStored: "Kalit Keychainʼda saqlangan",
+    replaceKey: "Kalitni almashtirish",
+    removeKey: "Kalitni oʻchirish",
+    keyLabel: "{provider} API kaliti",
+    keyPlaceholder: "API kalitini shu yerga qoʻying",
+    saveKey: "Saqlash",
+    cancel: "Bekor qilish",
+    budgetLabel: "Oylik chegara (USD)",
+    budgetNone: "chegarasiz",
+    saveBudget: "Chegarani saqlash",
+    spent: "Bu oy: {amount} (taxminiy)",
+    unknownCost: { one: "{count} ta soʻrov narxi nomaʼlum", other: "{count} ta soʻrov narxi nomaʼlum" },
+  },
+
+  usage: {
+    title: "Foydalanish jurnali",
+    description:
+      "Har bir model soʻrovi — xato bilan tugagan va bekor qilinganlari ham. Narx registrdagi narxlar boʻyicha taxmin qilinadi.",
+    emptyTitle: "Hali soʻrov yoʻq",
+    emptyBody: "Suhbatdan keyin har bir soʻrov shu yerda chiqadi.",
+    col: {
+      time: "Vaqt",
+      model: "Provayder · model",
+      input: "Kirish tokenlari",
+      output: "Chiqish tokenlari",
+      cost: "Narx",
+      duration: "Davomiylik",
+      outcome: "Natija",
+    },
+    fallback: "{n} ta zaxira urinish",
+    unknownCost: "nomaʼlum",
+    seconds: "{s} soniya",
+    outcome: { ok: "Muvaffaqiyatli", cancelled: "Bekor qilindi", error: "Xato" },
+  },
+
+  tasksView: {
+    title: "Vazifalar",
+    description: "Soʻnggi suhbatlar va rejalar, bosqichlari bilan.",
+    emptyTitle: "Hali vazifa yoʻq",
+    emptyBody: "Suhbat boshlaganingizda vazifalar shu yerda koʻrinadi.",
+    status: {
+      queued: "Navbatda",
+      running: "Bajarilmoqda",
+      paused: "Pauzada",
+      waiting_approval: "Tasdiq kutilmoqda",
+      succeeded: "Bajarildi",
+      failed: "Xato bilan tugadi",
+      cancelled: "Bekor qilindi",
+    },
+    kind: { chat: "Suhbat", plan: "Reja", subagent: "Yordamchi agent" },
+  },
+
 
   destinationPage: {
     status: "Holat",

@@ -95,6 +95,8 @@ export interface I18n {
   /** Localized capability title/description by registry id; falls back to the core's text. */
   capabilityTitle: (id: string, fallback: string) => string;
   capabilityDescription: (id: string, fallback: string) => string;
+  /** Localized tool name (`tools.<name>`), else the capability title, else the raw name. */
+  toolTitle: (tool: string, capability: string) => string;
   /** Localized reason for a blocked capability; falls back to the core's text. */
   blockedReason: (id: string, fallback: string) => string;
 }
@@ -162,17 +164,21 @@ export function createI18n(locale: Locale, setLocale: (locale: Locale) => void =
         case "binary":
           return t("dependency.binary", { name: dep.name });
         case "api_key":
-          return t("dependency.api_key", { provider: dep.provider });
+          // "cloud" = any cloud provider (chat.cloud), not a provider id.
+          return dep.provider === "cloud" ? t("dependency.cloudKey") : t("dependency.api_key", { provider: dep.provider });
         case "worker":
           return t("dependency.worker", { name: dep.name });
         case "permission":
           return t("dependency.permission", { name: dep.name });
         case "model":
-          return t("dependency.model", { id: dep.id });
+          // "local" = any installed local model (chat.local).
+          return dep.id === "local" ? t("dependency.localModel") : t("dependency.model", { id: dep.id });
       }
     },
     errorMessage: (code) => tryT(`errors.${code}`) ?? t("errors.unknown"),
     capabilityTitle: (id, fallback) => tryT(`capabilities.${id}.title`) ?? fallback,
+    toolTitle: (tool, capability) =>
+      tryT(`tools.${tool}`) ?? tryT(`capabilities.${capability}.title`) ?? tool,
     capabilityDescription: (id, fallback) => tryT(`capabilities.${id}.description`) ?? fallback,
     blockedReason: (id, fallback) => tryT(`capabilities.${id}.reason`) ?? fallback,
   };

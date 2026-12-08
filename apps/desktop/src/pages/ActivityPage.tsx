@@ -5,6 +5,7 @@ import { CapabilityPanel } from "../components/CapabilityPanel";
 import { CoreNotice } from "../components/CoreNotice";
 import { useI18n } from "../i18n";
 import { presentChain } from "../status";
+import { TasksCard } from "../settings/UsageCard";
 
 export function ActivityPage() {
   const { state } = useCore();
@@ -40,6 +41,7 @@ export function ActivityPage() {
             <AuditList records={audit.recent} maxHeight={520} />
           ))}
       </Card>
+      <TasksCard />
       <CapabilityPanel ids={["core.audit"]} />
     </div>
   );

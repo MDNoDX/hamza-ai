@@ -10,9 +10,51 @@ const mocks = vi.hoisted(() => ({
   capabilities: vi.fn(),
   auditSummary: vi.fn(),
 }));
+const PROVIDERS = [
+  {
+    id: "anthropic", displayName: "Anthropic", locality: "cloud", requiresKey: true, keyPresent: false, enabled: true,
+    reachable: null, baseUrlVerified: true, custom: false, docsUrl: null,
+    models: [{ id: "claude-haiku-5-5", displayName: "Claude Haiku 5.5", toolCalling: true, contextWindow: 200000, inputPrice: 1, outputPrice: 5, installed: false }],
+    monthlyBudgetUsdMicros: 5_000_000, monthSpendUsdMicros: 1234, monthUnknownCostRequests: 2, budgetState: "ok", usable: false,
+  },
+  {
+    id: "ollama", displayName: "Ollama", locality: "local", requiresKey: false, keyPresent: false, enabled: true,
+    reachable: true, baseUrlVerified: true, custom: false, docsUrl: null,
+    models: [{ id: "qwen3:8b", displayName: "Qwen3 8B", toolCalling: true, contextWindow: 40960, inputPrice: null, outputPrice: null, installed: true }],
+    monthlyBudgetUsdMicros: null, monthSpendUsdMicros: 0, monthUnknownCostRequests: 0, budgetState: "none", usable: true,
+  },
+  {
+    id: "groq", displayName: "Groq", locality: "cloud", requiresKey: true, keyPresent: true, enabled: true,
+    reachable: null, baseUrlVerified: false, custom: true, docsUrl: null, models: [],
+    monthlyBudgetUsdMicros: 1, monthSpendUsdMicros: 5, monthUnknownCostRequests: 0, budgetState: "exceeded", usable: false,
+  },
+];
+const USAGE = [
+  { id: 2, ts: 1_700_000_100, provider: "ollama", model: "qwen3:8b", taskClass: "simple_chat", inputTokens: 120, outputTokens: 40,
+    cachedInputTokens: null, cacheWriteTokens: null, costUsdMicros: 0, durationMs: 2300, firstTokenMs: 400, retries: 0,
+    fallbackCount: 1, outcome: "ok", errorCode: null, taskId: 1 },
+  { id: 1, ts: 1_700_000_000, provider: "anthropic", model: "claude-haiku-5-5", taskClass: "simple_chat", inputTokens: null,
+    outputTokens: null, cachedInputTokens: null, cacheWriteTokens: null, costUsdMicros: null, durationMs: 300, firstTokenMs: null,
+    retries: 0, fallbackCount: 0, outcome: "cancelled", errorCode: null, taskId: 1 },
+];
+// Task titles are the user's own text and stay as typed.
+const TASKS = [
+  { id: 1, parentId: null, kind: "chat", title: "salom", status: "succeeded", createdAt: 1_700_000_000, finishedAt: 1_700_000_010,
+    errorCode: null, steps: [{ idx: 0, title: "vaqtni bilish", tool: "system_time", risk: "READ_ONLY", status: "succeeded" }] },
+  { id: 2, parentId: null, kind: "chat", title: "eslatma", status: "failed", createdAt: 1_700_000_000, finishedAt: null,
+    errorCode: "network", steps: [] },
+];
+
 vi.mock("../ipc", () => ({
   isTauri: mocks.isTauri,
-  ipc: { appInfo: mocks.appInfo, capabilities: mocks.capabilities, auditSummary: mocks.auditSummary },
+  ipc: {
+    appInfo: mocks.appInfo,
+    capabilities: mocks.capabilities,
+    auditSummary: mocks.auditSummary,
+    providersList: () => Promise.resolve(PROVIDERS),
+    usageRecent: () => Promise.resolve(USAGE),
+    tasksRecent: () => Promise.resolve(TASKS),
+  },
 }));
 
 import { App } from "../App";
@@ -109,7 +151,7 @@ describe("catalog integrity", () => {
     const codes = [
       "provider_auth", "rate_limited", "network", "timeout", "cancelled", "invalid_request", "model_not_found",
       "provider_unavailable", "bad_response", "policy_denied", "approval_denied", "tool_failed", "tool_timeout",
-      "invalid_plan", "budget_exceeded", "no_eligible_model", "keychain", "internal", "unknown",
+      "invalid_plan", "budget_exceeded", "no_eligible_model", "keychain", "internal", "unknown", "busy",
     ];
     for (const code of codes) {
       expect(UZ[`errors.${code}`], code).toBeTruthy();
@@ -295,14 +337,17 @@ describe("rendered app in Uzbek", () => {
   });
 
   it("Ask components (composer, messages, approval card) are free of English words", () => {
+    // The core's preview summary and reasons are English technical data: only targets and
+    // details (verbatim, in <pre>) and reasons (in <code>) may show them.
     const request = {
-      id: "r1",
-      capabilityTitle: "Storage cleanup",
-      capabilityId: "storage.cleanup",
+      approvalId: "approval-1",
+      tool: "unknown_tool",
+      capability: "storage.cleanup",
       risk: "HIGH_IMPACT" as const,
-      summary: uz.approval.needed,
-      preview: "~/a.dmg",
-      reversible: false,
+      preview: { summary: "Delete the file", details: ["remove ~/a.dmg"], targets: ["~/a.dmg"] },
+      reasons: ["high impact action needs approval"],
+      canAlwaysAllow: false,
+      stepIdx: 0,
     };
     render(
       <I18nProvider initialLocale="uz">
@@ -322,6 +367,29 @@ describe("rendered app in Uzbek", () => {
     expectNoEnglish(text, "ask components");
     expect(text).toContain(uz.errors.timeout);
     expect(text).toContain(uz.capabilities.storage.cleanup.title);
+  });
+});
+
+describe("provider settings, usage ledger and tasks", () => {
+  it("render real provider/usage/task data in Uzbek without English words", async () => {
+    mocks.isTauri.mockReturnValue(true);
+    mocks.appInfo.mockResolvedValue(INFO);
+    mocks.capabilities.mockResolvedValue(CAPS);
+    mocks.auditSummary.mockResolvedValue(AUDIT);
+    render(<App />);
+    await screen.findByText(uz.core.connected);
+    await visit("#/settings");
+    await screen.findByText(uz.providers.state.noKey);
+    await screen.findByText(uz.usage.outcome.cancelled);
+    let text = visibleText();
+    expectNoEnglish(text, "settings providers/usage");
+    expect(text).toContain(uz.providers.state.budget);
+    expect(text).toContain(uz.providers.keyStored);
+    await visit("#/activity");
+    await screen.findByText(uz.tasksView.status.failed);
+    text = visibleText();
+    expectNoEnglish(text, "activity tasks");
+    expect(text).toContain(uz.errors.network);
   });
 });
 

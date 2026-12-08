@@ -6,11 +6,27 @@ const mocks = vi.hoisted(() => ({
   appInfo: vi.fn(),
   capabilities: vi.fn(),
   auditSummary: vi.fn(),
+  chatSend: vi.fn(),
+  approvalRespond: vi.fn(),
+  chatCancel: vi.fn(),
 }));
 
 vi.mock("./ipc", () => ({
   isTauri: mocks.isTauri,
-  ipc: { appInfo: mocks.appInfo, capabilities: mocks.capabilities, auditSummary: mocks.auditSummary },
+  ipc: {
+    appInfo: mocks.appInfo,
+    capabilities: mocks.capabilities,
+    auditSummary: mocks.auditSummary,
+    chatSend: mocks.chatSend,
+    chatCancel: mocks.chatCancel,
+    chatPause: () => Promise.resolve(true),
+    chatInstruct: () => Promise.resolve(true),
+    chatReset: () => Promise.resolve(null),
+    approvalRespond: mocks.approvalRespond,
+    providersList: () => Promise.resolve([]),
+    usageRecent: () => Promise.resolve([]),
+    tasksRecent: () => Promise.resolve([]),
+  },
 }));
 
 import { App } from "./App";
@@ -203,6 +219,92 @@ describe("Ask HAMZA", () => {
     fireEvent.change(screen.getByLabelText(uz.composer.inputLabel), { target: { value: "hello" } });
     expect((screen.getByRole("button", { name: uz.composer.sendAria }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.queryByRole("log")).toBeNull();
+  });
+});
+
+describe("Ask HAMZA with a connected model", () => {
+  const ready = CAPS.map((c) => (c.id === "chat.local" ? { ...c, status: { status: "available" } } : c));
+
+  it("streams a reply, shows the approval card, answers it for this run and finishes", async () => {
+    connected();
+    mocks.capabilities.mockResolvedValue(ready);
+    let emit: (e: unknown) => void = () => undefined;
+    let finish: (v: unknown) => void = () => undefined;
+    mocks.chatSend.mockImplementation((req: { runId: string }, onEvent: (e: unknown) => void) => {
+      emit = onEvent;
+      return new Promise((resolve) => {
+        finish = () => resolve({ runId: req.runId, outcome: "ok", errorCode: null });
+      });
+    });
+    mocks.approvalRespond.mockResolvedValue(true);
+    render(<App />);
+    await go("#/ask");
+    expect(await screen.findByRole("heading", { name: uz.ask.readyTitle })).toBeTruthy();
+    const input = screen.getByLabelText(uz.composer.inputLabel);
+    fireEvent.change(input, { target: { value: "Soat necha?" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(mocks.chatSend).toHaveBeenCalledTimes(1);
+    const req = mocks.chatSend.mock.calls[0]?.[0] as { runId: string; locale: string; localOnly: boolean };
+    expect(req.locale).toBe("uz");
+
+    await act(async () => {
+      emit({ event: "run_started", data: { runId: req.runId, provider: "ollama", model: "qwen3:8b", local: true, taskId: 1 } });
+      emit({ event: "tool_proposed", data: { callId: "c1", tool: "system_time", capability: "system.time", risk: "READ_ONLY", taskId: 1, stepIdx: null } });
+      emit({
+        event: "approval_requested",
+        data: {
+          approvalId: "approval-7", callId: "c1", tool: "system_time", capability: "system.time", risk: "READ_ONLY",
+          preview: { summary: "Read the clock", details: [], targets: [] }, reasons: ["no grant"], canAlwaysAllow: true,
+          taskId: 1, stepIdx: null,
+        },
+      });
+    });
+    expect(screen.getByText(t("ask.servedLocal", { model: "qwen3:8b" }))).toBeTruthy();
+    expect(screen.getByRole("button", { name: uz.ask.stop })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: uz.approval.approveOnce }));
+    expect(mocks.approvalRespond).toHaveBeenCalledWith(req.runId, "approval-7", true, false);
+
+    await act(async () => {
+      emit({ event: "approval_resolved", data: { approvalId: "approval-7", approved: true, alwaysAllow: false } });
+      emit({ event: "tool_started", data: { callId: "c1", tool: "system_time" } });
+      emit({ event: "tool_finished", data: { callId: "c1", tool: "system_time", ok: true, summary: "12:00", errorCode: null } });
+      emit({ event: "text_delta", data: { text: "Soat 12:00." } });
+      emit({ event: "done", data: { stopReason: "end_turn" } });
+      finish(null);
+    });
+    expect(screen.queryByRole("button", { name: uz.approval.approveOnce })).toBeNull();
+    expect(screen.getByText("Soat 12:00.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: uz.ask.stop })).toBeNull();
+  });
+
+  it("stop cancels the run and a typed error is shown in Uzbek", async () => {
+    connected();
+    mocks.capabilities.mockResolvedValue(ready);
+    let emit: (e: unknown) => void = () => undefined;
+    mocks.chatSend.mockImplementation((_req: unknown, onEvent: (e: unknown) => void) => {
+      emit = onEvent;
+      return new Promise(() => undefined);
+    });
+    mocks.chatCancel.mockResolvedValue(true);
+    render(<App />);
+    await go("#/ask");
+    await screen.findByRole("heading", { name: uz.ask.readyTitle });
+    const input = screen.getByLabelText(uz.composer.inputLabel);
+    fireEvent.change(input, { target: { value: "Uzun javob" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    const req = mocks.chatSend.mock.calls[0]?.[0] as { runId: string };
+    fireEvent.click(await screen.findByRole("button", { name: uz.ask.stop }));
+    expect(mocks.chatCancel).toHaveBeenCalledWith(req.runId);
+    await act(async () => {
+      emit({ event: "error", data: { code: "cancelled", message: "cancelled" } });
+      emit({ event: "done", data: { stopReason: "cancelled" } });
+    });
+    expect(screen.getByText(uz.messages.stopped)).toBeTruthy();
+
+    mocks.chatSend.mockRejectedValue(Object.assign(new Error("no model"), { code: "no_eligible_model" }));
+    fireEvent.change(input, { target: { value: "Yana" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(await screen.findByText(t("messages.failed", { error: uz.errors.no_eligible_model }))).toBeTruthy();
   });
 });
 

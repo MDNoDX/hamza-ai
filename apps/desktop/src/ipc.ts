@@ -3,10 +3,34 @@
  * `src-tauri/build.rs` (AppManifest) and allowed in `src-tauri/capabilities/main.json`.
  * Types come from Rust via ts-rs (`@hamza/ipc-types`).
  */
-import { invoke } from "@tauri-apps/api/core";
-import type { AppInfo, AuditSummary, CapabilityView, IpcError } from "@hamza/ipc-types";
+import { Channel, invoke } from "@tauri-apps/api/core";
+import type {
+  AppInfo,
+  AuditSummary,
+  CapabilityView,
+  ChatEventView,
+  ChatRunSummary,
+  ChatSendRequest,
+  IpcError,
+  ProviderTestResult,
+  ProviderView,
+  TaskView,
+  UsageRowView,
+} from "@hamza/ipc-types";
 
-export type { AppInfo, AuditSummary, CapabilityView, IpcError };
+export type {
+  AppInfo,
+  AuditSummary,
+  CapabilityView,
+  ChatEventView,
+  ChatRunSummary,
+  ChatSendRequest,
+  IpcError,
+  ProviderTestResult,
+  ProviderView,
+  TaskView,
+  UsageRowView,
+};
 
 /** True when running inside the Tauri webview (false in a plain browser or tests). */
 export function isTauri(): boolean {
@@ -37,8 +61,34 @@ async function call<T>(command: string, args?: Record<string, unknown>): Promise
   }
 }
 
+/** Run one chat turn. Events arrive in order on `onEvent`; resolves when the run ends. */
+function chatSend(request: ChatSendRequest, onEvent: (event: ChatEventView) => void): Promise<ChatRunSummary> {
+  const channel = new Channel<ChatEventView>();
+  channel.onmessage = onEvent;
+  return call<ChatRunSummary>("chat_send", { request, onEvent: channel });
+}
+
 export const ipc = {
   appInfo: () => call<AppInfo>("app_info"),
   capabilities: () => call<CapabilityView[]>("capabilities"),
   auditSummary: () => call<AuditSummary>("audit_summary"),
+  chatSend,
+  chatCancel: (runId: string) => call<boolean>("chat_cancel", { runId }),
+  chatPause: (runId: string, paused: boolean) => call<boolean>("chat_pause", { runId, paused }),
+  chatInstruct: (runId: string, text: string) => call<boolean>("chat_instruct", { runId, text }),
+  chatReset: (conversationId: string) => call<null>("chat_reset", { conversationId }),
+  /** Answers only an approval of the given run. */
+  approvalRespond: (runId: string, approvalId: string, approve: boolean, alwaysAllow: boolean) =>
+    call<boolean>("approval_respond", { runId, approvalId, approve, alwaysAllow }),
+  providersList: () => call<ProviderView[]>("providers_list"),
+  /** The key goes to the Keychain and is never sent back to the UI. */
+  providerSetKey: (providerId: string, key: string) => call<null>("provider_set_key", { providerId, key }),
+  providerRemoveKey: (providerId: string) => call<null>("provider_remove_key", { providerId }),
+  providerTest: (providerId: string) => call<ProviderTestResult>("provider_test", { providerId }),
+  providerSetBudget: (providerId: string, monthlyUsdMicros: number | null) =>
+    call<null>("provider_set_budget", { providerId, monthlyUsdMicros }),
+  providerSetEnabled: (providerId: string, enabled: boolean) =>
+    call<null>("provider_set_enabled", { providerId, enabled }),
+  usageRecent: (limit: number) => call<UsageRowView[]>("usage_recent", { limit }),
+  tasksRecent: (limit: number) => call<TaskView[]>("tasks_recent", { limit }),
 };

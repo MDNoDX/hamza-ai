@@ -9,9 +9,11 @@ export interface ComposerProps {
   /** Why sending is not possible, shown under the field and linked for screen readers. */
   disabledReason?: string;
   busy?: boolean;
+  /** Replaces the default hint (e.g. while a reply is running). */
+  hint?: string;
 }
 
-export function Composer({ onSend, disabledReason, busy = false }: ComposerProps) {
+export function Composer({ onSend, disabledReason, busy = false, hint }: ComposerProps) {
   const { t } = useI18n();
   const [text, setText] = useState("");
   const reasonId = useId();
@@ -52,7 +54,7 @@ export function Composer({ onSend, disabledReason, busy = false }: ComposerProps
             {disabledReason}
           </p>
         ) : (
-          <p className="composer__hint">{t("composer.hint")}</p>
+          <p className="composer__hint">{hint ?? t("composer.hint")}</p>
         )}
         <Button type="submit" variant="primary" size="sm" disabled={!canSend} aria-label={t("composer.sendAria")}>
           <SendIcon size={16} />

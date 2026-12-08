@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApprovalCard, type ApprovalRequest } from "./ApprovalCard";
+import { ApprovalCard } from "./ApprovalCard";
+import type { PendingApproval } from "./run";
 import { Composer } from "./Composer";
 import { createI18n, uz } from "../i18n";
 import { MessageList } from "./MessageList";
@@ -73,22 +74,24 @@ describe("MessageList", () => {
 });
 
 describe("ApprovalCard", () => {
-  const request: ApprovalRequest = {
-    id: "r1",
-    capabilityTitle: "Storage cleanup",
-    capabilityId: "storage.cleanup",
+  const request: PendingApproval = {
+    approvalId: "approval-1",
+    tool: "notes_create",
+    capability: "notes.create",
     risk: "MODIFYING",
-    summary: "Move 2 items to the Trash.",
-    preview: "~/Downloads/a.dmg\n~/Downloads/b.zip",
-    reversible: true,
+    preview: { summary: "Create note", details: ["# Shopping"], targets: ["/data/workspace/notes/shopping.md"] },
+    reasons: ["no grant covers notes.create"],
+    canAlwaysAllow: true,
+    stepIdx: null,
   };
 
-  it("shows risk, exact preview and reversibility", () => {
+  it("shows the localized tool, risk and the exact preview", () => {
     render(<ApprovalCard request={request} />);
-    expect(screen.getByRole("group", { name: uz.capabilities.storage.cleanup.title })).toBeTruthy();
+    expect(screen.getByRole("group", { name: uz.tools.notes_create })).toBeTruthy();
     expect(screen.getByText(uz.risk.MODIFYING)).toBeTruthy();
-    expect(screen.getByLabelText(uz.approval.previewLabel).textContent).toBe(request.preview);
-    expect(screen.getByText(new RegExp(uz.approval.reversible))).toBeTruthy();
+    expect(screen.getByLabelText(uz.approval.previewLabel).textContent).toBe(
+      "/data/workspace/notes/shopping.md\n# Shopping",
+    );
   });
 
   it("disables decisions when no handler is wired", () => {
@@ -97,14 +100,31 @@ describe("ApprovalCard", () => {
     expect((screen.getByRole("button", { name: uz.approval.deny }) as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it("reports the decision with the request id", () => {
+  it("approves once, then cannot be clicked again", () => {
     const onApprove = vi.fn();
-    const onDeny = vi.fn();
-    render(<ApprovalCard request={{ ...request, reversible: false }} onApprove={onApprove} onDeny={onDeny} />);
+    render(<ApprovalCard request={request} onApprove={onApprove} onDeny={() => undefined} />);
     fireEvent.click(screen.getByRole("button", { name: uz.approval.approveOnce }));
+    expect(onApprove).toHaveBeenCalledWith("approval-1", false);
+    expect((screen.getByRole("button", { name: uz.approval.deny }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("offers always-allow only when the core allows it", () => {
+    const onApprove = vi.fn();
+    const { unmount } = render(<ApprovalCard request={request} onApprove={onApprove} onDeny={() => undefined} />);
+    fireEvent.click(screen.getByLabelText(uz.approval.alwaysAllow));
+    fireEvent.click(screen.getByRole("button", { name: uz.approval.approveAlways }));
+    expect(onApprove).toHaveBeenCalledWith("approval-1", true);
+    unmount();
+
+    render(<ApprovalCard request={{ ...request, risk: "HIGH_IMPACT", canAlwaysAllow: false }} onDeny={() => undefined} />);
+    expect(screen.queryByLabelText(uz.approval.alwaysAllow)).toBeNull();
+    expect(screen.getByText(uz.approval.neverAlways)).toBeTruthy();
+  });
+
+  it("reports a denial with the approval id", () => {
+    const onDeny = vi.fn();
+    render(<ApprovalCard request={request} onApprove={() => undefined} onDeny={onDeny} />);
     fireEvent.click(screen.getByRole("button", { name: uz.approval.deny }));
-    expect(onApprove).toHaveBeenCalledWith("r1");
-    expect(onDeny).toHaveBeenCalledWith("r1");
-    expect(screen.getByText(new RegExp(uz.approval.irreversible))).toBeTruthy();
+    expect(onDeny).toHaveBeenCalledWith("approval-1");
   });
 });
