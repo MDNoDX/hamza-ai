@@ -4,10 +4,10 @@
 //! only, and only for the turn being spoken (plus a short pre-roll so the first syllable is kept).
 
 use std::collections::VecDeque;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use crate::VoiceError;
 use crate::audio::{ASR_RATE, MAX_CLIP_SECONDS, Utterance, resample};
@@ -19,6 +19,46 @@ const PRE_ROLL_MS: usize = 600;
 const POLL: Duration = Duration::from_millis(20);
 /// The tap holds at most this much unread audio; older audio is dropped if the listener stalls.
 const TAP_SECONDS: usize = 5;
+/// After HAMZA stops speaking, audio is still ignored this long (speaker tail, room echo).
+pub const ECHO_TAIL: Duration = Duration::from_millis(300);
+
+/// "HAMZA is speaking": while held, the listener discards audio. Each reading holds it with its
+/// own token and releases only that token, so a reading that was replaced (its late "finished"
+/// arriving after the next one started) cannot unpause listening for the new one.
+#[derive(Debug, Default)]
+pub struct ListenPause {
+    owner: AtomicU64,
+    next: AtomicU64,
+}
+
+impl ListenPause {
+    /// Pause for a new reading; returns its token.
+    pub fn hold(&self) -> u64 {
+        let token = self
+            .next
+            .fetch_add(1, Ordering::SeqCst)
+            .wrapping_add(1)
+            .max(1);
+        self.owner.store(token, Ordering::SeqCst);
+        token
+    }
+
+    /// The reading with `token` ended. No effect if another reading holds the pause.
+    pub fn release(&self, token: u64) {
+        let _ = self
+            .owner
+            .compare_exchange(token, 0, Ordering::SeqCst, Ordering::SeqCst);
+    }
+
+    /// Unpause whatever holds it (the user stopped the reading).
+    pub fn clear(&self) {
+        self.owner.store(0, Ordering::SeqCst);
+    }
+
+    pub fn is_paused(&self) -> bool {
+        self.owner.load(Ordering::SeqCst) != 0
+    }
+}
 
 pub struct TapBuf {
     on: bool,
@@ -120,14 +160,14 @@ impl std::fmt::Debug for Listener {
 }
 
 impl Listener {
-    /// Start listening on `tap`. While `paused` is set (HAMZA is speaking) audio is discarded,
-    /// so HAMZA never answers its own voice.
+    /// Start listening on `tap`. While `paused` is held (HAMZA is speaking), and for
+    /// [`ECHO_TAIL`] after, audio is discarded, so HAMZA never answers its own voice.
     pub fn start(
         tap: Arc<Tap>,
         device_rate: u32,
         detector: Box<dyn SpeechDetector>,
         cfg: EndpointConfig,
-        paused: Arc<AtomicBool>,
+        paused: Arc<ListenPause>,
         on_event: Box<dyn FnMut(ListenEvent) + Send>,
     ) -> Result<Self, VoiceError> {
         let stop = Arc::new(AtomicBool::new(false));
@@ -188,14 +228,20 @@ impl Worker {
         }
     }
 
-    fn run(mut self, tap: &Tap, stop: &AtomicBool, paused: &AtomicBool) {
+    fn run(mut self, tap: &Tap, stop: &AtomicBool, paused: &ListenPause) {
+        let mut quiet_until: Option<Instant> = None;
         while !stop.load(Ordering::SeqCst) {
             std::thread::sleep(POLL);
             let block = tap.drain();
-            if paused.load(Ordering::SeqCst) {
+            if paused.is_paused() {
+                quiet_until = Some(Instant::now() + ECHO_TAIL);
                 self.reset();
                 continue;
             }
+            if quiet_until.is_some_and(|t| Instant::now() < t) {
+                continue;
+            }
+            quiet_until = None;
             if !block.is_empty() {
                 self.feed(&resample(&block, self.device_rate, ASR_RATE));
             }
@@ -315,9 +361,28 @@ mod tests {
     }
 
     #[test]
+    fn a_replaced_reading_cannot_unpause_the_next_one() {
+        let p = ListenPause::default();
+        assert!(!p.is_paused());
+        let first = p.hold();
+        let second = p.hold();
+        assert_ne!(first, second);
+        p.release(first); // the stopped reading's late "finished"
+        assert!(p.is_paused(), "the new reading still holds the pause");
+        p.release(second);
+        assert!(!p.is_paused());
+        let third = p.hold();
+        p.clear();
+        assert!(!p.is_paused());
+        p.release(third);
+        assert!(!p.is_paused());
+    }
+
+    #[test]
     fn listener_thread_reads_the_tap_and_pauses_while_hamza_speaks() {
         let tap = Arc::new(Tap::new(16_000));
-        let paused = Arc::new(AtomicBool::new(true));
+        let paused = Arc::new(ListenPause::default());
+        let token = paused.hold();
         let (tx, rx) = mpsc::channel();
         let listener = Listener::start(
             tap.clone(),
@@ -337,7 +402,10 @@ mod tests {
         tap.write(vec![0.0; 16_000]);
         std::thread::sleep(Duration::from_millis(100));
         assert!(rx.try_recv().is_err());
-        paused.store(false, Ordering::SeqCst);
+        paused.release(token);
+        // The echo tail is still ignored.
+        tap.write(tone(0.2));
+        std::thread::sleep(ECHO_TAIL + Duration::from_millis(60));
         for block in [tone(0.8), vec![0.0; 16_000]] {
             tap.write(block);
             std::thread::sleep(Duration::from_millis(60));

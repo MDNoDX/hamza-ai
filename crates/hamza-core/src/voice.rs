@@ -11,9 +11,9 @@ use hamza_providers::registry::{Locality, Modality};
 use hamza_providers::registry::{ModelEntry, ProviderEntry};
 use hamza_providers::{SpeechRequest, TranscribeRequest, Usage, estimate_cost};
 use hamza_voice::{
-    AudioOut, CpalMic, CpalOut, EndpointConfig, ListenEvent, Listener, MicEvent, MicSession,
-    MicSource, Playback, PlaybackEvent, SileroVad, SpeechDetector, Utterance, encode_wav,
-    resample_to_asr,
+    AudioOut, CpalMic, CpalOut, EndpointConfig, ListenEvent, ListenPause, Listener, MicEvent,
+    MicSession, MicSource, Playback, PlaybackEvent, SileroVad, SpeechDetector, Utterance,
+    encode_wav, resample_to_asr,
 };
 
 use crate::ipc::{
@@ -57,16 +57,24 @@ struct Running {
     ended: Arc<AtomicBool>,
 }
 
+/// One hands-free session. `cancelled` is set when it stops, so turns still queued for
+/// speech-to-text are dropped instead of being sent after the user turned listening off (or
+/// restarted it under a different privacy rule).
+struct ListenSession {
+    listener: Listener,
+    cancelled: Arc<AtomicBool>,
+}
+
 pub(crate) struct VoiceState {
     source: Mutex<Arc<dyn MicSource>>,
     mic: Mutex<Option<Running>>,
     out: Mutex<Arc<dyn AudioOut>>,
     playing: Mutex<Option<Box<dyn Playback>>>,
     /// Hands-free listening (VAD) on the open mic.
-    listener: Mutex<Option<Listener>>,
-    /// Set while HAMZA reads aloud: the listener discards audio so HAMZA never answers itself
-    /// (no echo cancellation before the Phase 6 helper).
-    listen_pause: Arc<AtomicBool>,
+    listener: Mutex<Option<ListenSession>>,
+    /// Held while HAMZA reads aloud (per reading, by token): the listener discards audio so
+    /// HAMZA never answers itself (no echo cancellation before the Phase 6 helper).
+    listen_pause: Arc<ListenPause>,
     detector: Mutex<DetectorFactory>,
 }
 
@@ -78,7 +86,7 @@ impl Default for VoiceState {
             out: Mutex::new(Arc::new(CpalOut)),
             playing: Mutex::new(None),
             listener: Mutex::new(None),
-            listen_pause: Arc::new(AtomicBool::new(false)),
+            listen_pause: Arc::new(ListenPause::default()),
             detector: Mutex::new(Arc::new(|| {
                 SileroVad::new()
                     .map(|v| Box::new(v) as Box<dyn SpeechDetector>)
@@ -453,9 +461,10 @@ impl AppCore {
             .map_err(|_| CoreError::coded("internal", "voice state poisoned"))?
             .clone();
         let pause = self.voice.listen_pause.clone();
+        let token = pause.hold();
         let on_event = Box::new(move |e: PlaybackEvent| {
             if matches!(e, PlaybackEvent::Finished { .. } | PlaybackEvent::Failed(_)) {
-                pause.store(false, Ordering::SeqCst);
+                pause.release(token);
             }
             sink(match e {
                 PlaybackEvent::Level(l) => SpeechEventView::Level {
@@ -472,11 +481,10 @@ impl AppCore {
                 },
             })
         });
-        self.voice.listen_pause.store(true, Ordering::SeqCst);
         let playback = out
             .play(speech.samples, speech.sample_rate, on_event)
             .map_err(|e| {
-                self.voice.listen_pause.store(false, Ordering::SeqCst);
+                self.voice.listen_pause.release(token);
                 let code = match e {
                     hamza_voice::VoiceError::NoOutputDevice => "speaker_unavailable",
                     _ => "speaker_failed",
@@ -507,7 +515,7 @@ impl AppCore {
     /// Stop reading aloud (barge-in by button). Returns whether something was playing.
     pub fn voice_speak_stop(&self) -> bool {
         let playing = self.voice.playing.lock().ok().and_then(|mut p| p.take());
-        self.voice.listen_pause.store(false, Ordering::SeqCst);
+        self.voice.listen_pause.clear();
         match playing {
             Some(p) => {
                 p.stop();
@@ -608,11 +616,21 @@ impl AppCore {
             }),
         )
         .map_err(|e| CoreError::coded("vad_failed", e.to_string()))?;
-        // Turns are transcribed one at a time, in order; the task ends with the listener.
+        // Turns are transcribed one at a time, in order; the task ends with the listener. Once
+        // this session stops, queued turns are dropped and late results are not delivered.
+        let cancelled = Arc::new(AtomicBool::new(false));
         let core = self.clone();
+        let stopped = cancelled.clone();
         runtime.spawn(async move {
             while let Some(clip) = rx.recv().await {
-                match core.transcribe_clip(clip, local_only).await {
+                if stopped.load(Ordering::SeqCst) {
+                    continue;
+                }
+                let result = core.transcribe_clip(clip, local_only).await;
+                if stopped.load(Ordering::SeqCst) {
+                    continue;
+                }
+                match result {
                     Ok(t) => sink(ListenEventView::Transcript(t)),
                     Err(e) => sink(ListenEventView::Failed {
                         code: e.code().into(),
@@ -624,7 +642,11 @@ impl AppCore {
             .voice
             .listener
             .lock()
-            .map_err(|_| CoreError::coded("internal", "voice state poisoned"))? = Some(listener);
+            .map_err(|_| CoreError::coded("internal", "voice state poisoned"))? =
+            Some(ListenSession {
+                listener,
+                cancelled,
+            });
         self.audit_mic(
             "listen",
             "hands-free on: speech end detected on this Mac; each turn goes to speech-to-text",
@@ -634,10 +656,11 @@ impl AppCore {
 
     /// Stop hands-free listening. Returns whether it was on.
     pub fn voice_listen_stop(&self) -> bool {
-        let listener = self.voice.listener.lock().ok().and_then(|mut l| l.take());
-        match listener {
-            Some(l) => {
-                drop(l);
+        let session = self.voice.listener.lock().ok().and_then(|mut l| l.take());
+        match session {
+            Some(s) => {
+                s.cancelled.store(true, Ordering::SeqCst);
+                drop(s.listener);
                 self.audit_mic("listen", "hands-free off");
                 true
             }
@@ -975,6 +998,8 @@ mod tests {
     struct FakeAsr {
         seen: StdMutex<Vec<TranscribeRequest>>,
         spoken: StdMutex<Vec<String>>,
+        /// Simulated network time for speech-to-text, in ms.
+        delay_ms: std::sync::atomic::AtomicU64,
     }
     #[async_trait::async_trait]
     impl hamza_providers::Provider for FakeAsr {
@@ -995,6 +1020,10 @@ mod tests {
             req: TranscribeRequest,
         ) -> Result<hamza_providers::Transcript, hamza_providers::ProviderError> {
             self.seen.lock().unwrap().push(req);
+            let delay = self.delay_ms.load(Ordering::SeqCst);
+            if delay > 0 {
+                tokio::time::sleep(Duration::from_millis(delay)).await;
+            }
             Ok(hamza_providers::Transcript {
                 text: "Salom Hamza, bugun ob-havo qanday?".into(),
                 usage: Usage::default(),
@@ -1078,6 +1107,7 @@ mod tests {
         let asr = Arc::new(FakeAsr {
             seen: StdMutex::new(vec![]),
             spoken: StdMutex::new(vec![]),
+            delay_ms: std::sync::atomic::AtomicU64::new(0),
         });
         core.providers
             .install_test_provider("gemini", asr.clone(), &[]);
@@ -1168,6 +1198,53 @@ mod tests {
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn stopping_hands_free_drops_queued_turns_and_late_results() {
+        let (_dir, core) = open_core();
+        let asr = with_clip(&core, speech(1.0));
+        choose_flash(&core);
+        asr.delay_ms.store(400, Ordering::SeqCst);
+        core.mic_stop();
+        let (sink, _) = collect();
+        let tap = Arc::new(hamza_voice::Tap::new(16_000));
+        core.set_mic_source(Arc::new(TapMic(tap.clone())));
+        core.mic_start(sink).unwrap();
+        core.set_speech_detector(Arc::new(|| Ok(Box::new(Loud) as Box<dyn SpeechDetector>)));
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+        let listen: ListenSink = Arc::new(move |e| {
+            let _ = tx.send(e);
+        });
+        core.voice_listen_start(false, listen).unwrap();
+
+        // Two turns arrive at once: the first is being transcribed, the second waits.
+        let tone: Vec<f32> = (0..16_000).map(|i| 0.3 * (i as f32 * 0.07).sin()).collect();
+        let turn = || tone.iter().copied().chain(std::iter::repeat_n(0.0, 16_000));
+        tap.write(turn().chain(turn()));
+        let mut transcribing = 0;
+        while transcribing < 2 {
+            let e = tokio::time::timeout(Duration::from_secs(5), rx.recv())
+                .await
+                .unwrap()
+                .unwrap();
+            if e == ListenEventView::Transcribing {
+                transcribing += 1;
+            }
+        }
+        assert!(core.voice_listen_stop());
+        tokio::time::sleep(Duration::from_millis(1_000)).await;
+        while let Ok(e) = rx.try_recv() {
+            assert!(
+                !matches!(e, ListenEventView::Transcript(_)),
+                "no text after stop: {e:?}"
+            );
+        }
+        assert_eq!(
+            asr.seen.lock().unwrap().len(),
+            1,
+            "the queued turn never left the Mac"
+        );
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn hands_free_turns_become_text_and_hamza_does_not_hear_itself() {
         let (_dir, core) = open_core();
         let (sink, _) = collect();
@@ -1215,7 +1292,7 @@ mod tests {
         assert_eq!(asr.seen.lock().unwrap().len(), 1);
 
         // While HAMZA reads aloud, the listener discards audio.
-        core.voice.listen_pause.store(true, Ordering::SeqCst);
+        core.voice.listen_pause.hold();
         tap.write(tone.iter().copied().chain(std::iter::repeat_n(0.0, 16_000)));
         tokio::time::sleep(Duration::from_millis(400)).await;
         assert!(rx.try_recv().is_err());

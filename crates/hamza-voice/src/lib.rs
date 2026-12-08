@@ -19,7 +19,7 @@ use cpal::{FromSample, SampleFormat, SizedSample};
 pub use audio::{ASR_RATE, MAX_CLIP_SECONDS, Utterance, encode_wav, resample, resample_to_asr};
 pub use endpoint::{Chunker, EndpointConfig, EndpointEvent, Endpointer, SpeechDetector};
 pub use level::{LEVELS_PER_SECOND, Level, LevelMeter};
-pub use listen::{ListenEvent, Listener, Tap};
+pub use listen::{ECHO_TAIL, ListenEvent, ListenPause, Listener, Tap};
 pub use playback::{AudioOut, CpalOut, Playback, PlaybackEvent};
 pub use recorder::Recorder;
 pub use silero::{SILERO_CHUNK, SileroVad, VadError};

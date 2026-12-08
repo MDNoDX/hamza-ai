@@ -201,3 +201,9 @@
 
 - `pnpm tauri build --bundles app` ok: 23M (was 9.67 MiB; tract + the 1.2 MB model). `.gitignore`
   gained one exception so `crates/hamza-voice/models/` is committed.
+- Security review follow-up: (1) a replaced reading's late "finished" could unpause listening
+  for the next reading; the pause is now held per reading by token (`ListenPause`), plus a
+  300 ms echo tail after playback. (2) Turns still queued when hands-free stopped (or restarted
+  under a new local-only rule) were sent to speech-to-text; each session now has a cancel
+  flag, queued turns are dropped and late results are not delivered. Regression tests for both
+  (the stop test fails with the fix removed). Rust 352, vitest 111.
