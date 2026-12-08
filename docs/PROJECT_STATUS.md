@@ -1,6 +1,6 @@
 # Project Status
 
-Last updated: 2026-12-07 (baseline re-validated before Phase 4 — `PHASE_01_03_BASELINE.md`)
+Last updated: 2026-12-08 (Phase 4 integrated and checked in the packaged app — `PHASE_04_STATUS.md`)
 
 | Phase | Status | Notes |
 |---|---|---|
@@ -8,7 +8,7 @@ Last updated: 2026-12-07 (baseline re-validated before Phase 4 — `PHASE_01_03_
 | 1 Research & architecture | VERIFIED | All Phase 1 docs written; decisions D1–D30 approved by owner 2026-12-06 |
 | 2 Foundation | VERIFIED | All exit checks pass locally on the dev Mac and CI is green on GitHub (run 47654228918, `ccf3013`) |
 | 3 Interface | VERIFIED | Built and reviewed in `pnpm tauri dev` on the dev Mac; pushed, CI green (run 47745802190, `2412269`) — see below |
-| 4 Intelligence & agent foundation | IN_DEVELOPMENT | Session HAMZA-PHASE-04; see `PHASE_04_STATUS.md` |
+| 4 Intelligence & agent foundation | IMPLEMENTED (most rows VERIFIED) | Session HAMZA-PHASE-04; Anthropic TESTED with mocks only; UI responsiveness not measured; not pushed — see `PHASE_04_STATUS.md` |
 | 5–14 | PLANNED | New order in `UPDATED_MASTER_ROADMAP.md` (expansion directive 2026-12-07) |
 
 ## Phase 2 exit check (2026-12-06)
