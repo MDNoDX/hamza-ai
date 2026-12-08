@@ -677,7 +677,7 @@ impl AppCore {
         let db = self.db()?;
         let store = TaskStore::new(db.conn());
         let internal = |e: hamza_tasks::TaskStoreError| CoreError::coded("internal", e.to_string());
-        let tasks = store.list(None, limit.min(200)).map_err(internal)?;
+        let tasks = store.recent(limit.min(200)).map_err(internal)?;
         tasks
             .into_iter()
             .map(|t| {

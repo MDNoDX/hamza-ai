@@ -137,6 +137,16 @@ impl<'c> TaskStore<'c> {
             .collect()
     }
 
+    /// Most recently created tasks first (for history views, not scheduling).
+    pub fn recent(&self, limit: u32) -> Result<Vec<Task>> {
+        let mut stmt = self.conn.prepare(&format!(
+            "SELECT {TASK_COLUMNS} FROM tasks ORDER BY id DESC LIMIT ?1"
+        ))?;
+        let rows = stmt.query_map([i64::from(limit)], raw_task)?;
+        rows.map(|r| r.map_err(TaskStoreError::from)?.into_task())
+            .collect()
+    }
+
     /// Children of a task (subagents, sub-plans).
     pub fn children(&self, parent_id: i64) -> Result<Vec<Task>> {
         let mut stmt = self.conn.prepare(&format!(
@@ -774,6 +784,10 @@ mod tests {
         assert_eq!(all[0].timeout_ms, Some(30_000));
         assert!(s.list(Some(TaskStatus::Running), 10).unwrap().is_empty());
         assert!(s.get(999).unwrap().is_none());
+        // History view: newest first, regardless of priority, and the limit keeps the newest.
+        let c = s.create(&NewTask::new("chat", "newest")).unwrap();
+        let recent = s.recent(2).unwrap();
+        assert_eq!(recent.iter().map(|t| t.id).collect::<Vec<_>>(), vec![c, b]);
     }
 
     #[test]
