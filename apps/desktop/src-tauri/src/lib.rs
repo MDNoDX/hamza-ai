@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use hamza_core::ipc::{
     AppInfo, AuditSummary, CapabilityView, ChatEventView, ChatRunSummary, ChatSendRequest,
-    IpcError, ProviderTestResult, ProviderView, TaskView, UsageRowView,
+    GrantView, IpcError, ProviderTestResult, ProviderView, TaskView, UsageRowView,
 };
 use hamza_core::{AppCore, EventSink};
 use tauri::ipc::Channel;
@@ -99,6 +99,16 @@ fn provider_remove_key(core: State<'_, AppCore>, provider_id: String) -> IpcResu
     ipc(core.provider_remove_key(&provider_id))
 }
 
+#[tauri::command]
+fn grants_list(core: State<'_, AppCore>) -> IpcResult<Vec<GrantView>> {
+    ipc(core.grants_list())
+}
+
+#[tauri::command]
+fn grant_revoke(core: State<'_, AppCore>, grant_id: i64) -> IpcResult<()> {
+    ipc(core.grant_revoke(grant_id))
+}
+
 /// Open a built-in provider's official API-key page in the default browser. The URL comes
 /// from the compiled-in registry (validated https), never from the frontend.
 #[tauri::command]
@@ -179,7 +189,9 @@ pub fn run() -> tauri::Result<()> {
             provider_set_budget,
             provider_set_enabled,
             usage_recent,
-            tasks_recent
+            tasks_recent,
+            grants_list,
+            grant_revoke
         ])
         .run(tauri::generate_context!())
 }

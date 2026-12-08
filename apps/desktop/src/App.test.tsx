@@ -26,6 +26,7 @@ vi.mock("./ipc", () => ({
     providersList: () => Promise.resolve([]),
     usageRecent: () => Promise.resolve([]),
     tasksRecent: () => Promise.resolve([]),
+    grantsList: () => Promise.resolve([]),
   },
 }));
 

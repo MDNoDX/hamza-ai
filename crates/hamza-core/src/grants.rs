@@ -16,10 +16,19 @@ fn risk_from(s: &str) -> Option<RiskLevel> {
     }
 }
 
-/// Active (not revoked, not expired) grants. Rows that no longer validate are skipped.
-pub fn load_active(conn: &Connection, now: i64) -> rusqlite::Result<Vec<Grant>> {
+/// One stored grant with its row id, for the Settings list.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StoredGrant {
+    pub id: i64,
+    pub grant: Grant,
+    pub created_at: i64,
+}
+
+/// Active (not revoked, not expired) grants with ids, oldest first. Rows that no longer
+/// validate are skipped.
+pub fn list_active(conn: &Connection, now: i64) -> rusqlite::Result<Vec<StoredGrant>> {
     let mut stmt = conn.prepare(
-        "SELECT capability, scope_kind, scope_value, max_risk, expires_at, origin
+        "SELECT capability, scope_kind, scope_value, max_risk, expires_at, origin, id, created_at
          FROM grants
          WHERE revoked_at IS NULL AND (expires_at IS NULL OR expires_at > ?1)
          ORDER BY id",
@@ -32,11 +41,13 @@ pub fn load_active(conn: &Connection, now: i64) -> rusqlite::Result<Vec<Grant>> 
             r.get::<_, String>(3)?,
             r.get::<_, Option<i64>>(4)?,
             r.get::<_, String>(5)?,
+            r.get::<_, i64>(6)?,
+            r.get::<_, i64>(7)?,
         ))
     })?;
     let mut out = Vec::new();
     for row in rows {
-        let (cap, kind, value, risk, expires, origin) = row?;
+        let (cap, kind, value, risk, expires, origin, id, created_at) = row?;
         let scope = match (kind.as_str(), value) {
             ("any", None) => GrantScope::Any,
             ("path_tree", Some(v)) => GrantScope::PathTree(PathBuf::from(v)),
@@ -51,11 +62,33 @@ pub fn load_active(conn: &Connection, now: i64) -> rusqlite::Result<Vec<Grant>> 
         let Some(risk) = risk_from(&risk) else {
             continue;
         };
-        if let Ok(g) = Grant::new(cap, scope, risk, expires, origin) {
-            out.push(g);
+        if let Ok(grant) = Grant::new(cap, scope, risk, expires, origin) {
+            out.push(StoredGrant {
+                id,
+                grant,
+                created_at,
+            });
         }
     }
     Ok(out)
+}
+
+/// Active grants for the policy engine.
+pub fn load_active(conn: &Connection, now: i64) -> rusqlite::Result<Vec<Grant>> {
+    Ok(list_active(conn, now)?
+        .into_iter()
+        .map(|g| g.grant)
+        .collect())
+}
+
+/// Revoke an active grant. `false` if no such active grant exists. The row is kept
+/// (`revoked_at` set) so the history stays inspectable.
+pub fn revoke(conn: &Connection, id: i64, now: i64) -> rusqlite::Result<bool> {
+    let n = conn.execute(
+        "UPDATE grants SET revoked_at = ?2 WHERE id = ?1 AND revoked_at IS NULL",
+        params![id, now],
+    )?;
+    Ok(n == 1)
 }
 
 pub fn insert(conn: &Connection, grant: &Grant, now: i64) -> rusqlite::Result<i64> {
@@ -112,5 +145,28 @@ mod tests {
         .unwrap();
         insert(db.conn(), &expired, 1).unwrap();
         assert_eq!(load_active(db.conn(), 10).unwrap(), vec![g]);
+    }
+
+    #[test]
+    fn revoke_removes_from_active_once() {
+        let db = Database::open_in_memory().unwrap();
+        let g = Grant::new(
+            "system.time",
+            GrantScope::Any,
+            RiskLevel::ReadOnly,
+            None,
+            GrantOrigin::UserApproval,
+        )
+        .unwrap();
+        let id = insert(db.conn(), &g, 1).unwrap();
+        let listed = list_active(db.conn(), 2).unwrap();
+        assert_eq!(listed[0].id, id);
+        assert_eq!(listed[0].created_at, 1);
+        assert!(revoke(db.conn(), id, 3).unwrap());
+        assert!(
+            !revoke(db.conn(), id, 4).unwrap(),
+            "second revoke is a no-op"
+        );
+        assert!(load_active(db.conn(), 5).unwrap().is_empty());
     }
 }

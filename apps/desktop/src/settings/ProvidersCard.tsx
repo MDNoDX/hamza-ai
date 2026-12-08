@@ -117,7 +117,14 @@ function ProviderRow({ provider: p, onChanged }: { provider: ProviderView; onCha
       {p.freeTier && (
         <div className="provider__free">
           <p className="provider__meta">
-            {t("providers.freeLimits", { date: p.freeTier.asOf, limits: p.freeTier.limits })}
+            {i18n.rich("providers.freeLimits", {
+              date: p.freeTier.asOf,
+              limits: (
+                <span data-raw lang="en">
+                  {p.freeTier.limits}
+                </span>
+              ),
+            })}
           </p>
           {p.freeTier.mayTrainOnData === true && <p className="provider__warn">{t("providers.freeTrains")}</p>}
         </div>

@@ -459,6 +459,20 @@ export const en: Messages = {
     getKeyHint: "Opens the provider's official page in your browser. Create the key there, copy it and paste it here.",
   },
 
+  grants: {
+    title: "Standing permissions",
+    description: "Permissions you gave with “Always allow this kind of action”. Revoke one and HAMZA asks again next time. Every revoke is written to the audit log.",
+    listLabel: "Permissions",
+    emptyTitle: "No standing permissions",
+    emptyBody: "When you choose “Always allow this kind of action” in an approval, the permission appears here.",
+    scopeAny: "Everywhere",
+    scopeLimited: "Only: {scope}",
+    created: "Given: {date}",
+    expires: "Expires: {date}",
+    noExpiry: "no expiry",
+    revoke: "Revoke",
+  },
+
   usage: {
     title: "Usage ledger",
     description: "Every model request, failed and cancelled ones included. Costs are estimates from registry prices.",

@@ -11,6 +11,7 @@ import type {
   ChatEventView,
   ChatRunSummary,
   ChatSendRequest,
+  GrantView,
   IpcError,
   ProviderTestResult,
   ProviderView,
@@ -25,6 +26,7 @@ export type {
   ChatEventView,
   ChatRunSummary,
   ChatSendRequest,
+  GrantView,
   IpcError,
   ProviderTestResult,
   ProviderView,
@@ -85,6 +87,8 @@ export const ipc = {
   providerSetKey: (providerId: string, key: string) => call<null>("provider_set_key", { providerId, key }),
   providerRemoveKey: (providerId: string) => call<null>("provider_remove_key", { providerId }),
   providerTest: (providerId: string) => call<ProviderTestResult>("provider_test", { providerId }),
+  grantsList: () => call<GrantView[]>("grants_list"),
+  grantRevoke: (grantId: number) => call<null>("grant_revoke", { grantId }),
   /** Opens the built-in provider's official API-key page in the default browser (URL from the core registry). */
   providerOpenKeyPage: (providerId: string) => call<null>("provider_open_key_page", { providerId }),
   providerSetBudget: (providerId: string, monthlyUsdMicros: number | null) =>

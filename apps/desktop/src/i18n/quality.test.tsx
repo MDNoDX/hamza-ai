@@ -13,21 +13,34 @@ const mocks = vi.hoisted(() => ({
 const PROVIDERS = [
   {
     id: "anthropic", displayName: "Anthropic", locality: "cloud", requiresKey: true, keyPresent: false, enabled: true,
-    reachable: null, baseUrlVerified: true, custom: false, docsUrl: null,
+    reachable: null, baseUrlVerified: true, custom: false, docsUrl: null, keyUrl: null, freeTier: null,
     models: [{ id: "claude-haiku-5-5", displayName: "Claude Haiku 5.5", toolCalling: true, contextWindow: 200000, inputPrice: 1, outputPrice: 5, installed: false }],
     monthlyBudgetUsdMicros: 5_000_000, monthSpendUsdMicros: 1234, monthUnknownCostRequests: 2, budgetState: "ok", usable: false,
   },
   {
     id: "ollama", displayName: "Ollama", locality: "local", requiresKey: false, keyPresent: false, enabled: true,
-    reachable: true, baseUrlVerified: true, custom: false, docsUrl: null,
+    reachable: true, baseUrlVerified: true, custom: false, docsUrl: null, keyUrl: null, freeTier: null,
     models: [{ id: "qwen3:8b", displayName: "Qwen3 8B", toolCalling: true, contextWindow: 40960, inputPrice: null, outputPrice: null, installed: true }],
     monthlyBudgetUsdMicros: null, monthSpendUsdMicros: 0, monthUnknownCostRequests: 0, budgetState: "none", usable: true,
   },
   {
+    id: "gemini", displayName: "Google Gemini", locality: "cloud", requiresKey: true, keyPresent: false, enabled: true,
+    reachable: null, baseUrlVerified: true, custom: false, docsUrl: null, keyUrl: "https://aistudio.google.com/apikey",
+    freeTier: { kind: "rate_limited", cardRequired: null, mayTrainOnData: true, limits: "Free tier on selected models.",
+      sourceUrl: "https://aistudio.google.com/docs/pricing", asOf: "2026-12-08" },
+    models: [], monthlyBudgetUsdMicros: null, monthSpendUsdMicros: 0, monthUnknownCostRequests: 0, budgetState: "none", usable: false,
+  },
+  {
     id: "groq", displayName: "Groq", locality: "cloud", requiresKey: true, keyPresent: true, enabled: true,
-    reachable: null, baseUrlVerified: false, custom: true, docsUrl: null, models: [],
+    reachable: null, baseUrlVerified: false, custom: true, docsUrl: null, keyUrl: null, freeTier: null, models: [],
     monthlyBudgetUsdMicros: 1, monthSpendUsdMicros: 5, monthUnknownCostRequests: 0, budgetState: "exceeded", usable: false,
   },
+];
+const GRANTS = [
+  { id: 1, capability: "notes.create", scopeKind: "path_tree", scopeValue: "/Users/me/HAMZA/notes", maxRisk: "MODIFYING",
+    origin: "user_approval", createdAt: 1_700_000_000, expiresAt: null },
+  { id: 2, capability: "system.time", scopeKind: "any", scopeValue: null, maxRisk: "READ_ONLY",
+    origin: "user_approval", createdAt: 1_700_000_000, expiresAt: 1_800_000_000 },
 ];
 const USAGE = [
   { id: 2, ts: 1_700_000_100, provider: "ollama", model: "qwen3:8b", taskClass: "simple_chat", inputTokens: 120, outputTokens: 40,
@@ -54,6 +67,7 @@ vi.mock("../ipc", () => ({
     providersList: () => Promise.resolve(PROVIDERS),
     usageRecent: () => Promise.resolve(USAGE),
     tasksRecent: () => Promise.resolve(TASKS),
+    grantsList: () => Promise.resolve(GRANTS),
   },
 }));
 
@@ -380,7 +394,10 @@ describe("provider settings, usage ledger and tasks", () => {
     render(<App />);
     await screen.findByText(uz.core.connected);
     await visit("#/settings");
-    await screen.findByText(uz.providers.state.noKey);
+    await screen.findAllByText(uz.providers.state.noKey);
+    await screen.findByText(uz.providers.free.rate_limited);
+    await screen.findByText(uz.providers.freeTrains);
+    await screen.findByText(new RegExp(uz.grants.scopeAny));
     await screen.findByText(uz.usage.outcome.cancelled);
     let text = visibleText();
     expectNoEnglish(text, "settings providers/usage");

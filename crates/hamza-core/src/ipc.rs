@@ -351,6 +351,28 @@ pub struct ProviderView {
     pub usable: bool,
 }
 
+/// A persistent permission the user gave (Settings → Permissions).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct GrantView {
+    pub id: i64,
+    /// Capability id, e.g. "notes.create".
+    pub capability: String,
+    /// "any" | "path_tree" | "identifier"
+    pub scope_kind: String,
+    /// Folder or identifier the grant is limited to (`None` for "any").
+    pub scope_value: Option<String>,
+    /// Highest risk level the grant covers ("READ_ONLY" | "LOW" | "MODIFYING").
+    pub max_risk: String,
+    /// "user_settings" | "user_approval"
+    pub origin: String,
+    /// Unix seconds.
+    pub created_at: i64,
+    /// Unix seconds; `None` = never expires.
+    pub expires_at: Option<i64>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]

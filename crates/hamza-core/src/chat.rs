@@ -10,7 +10,7 @@ use hamza_agent::{
     ToolRegistry,
 };
 use hamza_audit::{AuditDecision, AuditEntry};
-use hamza_policy::{RiskLevel, redact_secrets};
+use hamza_policy::{GrantOrigin, GrantScope, RiskLevel, redact_secrets};
 use hamza_providers::{
     FreeTierKind, Locality, Message, ModelRef, PrivacyTier, ProviderErrorKind, RouteError,
     RoutePlan, RouteRequest, TaskClass, route,
@@ -21,11 +21,11 @@ use tokio::sync::oneshot;
 use crate::host::{CoreHost, PROVIDER_TEST_TIMEOUT, RoutedProvider};
 use crate::ipc::{
     BudgetStateView, ChainView, ChatEventView, ChatRunSummary, ChatSendRequest, FreeTierView,
-    ModelView, ProviderTestResult, ProviderView, TaskStepView, TaskView, UsageRowView,
+    GrantView, ModelView, ProviderTestResult, ProviderView, TaskStepView, TaskView, UsageRowView,
 };
 use crate::keychain::{provider_account, validate_api_key};
 use crate::providers::{self, ProviderSettings};
-use crate::{AppCore, CoreError, Inner, ledger};
+use crate::{AppCore, CoreError, Inner, grants, ledger};
 
 /// Receives the events of one run (a Tauri channel in the app, a Vec in tests).
 pub type EventSink = Arc<dyn Fn(ChatEventView) + Send + Sync>;
@@ -631,6 +631,49 @@ impl AppCore {
             .ok_or_else(|| invalid("provider has no key page"))
     }
 
+    /// Active persistent grants, oldest first.
+    pub fn grants_list(&self) -> Result<Vec<GrantView>, CoreError> {
+        let db = self.db()?;
+        let rows = grants::list_active(db.conn(), hamza_db::now_unix())?;
+        Ok(rows
+            .into_iter()
+            .map(|g| {
+                let (scope_kind, scope_value) = match g.grant.scope() {
+                    GrantScope::Any => ("any", None),
+                    GrantScope::PathTree(p) => ("path_tree", Some(p.display().to_string())),
+                    GrantScope::Identifier(i) => ("identifier", Some(i.clone())),
+                };
+                GrantView {
+                    id: g.id,
+                    capability: g.grant.capability().to_owned(),
+                    scope_kind: scope_kind.into(),
+                    scope_value,
+                    max_risk: g.grant.max_risk().as_str().into(),
+                    origin: match g.grant.origin() {
+                        GrantOrigin::UserSettings => "user_settings",
+                        GrantOrigin::UserApproval => "user_approval",
+                    }
+                    .into(),
+                    created_at: g.created_at,
+                    expires_at: g.grant.expires_at(),
+                }
+            })
+            .collect())
+    }
+
+    /// Revoke a grant. Takes effect for the next policy check (grants are loaded per check).
+    pub fn grant_revoke(&self, id: i64) -> Result<(), CoreError> {
+        let revoked = {
+            let db = self.db()?;
+            grants::revoke(db.conn(), id, hamza_db::now_unix())?
+        };
+        if !revoked {
+            return Err(invalid("no such active grant"));
+        }
+        self.audit_settings_change("grant.revoke", &format!("grant:{id}"), "grant revoked");
+        Ok(())
+    }
+
     pub fn provider_remove_key(&self, id: &str) -> Result<(), CoreError> {
         self.require_provider(id)?;
         self.secrets.delete(&provider_account(id)?)?;
@@ -1100,6 +1143,31 @@ mod tests {
                 ..
             }
         )));
+    }
+
+    #[tokio::test]
+    async fn grants_are_listed_and_revoked_with_audit() {
+        let fx = fixture();
+        let g = hamza_policy::Grant::new(
+            "notes.create",
+            GrantScope::PathTree("/tmp/notes".into()),
+            RiskLevel::Modifying,
+            None,
+            GrantOrigin::UserApproval,
+        )
+        .unwrap();
+        let id = grants::insert(fx.core.db().unwrap().conn(), &g, 1).unwrap();
+        let list = fx.core.grants_list().unwrap();
+        assert_eq!(list.len(), 1);
+        assert_eq!(list[0].id, id);
+        assert_eq!(list[0].scope_kind, "path_tree");
+        assert_eq!(list[0].scope_value.as_deref(), Some("/tmp/notes"));
+        assert_eq!(list[0].max_risk, "MODIFYING");
+        let before = fx.core.audit_summary(1).unwrap().records;
+        fx.core.grant_revoke(id).unwrap();
+        assert!(fx.core.grants_list().unwrap().is_empty());
+        assert!(fx.core.audit_summary(1).unwrap().records > before);
+        assert_eq!(fx.core.grant_revoke(id).unwrap_err().code(), "invalid_request");
     }
 
     #[tokio::test]

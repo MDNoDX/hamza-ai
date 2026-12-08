@@ -5,6 +5,7 @@ import { CoreNotice } from "../components/CoreNotice";
 import { LOCALES, useI18n } from "../i18n";
 import { SECTIONS } from "../navigation";
 import { useMotion, type MotionPreference } from "../motion";
+import { GrantsCard } from "../settings/GrantsCard";
 import { ProvidersCard } from "../settings/ProvidersCard";
 import { UsageCard } from "../settings/UsageCard";
 
@@ -42,6 +43,7 @@ export function SettingsPage() {
       </Card>
       <LanguageCard />
       <ProvidersCard />
+      <GrantsCard />
       <UsageCard />
       <MotionCard />
       <ShortcutsCard />

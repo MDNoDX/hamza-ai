@@ -23,6 +23,8 @@
     "allow-provider-set-budget",
     "allow-provider-set-enabled",
     "allow-usage-recent",
-    "allow-tasks-recent"
+    "allow-tasks-recent",
+    "allow-grants-list",
+    "allow-grant-revoke"
   ]
 }

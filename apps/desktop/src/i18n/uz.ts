@@ -490,6 +490,20 @@ export const uz = {
     getKeyHint: "Provayderning rasmiy sahifasi brauzerda ochiladi. Kalitni oʻsha yerda yarating, nusxalang va shu yerga qoʻying.",
   },
 
+  grants: {
+    title: "Doimiy ruxsatlar",
+    description: "«Shu turdagi amalga doim ruxsat berish» orqali bergan ruxsatlaringiz. Bekor qilsangiz, HAMZA keyingi safar yana soʻraydi. Har bir bekor qilish audit jurnaliga yoziladi.",
+    listLabel: "Ruxsatlar",
+    emptyTitle: "Doimiy ruxsat yoʻq",
+    emptyBody: "Tasdiqlash oynasida «Shu turdagi amalga doim ruxsat berish»ni tanlasangiz, ruxsat shu yerda paydo boʻladi.",
+    scopeAny: "Hamma joyda",
+    scopeLimited: "Faqat: {scope}",
+    created: "Berilgan: {date}",
+    expires: "Muddati: {date}",
+    noExpiry: "muddatsiz",
+    revoke: "Bekor qilish",
+  },
+
   usage: {
     title: "Foydalanish jurnali",
     description:

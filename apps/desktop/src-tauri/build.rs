@@ -19,6 +19,8 @@ const COMMANDS: &[&str] = &[
     "provider_set_enabled",
     "usage_recent",
     "tasks_recent",
+    "grants_list",
+    "grant_revoke",
 ];
 
 fn main() {
