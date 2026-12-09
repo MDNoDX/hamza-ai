@@ -1,2 +1,4 @@
 # Fake API-key fixture in a unit test (removed in a later commit; never a real secret).
 826690779afc610a8ed325bd3347540d9cbad9e7:crates/hamza-core/src/chat.rs:generic-api-key:1036
+# Fake bearer-token fixture in the local_voice adapter test (now marked gitleaks:allow; never a real secret).
+6dd54b7257aeb1a9c1e3eb5bc9f0d1c78e354911:crates/hamza-providers/src/adapters/local_voice.rs:generic-api-key:242

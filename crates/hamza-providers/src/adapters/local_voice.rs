@@ -239,7 +239,7 @@ mod tests {
     async fn speech_and_transcripts_use_the_token_and_decode_wav() {
         let dir = tempfile::tempdir().unwrap();
         let token = dir.path().join("t");
-        std::fs::write(&token, "tok-0123456789abcdef\n").unwrap();
+        std::fs::write(&token, "tok-0123456789abcdef\n").unwrap(); // gitleaks:allow (fake test value)
 
         // 24 kHz, 4 samples of 16-bit PCM.
         let mut wav = Vec::new();
