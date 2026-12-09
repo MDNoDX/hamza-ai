@@ -170,6 +170,77 @@
       ]
     },
     {
+      "id": "ai-voice",
+      "display_name": "Local Uzbek voice (~/ai-voice)",
+      "kind": "local_voice",
+      "base_url": "http://127.0.0.1:8765",
+      "auth": "none",
+      "models_endpoint": "/status",
+      "docs_url": null,
+      "locality": "local",
+      "requires_key": false,
+      "base_url_verified": true,
+      "notes": "The owner's resident speech server (~/ai-voice/jarvis/server.py, started with serve.sh): 127.0.0.1 only, per-launch bearer token in ~/ai-voice/.server-token. Weights are not bundled with HAMZA. One heavy model at a time; idle unload.",
+      "models": [
+        {
+          "id": "buzzasr-uzbek",
+          "display_name": "BuzzASR Uzbek (local speech-to-text)",
+          "input_modalities": ["audio"],
+          "output_modalities": ["text"],
+          "tool_calling": false,
+          "structured_output": false,
+          "streaming": false,
+          "reasoning": false,
+          "context_window": null,
+          "max_output_tokens": null,
+          "pricing": {
+            "input": 0,
+            "output": 0,
+            "cache_read": 0,
+            "cache_write": 0,
+            "long_prompt": null,
+            "tiered": false,
+            "source_url": "local",
+            "as_of": "2026-12-09",
+            "notes": "On-device inference: no API cost."
+          },
+          "rate_limits": null,
+          "quality_tier": 3,
+          "speed_tier": 2,
+          "task_classes": [],
+          "notes": "BuzzASR/uzbek (Whisper fine-tune, MIT). Measured on this Mac in ~/ai-voice: about 7.4 GB fp32 resident while loaded."
+        },
+        {
+          "id": "omnivoice",
+          "display_name": "OmniVoice (local speech)",
+          "input_modalities": ["text"],
+          "output_modalities": ["audio"],
+          "tool_calling": false,
+          "structured_output": false,
+          "streaming": false,
+          "reasoning": false,
+          "context_window": null,
+          "max_output_tokens": null,
+          "pricing": {
+            "input": 0,
+            "output": 0,
+            "cache_read": 0,
+            "cache_write": 0,
+            "long_prompt": null,
+            "tiered": false,
+            "source_url": "local",
+            "as_of": "2026-12-09",
+            "notes": "On-device inference: no API cost."
+          },
+          "rate_limits": null,
+          "quality_tier": 3,
+          "speed_tier": 1,
+          "task_classes": [],
+          "notes": "k2-fsa/OmniVoice (Apache-2.0), 24 kHz mono WAV; about 4.2 GB while loaded; Uzbek quality judged by the owner in ~/ai-voice."
+        }
+      ]
+    },
+    {
       "id": "openai",
       "display_name": "OpenAI",
       "kind": "openai_compatible",

@@ -6,6 +6,7 @@
 //! headers or keys and bodies are truncated to ~300 chars.
 
 pub mod anthropic;
+pub mod local_voice;
 pub mod ollama;
 pub mod openai_compat;
 
@@ -85,6 +86,9 @@ pub fn build_provider_with_client(
     Ok(match entry.kind {
         ProviderKind::Anthropic => Arc::new(AnthropicProvider::new(entry.clone(), key, client)),
         ProviderKind::Ollama => Arc::new(OllamaProvider::new(entry.clone(), client)),
+        ProviderKind::LocalVoice => {
+            Arc::new(local_voice::LocalVoiceProvider::new(entry.clone(), client))
+        }
         ProviderKind::OpenaiCompatible => {
             Arc::new(OpenAiCompatProvider::new(entry.clone(), key, client))
         }

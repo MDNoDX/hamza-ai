@@ -74,6 +74,12 @@ Done: Talk while hands-free is on: the listener ignores audio while Talk records
 12. Owner: Settings → Providers → "Faqat bepul modellar" is on by default; check which provider
     serves (the chat shows it) and that a rejected key shows "Vaqtincha chetda".
 
+13. Owner: start the local voice server (`~/ai-voice/jarvis/serve.sh`), then Settings → Ovoz →
+    choose "BuzzASR Uzbek" for speech-to-text and "OmniVoice" for read-aloud; try 5 Uzbek turns
+    and note the time to first audio. Close other heavy apps first (one model at a time, 16 GB).
+14. Owner: close the HAMZA window and check the menu bar icon (open / stop voice / quit); turn on
+    Settings → Fon rejimi → start at login and log out/in once.
+
 ## Waiting on the owner
 1. Answer open questions: Apple Developer Program membership; commercial intent; HAMZA's own
    license; which cloud provider keys come first.

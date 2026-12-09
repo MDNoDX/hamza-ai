@@ -26,6 +26,8 @@ pub enum ProviderKind {
     Ollama,
     /// OpenAI Chat Completions compatible (`/chat/completions`, SSE).
     OpenaiCompatible,
+    /// The owner's local speech server (`~/ai-voice`): speech-to-text and speech only.
+    LocalVoice,
 }
 
 /// How the API key is sent.

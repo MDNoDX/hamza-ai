@@ -277,3 +277,13 @@
   `ai.hamza.desktop.login` with `--background` (app starts hidden). Refused for dev builds.
 - Settings → "Fon rejimi" card; error `not_bundled` in uz/en.
 - Not tested: the tray icon and hide/reopen in the packaged app, a real login at boot.
+
+## 2026-12-09 — Local Uzbek voice provider (`~/ai-voice`)
+- `hamza-providers` adapter `local_voice`: `POST /stt` (WAV) → text, `POST /tts` → 24 kHz
+  WAV decoded with the shared PCM16 decoder, `GET /status` as the reachability check.
+- Registry entry `ai-voice` with `buzzasr-uzbek` and `omnivoice` (free, local); shows up in
+  Settings → Ovoz when the server runs, like Ollama models.
+- Tests: a one-shot local HTTP server checks the bearer header, request paths, WAV decoding,
+  "not running" without a token, and that a rejected token never appears in the error.
+- Not tested: the real server (needs `~/ai-voice/jarvis/serve.sh` and ~7.4 GB / ~4.2 GB of
+  RAM per model); Uzbek quality and latency through HAMZA.

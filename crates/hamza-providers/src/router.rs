@@ -688,7 +688,12 @@ mod tests {
                 ..
             } => {
                 assert!(rejected_privacy > 0);
-                assert_eq!(rejected_unavailable, 1);
+                // Every local model (Ollama and the local voice server) is unavailable.
+                let local = reg
+                    .all_models()
+                    .filter(|(p, _)| p.locality == Locality::Local)
+                    .count();
+                assert_eq!(rejected_unavailable, local);
             }
             other => panic!("unexpected {other:?}"),
         }
