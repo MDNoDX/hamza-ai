@@ -98,7 +98,9 @@ impl Tool for StorageScanTool {
         let total: u64 = areas.iter().filter_map(|a| a.bytes).sum();
         Ok(ToolOutput {
             content: storage_json(&areas),
-            origin: Origin::ToolTrusted,
+            // File and folder names come from downloads and other apps: they are data, and a
+            // trash request that follows a scan must count as externally influenced.
+            origin: Origin::External,
             summary: format!("Measured {} areas, {:.1} GB in all", areas.len(), gb(total)),
         })
     }
@@ -281,5 +283,23 @@ mod tests {
         assert_eq!(dl["largest"][0]["folder"], false);
         let t = StorageScanTool::new(h.path());
         assert_eq!(t.descriptor().risk, RiskLevel::ReadOnly);
+        let out = t
+            .execute(
+                json!({}),
+                &ToolContext::new(
+                    crate::gate::Authorized::for_tests(),
+                    tokio_util::sync::CancellationToken::new(),
+                    Vec::new(),
+                    "c".into(),
+                    None,
+                ),
+            )
+            .await
+            .unwrap();
+        assert_eq!(
+            out.origin,
+            Origin::External,
+            "file names are untrusted data"
+        );
     }
 }
