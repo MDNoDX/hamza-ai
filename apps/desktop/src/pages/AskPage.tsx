@@ -2,6 +2,7 @@ import { Button, EmptyState, Skeleton, StatusBadge, type StatusTone } from "@ham
 import { useCallback, useEffect, useState } from "react";
 import type { ModelRefView, ProviderView } from "@hamza/ipc-types";
 import { ApprovalCard } from "../ask/ApprovalCard";
+import { KEY_NOTICES, NewKeyButton } from "../ask/NewKeyButton";
 import { Composer } from "../ask/Composer";
 import { HandsFree } from "../voice/HandsFree";
 import { TalkButton } from "../voice/TalkButton";
@@ -283,6 +284,7 @@ function RunPanel({ ask }: { ask: AskState }) {
       {run.notices.map((n, i) => (
         <p key={`${n.code}-${i}`} className="run-notice" role="status">
           {t(`notices.${n.code}` as Parameters<typeof t>[0], { provider: n.provider ?? "" })}
+          {KEY_NOTICES.has(n.code) && n.provider && <NewKeyButton provider={n.provider} />}
         </p>
       ))}
       {run.plan && <PlanView plan={run.plan} />}

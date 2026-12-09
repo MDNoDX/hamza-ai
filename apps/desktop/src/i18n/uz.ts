@@ -393,6 +393,8 @@ export const uz = {
   },
 
   ask: {
+    newKey: "Yangi kalit olish",
+    newKeyFailed: "Sahifa ochilmadi: Sozlamalar → AI provayderlar boʻlimidan oching.",
     checking: "Chat holati tekshirilmoqda…",
     noCore: "Ulanmagan: HAMZA yadrosi bu oynada mavjud emas.",
     noChat: "Ulanmagan: bu versiyada chat imkoniyati roʻyxatdan oʻtmagan.",
