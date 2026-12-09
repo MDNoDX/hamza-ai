@@ -159,7 +159,7 @@ export const uz = {
       scan: { title: "Diskni skanerlash", description: "Disk joyini nima egallaganini topish." },
       cleanup: {
         title: "Diskni tozalash",
-        description: "Tasdiqlangan elementlarni Savatga yoki karantinga koʻchirish; qayta tiklash mumkin.",
+        description: "Tasdiqlangan elementlarni Savatga koʻchirish; Finder orqali qaytarish mumkin.",
       },
     },
     browser: {
@@ -265,6 +265,8 @@ export const uz = {
     export_failed: "Eksport fayli yozilmadi. «Yuklanmalar» papkasiga yozish ruxsatini tekshiring.",
     not_found: "Bu yozuv endi mavjud emas. Roʻyxat yangilandi.",
     provider_auth: "Provayder kalitni qabul qilmadi. Sozlamalarda API kalitini tekshirib, qayta kiriting.",
+    not_cleanable: "Faqat Yuklanmalar, keshlar, DerivedData yoki loglar ichidagi yuqori darajadagi elementni Savatga oʻtkazish mumkin.",
+    trash_failed: "Savatga oʻtkazib boʻlmadi. Element ishlatilayotgan yoki ruxsat yoʻq boʻlishi mumkin.",
     not_bundled: "Bu faqat oʻrnatilgan HAMZA.app uchun ishlaydi (Ilovalar papkasidagi), ishlab chiqish nusxasi uchun emas.",
     provider_billing: "Bu provayder hisobida mablagʻ yoʻq yoki pullik tarif kerak. HAMZA boshqa provayderga oʻtadi.",
     rate_limited: "Provayder soʻrovlarni vaqtincha cheklab qoʻydi. Birozdan soʻng qayta urinib koʻring.",
@@ -479,6 +481,8 @@ export const uz = {
     notes_create: "Eslatma yaratish",
     memory_remember: "Eslab qolish",
     plan_submit: "Reja tuzish",
+    storage_scan: "Disk joyini oʻlchash",
+    storage_trash: "Savatga oʻtkazish",
   },
 
   notices: {
@@ -491,6 +495,38 @@ export const uz = {
     tools_unavailable: "Tanlangan model vositalar bilan ishlay olmaydi, shuning uchun HAMZA faqat matn bilan javob beradi.",
     memory_local_only:
       "Xotira bu suhbatga berilmadi: u faqat shu Macʼdagi modellarga beriladi. Sozlamalar → Xotira boʻlimida oʻzgartirish mumkin.",
+  },
+
+  disk: {
+    lead: "HAMZA faqat Yuklanmalar, keshlar, Xcode maʼlumotlari, loglar va Savatni oʻlchaydi. Tanlangan narsa faqat Savatga oʻtadi — hech narsa butunlay oʻchirilmaydi.",
+    scan: "Skanerlash",
+    rescan: "Qayta skanerlash",
+    scanning: "Oʻlchanmoqda… bir necha soniya",
+    total: "Jami: {size}",
+    unknown: "Oʻlchab boʻlmadi (papka yoʻq yoki macOS ruxsat bermadi)",
+    partial: "Toʻliq oʻlchanmadi — haqiqiy hajm bundan katta",
+    empty: "Boʻsh",
+    trash: "Savatga",
+    confirm: "Ha, Savatga",
+    cancel: "Bekor qilish",
+    moved: "«{name}» Savatga oʻtkazildi. Joy Savat boʻshatilgach boʻshaydi; Finder orqali qaytarish mumkin.",
+    folder: "papka",
+    areas: {
+      downloads: "Yuklanmalar",
+      caches: "Ilova keshlari",
+      xcode_derived: "Xcode yigʻish fayllari",
+      simulator_caches: "Simulyator keshlari",
+      logs: "Loglar",
+      trash: "Savat",
+    },
+    hint: {
+      downloads: "Siz yuklab olgan fayllar. Kerakligini tekshirib, keyin oʻtkazing.",
+      caches: "Ilovalar bularni kerak boʻlsa qayta yaratadi.",
+      xcode_derived: "Xcode yigʻish natijalari (DerivedData); keyingi yigʻishda qayta yaratiladi.",
+      simulator_caches: "iOS Simulyator keshlari; qayta yaratiladi.",
+      logs: "Ilova loglari; odatda xavfsiz.",
+      trash: "Joyni boʻshatish uchun Savatni Finderda oʻzingiz boʻshating.",
+    },
   },
 
   shell: {

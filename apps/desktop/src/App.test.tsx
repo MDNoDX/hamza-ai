@@ -694,13 +694,10 @@ describe("Destination pages", () => {
   it("state the registry status and never claim availability", async () => {
     connected();
     render(<App />);
-    await go("#/storage");
-    expect(await screen.findByRole("heading", { level: 2, name: t("destinationPage.plannedTitle", { name: uz.destinations.storage.title, phase: 5 }) })).toBeTruthy();
+    await go("#/files");
+    expect(await screen.findByRole("heading", { level: 2, name: t("destinationPage.plannedTitle", { name: uz.destinations.files.title, phase: 5 }) })).toBeTruthy();
     const panel = screen.getByRole("region", { name: uz.destinationPage.panelTitle });
     expect(within(panel).getByText(uz.capabilities.storage.scan.title)).toBeTruthy();
-    // storage.cleanup is not in the mocked registry: shown as not registered, not available.
-    expect(within(panel).getByText("storage.cleanup")).toBeTruthy();
-    expect(within(panel).getByText(uz.common.notRegistered)).toBeTruthy();
     expect(within(panel).queryByText(uz.status.available)).toBeNull();
   });
 

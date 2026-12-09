@@ -26,6 +26,7 @@ import type {
   ProviderTestResult,
   RoutingView,
   ShellView,
+  StorageAreaView,
   TrayLabels,
   SpeakView,
   SpeechEventView,
@@ -162,6 +163,10 @@ export const ipc = {
   voiceSpeakAppend: (text: string, close: boolean) => call<boolean>("voice_speak_append", { text, close }),
   /** One live reading of CPU, memory, disk and battery (read-only). */
   systemMetrics: () => call<MacMetricsView>("system_metrics"),
+  /** Measure Downloads, caches, logs and the Trash (read-only, a few seconds). */
+  storageScan: () => call<StorageAreaView[]>("storage_scan"),
+  /** Move one top-level item of a cleanable area to the Trash (Finder can put it back). */
+  storageTrash: (path: string) => call<null>("storage_trash", { path }),
   /** Hands-free: the end of each spoken turn is detected on the Mac; its text arrives as an event. */
   voiceListenStart,
   voiceListenStop: () => call<boolean>("voice_listen_stop"),

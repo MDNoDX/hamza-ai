@@ -79,6 +79,9 @@ Done: Talk while hands-free is on: the listener ignores audio while Talk records
     and note the time to first audio. Close other heavy apps first (one model at a time, 16 GB).
 14. Owner: close the HAMZA window and check the menu bar icon (open / stop voice / quit); turn on
     Settings → Fon rejimi → start at login and log out/in once.
+15. Owner: Mac → Disk → Skanerlash; move one old item from Downloads to the Trash and put it
+    back from Finder to confirm. Next in Phase 7: running apps / processes view, permissions
+    status, sleep/wake recovery of mic and voice (Phase 6b).
 
 ## Waiting on the owner
 1. Answer open questions: Apple Developer Program membership; commercial intent; HAMZA's own

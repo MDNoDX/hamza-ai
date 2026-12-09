@@ -10,6 +10,7 @@ mod ledger;
 mod memory;
 mod providers;
 pub mod shell;
+pub mod storage;
 mod voice;
 
 use std::collections::BTreeMap;
@@ -17,7 +18,10 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use hamza_agent::ToolRegistry;
-use hamza_agent::tools::{MemoryRememberTool, NotesCreateTool, SystemMetricsTool, SystemTimeTool};
+use hamza_agent::tools::{
+    MemoryRememberTool, NotesCreateTool, StorageScanTool, StorageTrashTool, SystemMetricsTool,
+    SystemTimeTool,
+};
 use hamza_audit::{
     Anchor, AnchorStore, AnchorUpdate, AnchoredChainStatus, AuditDecision, AuditEntry, AuditError,
     AuditLog,
@@ -187,6 +191,8 @@ impl AppCore {
         )))?;
         tools.register(Arc::new(NotesCreateTool::new(workspace.join("notes"))))?;
         tools.register(Arc::new(MemoryRememberTool::new(data_dir.join(DB_FILE))))?;
+        tools.register(Arc::new(StorageScanTool::new(home)))?;
+        tools.register(Arc::new(StorageTrashTool::new(home)))?;
         let metrics = hamza_system::MetricsReader::new().ok().map(Arc::new);
         if let Some(reader) = &metrics {
             tools.register(Arc::new(SystemMetricsTool::new(reader.clone())))?;
@@ -609,6 +615,8 @@ mod tests {
                 "core.audit",
                 "memory.manage",
                 "notes.create",
+                "storage.cleanup",
+                "storage.scan",
                 "system.metrics",
                 "system.time",
                 "tasks.queue",

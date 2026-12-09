@@ -754,3 +754,55 @@ pub struct MemorySaveRequest {
     pub kind: MemoryKindView,
     pub text: String,
 }
+
+/// One item inside a scanned storage area.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct StorageItemView {
+    pub path: String,
+    pub name: String,
+    pub bytes: u64,
+    pub is_dir: bool,
+    /// Last change, unix seconds.
+    pub modified: Option<i64>,
+}
+
+/// One scanned area (Downloads, caches, ...). `bytes` is `None` when the folder is missing or
+/// macOS refused to read it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct StorageAreaView {
+    pub id: String,
+    pub path: String,
+    pub bytes: Option<u64>,
+    /// Its top-level items may be moved to the Trash.
+    pub cleanable: bool,
+    /// The scan stopped at its time or size budget; the real size is larger.
+    pub partial: bool,
+    pub top: Vec<StorageItemView>,
+}
+
+impl From<hamza_system::storage::StorageArea> for StorageAreaView {
+    fn from(a: hamza_system::storage::StorageArea) -> Self {
+        Self {
+            id: a.id,
+            path: a.path,
+            bytes: a.bytes,
+            cleanable: a.cleanable,
+            partial: a.partial,
+            top: a
+                .top
+                .into_iter()
+                .map(|i| StorageItemView {
+                    path: i.path,
+                    name: i.name,
+                    bytes: i.bytes,
+                    is_dir: i.is_dir,
+                    modified: i.modified,
+                })
+                .collect(),
+        }
+    }
+}

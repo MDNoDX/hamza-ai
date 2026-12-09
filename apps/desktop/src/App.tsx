@@ -8,6 +8,7 @@ import { AskPage } from "./pages/AskPage";
 import { DestinationPage } from "./pages/DestinationPage";
 import { HomePage } from "./pages/HomePage";
 import { SettingsPage } from "./pages/SettingsPage";
+import { StoragePage } from "./storage/StoragePage";
 import { useRoute } from "./router";
 import { MicProvider } from "./voice/mic";
 import { SpeechProvider } from "./voice/speech";
@@ -23,6 +24,8 @@ function Page({ route }: { route: DestinationId }) {
       return <ActivityPage />;
     case "settings":
       return <SettingsPage />;
+    case "storage":
+      return <StoragePage />;
     default:
       return <DestinationPage destination={DESTINATIONS[route]} />;
   }

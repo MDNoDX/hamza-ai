@@ -1625,8 +1625,10 @@ dependencies = [
 name = "hamza-system"
 version = "0.1.0"
 dependencies = [
+ "objc2-foundation",
  "serde",
  "sysinfo",
+ "tempfile",
  "thiserror 2.0.21",
 ]
 

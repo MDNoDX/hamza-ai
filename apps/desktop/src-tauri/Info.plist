@@ -4,5 +4,7 @@
 <dict>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>HAMZA listens only while you turn the microphone on. Audio is not saved or sent anywhere.</string>
+	<key>NSDownloadsFolderUsageDescription</key>
+	<string>HAMZA measures what uses space in Downloads when you press Scan, and moves only the items you confirm to the Trash. It also saves memory exports there.</string>
 </dict>
 </plist>

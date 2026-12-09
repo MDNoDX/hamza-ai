@@ -11,7 +11,14 @@ publish.workspace = true
 # MIT. Only CPU/memory and disk readers are compiled in.
 sysinfo = { version = "0.40", default-features = false, features = ["system", "disk"] }
 serde.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+# MIT/Apache-2.0 (already in the tree via Tauri). Only NSFileManager trash is used.
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSFileManager", "NSURL", "NSString", "NSError"] }
 thiserror.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
 
 [lints]
 workspace = true

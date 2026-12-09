@@ -2,6 +2,8 @@
 //! memory pressure, the data volume and the battery. Readers that can fail independently
 //! (battery, pressure) report `None` instead of a made-up value.
 
+pub mod storage;
+
 use std::path::Path;
 use std::process::Command;
 use std::sync::Mutex;

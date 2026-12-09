@@ -234,6 +234,8 @@ export const en: Messages = {
     export_failed: "The export file was not written. Check that HAMZA may write to Downloads.",
     not_found: "This item no longer exists. The list was refreshed.",
     provider_auth: "The provider rejected the key. Check your API key in Settings and enter it again.",
+    not_cleanable: "Only a top-level item of Downloads, caches, DerivedData or logs can go to the Trash.",
+    trash_failed: "Could not move it to the Trash. It may be in use, or access was refused.",
     not_bundled: "This works only for the installed HAMZA.app (in Applications), not for a development build.",
     provider_billing: "This provider account has no credit or needs a paid plan. HAMZA moves to another provider.",
     rate_limited: "The provider is temporarily limiting requests. Wait a moment and try again.",
@@ -448,6 +450,8 @@ export const en: Messages = {
     notes_create: "Create a note",
     memory_remember: "Remember",
     plan_submit: "Make a plan",
+    storage_scan: "Measure disk space",
+    storage_trash: "Move to the Trash",
   },
 
   notices: {
@@ -459,6 +463,38 @@ export const en: Messages = {
       "The audit log failed its check: for safety, no tool is allowed. See the Activity page.",
     tools_unavailable: "The chosen model cannot use tools, so HAMZA answers with text only.",
     memory_local_only: "Memory was not given to this chat: it goes only to models on this Mac. You can change this in Settings → Memory.",
+  },
+
+  disk: {
+    lead: "HAMZA measures only Downloads, caches, Xcode data, logs and the Trash. A chosen item only moves to the Trash — nothing is deleted permanently.",
+    scan: "Scan",
+    rescan: "Scan again",
+    scanning: "Measuring… a few seconds",
+    total: "Total: {size}",
+    unknown: "Could not measure (folder missing or macOS refused)",
+    partial: "Not fully measured — the real size is larger",
+    empty: "Empty",
+    trash: "Move to Trash",
+    confirm: "Yes, move to Trash",
+    cancel: "Cancel",
+    moved: "“{name}” moved to the Trash. Space is freed when the Trash is emptied; Finder can put it back.",
+    folder: "folder",
+    areas: {
+      downloads: "Downloads",
+      caches: "App caches",
+      xcode_derived: "Xcode DerivedData",
+      simulator_caches: "Simulator caches",
+      logs: "Logs",
+      trash: "Trash",
+    },
+    hint: {
+      downloads: "Files you downloaded. Check you no longer need them first.",
+      caches: "Apps recreate these when needed.",
+      xcode_derived: "Xcode build products; rebuilt on the next build.",
+      simulator_caches: "iOS Simulator caches; recreated.",
+      logs: "App logs; usually safe.",
+      trash: "Empty the Trash yourself in Finder to free the space.",
+    },
   },
 
   shell: {

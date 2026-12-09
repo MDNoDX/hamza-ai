@@ -9,8 +9,8 @@ use hamza_core::ipc::{
     AppInfo, AuditSummary, CapabilityView, ChatEventView, ChatRunSummary, ChatSendRequest,
     GrantView, IpcError, ListenEventView, MacMetricsView, MemoryOverviewView, MemorySaveRequest,
     MemoryView, MicEventView, MicInfoView, ProviderTestResult, ProviderView, RoutingView,
-    ShellView, SpeakView, SpeechEventView, TaskView, TranscriptView, TrayLabels, UsageRowView,
-    VoiceChoiceView, VoiceSettingsView,
+    ShellView, SpeakView, SpeechEventView, StorageAreaView, TaskView, TranscriptView, TrayLabels,
+    UsageRowView, VoiceChoiceView, VoiceSettingsView,
 };
 use hamza_core::{AppCore, EventSink, ListenSink, MicSink, SpeechSink};
 use tauri::ipc::Channel;
@@ -211,6 +211,31 @@ fn memory_set_options(
 #[tauri::command]
 fn memory_export(core: State<'_, AppCore>) -> IpcResult<String> {
     ipc(core.memory_export())
+}
+
+/// Sizes of Downloads, caches, logs and the Trash; runs on a blocking thread (a few seconds).
+#[tauri::command]
+async fn storage_scan(core: State<'_, AppCore>) -> IpcResult<Vec<StorageAreaView>> {
+    let core = core.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || core.storage_scan())
+        .await
+        .map_err(|e| IpcError {
+            code: "internal".into(),
+            message: e.to_string(),
+        })
+}
+
+/// Move one top-level item of a cleanable area to the Trash (the owner confirmed it in the UI).
+#[tauri::command]
+async fn storage_trash(core: State<'_, AppCore>, path: String) -> IpcResult<()> {
+    let core = core.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || core.storage_trash(std::path::Path::new(&path)))
+        .await
+        .map_err(|e| IpcError {
+            code: "internal".into(),
+            message: e.to_string(),
+        })
+        .and_then(ipc)
 }
 
 /// One live Mac reading; runs on a blocking thread (it shells out to pmset/sysctl).
@@ -421,6 +446,8 @@ pub fn run() -> tauri::Result<()> {
             voice_speak_stop,
             voice_speak_append,
             system_metrics,
+            storage_scan,
+            storage_trash,
             voice_listen_start,
             voice_listen_stop,
             memory_overview,

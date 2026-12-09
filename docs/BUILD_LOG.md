@@ -287,3 +287,22 @@
   "not running" without a token, and that a rejected token never appears in the error.
 - Not tested: the real server (needs `~/ai-voice/jarvis/serve.sh` and ~7.4 GB / ~4.2 GB of
   RAM per model); Uzbek quality and latency through HAMZA.
+
+## 2026-12-09 — Phase 7a: disk space (scan + move to Trash)
+- `hamza-system::storage`: scan of six known areas (sizes from allocated blocks, top 15 items
+  per area, no symlink following, same volume, time/entry budget → `partial`); `cleanable_item`
+  and `move_to_trash` (NSFileManager, macOS only).
+- Core `storage_scan` / `storage_trash` (path guard `OnLink`, audited as the owner's action);
+  agent tools `storage_scan` (READ_ONLY) and `storage_trash` (MODIFYING); catalog marks
+  `storage.scan` and `storage.cleanup` Implemented.
+- UI: Mac → Disk page (`storage/StoragePage.tsx`): scan button, area cards with hints, "Savatga"
+  with a confirm step; errors `not_cleanable`, `trash_failed` in uz/en.
+- Also: local voice requests get 180 s (cold model loads on this Mac take up to ~130 s).
+- Tests: temp-folder scans (link to `/` not followed, budget → partial, missing area → null),
+  cleanable-path rules (nested, `..`, relative, the Trash, a symlinked area), tool targets,
+  core refusal; UI with mocks (confirm before move, Trash area never offers a button).
+- Real read-only scan on this Mac (ignored test `scan_this_mac`): areas in parallel, 6 s; caches
+  6.6 GB and logs 115 MB complete, Downloads partial (~60 GB, holds code repos), Trash unknown
+  (no Full Disk Access for the terminal).
+- Not tested: a real move to the Trash on this Mac, Finder "Put Back", the page in the
+  packaged app (first scan will show macOS's Downloads access prompt).
