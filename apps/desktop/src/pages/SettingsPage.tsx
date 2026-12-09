@@ -10,6 +10,7 @@ import { ProvidersCard } from "../settings/ProvidersCard";
 import { UsageCard } from "../settings/UsageCard";
 import { VoiceCard } from "../settings/VoiceCard";
 import { VoiceLatencyCard } from "../settings/VoiceLatencyCard";
+import { MemoryCard } from "../settings/MemoryCard";
 
 export function SettingsPage() {
   const { state } = useCore();
@@ -47,6 +48,7 @@ export function SettingsPage() {
       <ProvidersCard />
       <VoiceCard />
       <VoiceLatencyCard />
+      <MemoryCard />
       <GrantsCard />
       <UsageCard />
       <MotionCard />

@@ -33,6 +33,11 @@ const COMMANDS: &[&str] = &[
     "system_metrics",
     "voice_listen_start",
     "voice_listen_stop",
+    "memory_overview",
+    "memory_save",
+    "memory_delete",
+    "memory_set_options",
+    "memory_export",
 ];
 
 fn main() {

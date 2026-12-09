@@ -17,6 +17,10 @@ import type {
   IpcError,
   ListenEventView,
   MacMetricsView,
+  MemoryKindView,
+  MemoryOverviewView,
+  MemorySaveRequest,
+  MemoryView,
   MicEventView,
   MicInfoView,
   ProviderTestResult,
@@ -42,6 +46,10 @@ export type {
   IpcError,
   ListenEventView,
   MacMetricsView,
+  MemoryKindView,
+  MemoryOverviewView,
+  MemorySaveRequest,
+  MemoryView,
   MicEventView,
   MicInfoView,
   ProviderTestResult,
@@ -146,6 +154,15 @@ export const ipc = {
   /** Hands-free: the end of each spoken turn is detected on the Mac; its text arrives as an event. */
   voiceListenStart,
   voiceListenStop: () => call<boolean>("voice_listen_stop"),
+  /** What HAMZA remembers; `query` filters by words (prefix match). */
+  memoryOverview: (query: string | null) => call<MemoryOverviewView>("memory_overview", { query }),
+  /** Add (`id` null) or edit a memory; saving a suggestion approves it. Secrets are refused. */
+  memorySave: (req: MemorySaveRequest) => call<MemoryView>("memory_save", { req }),
+  memoryDelete: (id: number) => call<null>("memory_delete", { id }),
+  memorySetOptions: (enabled: boolean, cloud: boolean) =>
+    call<MemoryOverviewView>("memory_set_options", { enabled, cloud }),
+  /** Writes a new JSON file to ~/Downloads; returns its path. */
+  memoryExport: () => call<string>("memory_export"),
   grantRevoke: (grantId: number) => call<null>("grant_revoke", { grantId }),
   /** Opens the built-in provider's official API-key page in the default browser (URL from the core registry). */
   providerOpenKeyPage: (providerId: string) => call<null>("provider_open_key_page", { providerId }),

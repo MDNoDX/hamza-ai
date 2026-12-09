@@ -1501,3 +1501,28 @@ textarea:focus-visible,
     transition: none;
   }
 }
+
+.memory {
+  display: grid;
+  gap: var(--hz-space-3);
+}
+.memory__input,
+.memory__kind {
+  min-width: 0;
+  padding: var(--hz-space-1) var(--hz-space-2);
+  border: 1px solid var(--hz-color-border);
+  border-radius: var(--hz-radius-md);
+  background: var(--hz-color-bg);
+  color: var(--hz-color-text);
+  font: inherit;
+}
+.memory__input {
+  flex: 1 1 220px;
+}
+.memory__text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.memory__error {
+  flex-basis: 100%;
+}

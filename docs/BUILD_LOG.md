@@ -207,3 +207,17 @@
   under a new local-only rule) were sent to speech-to-text; each session now has a cancel
   flag, queued turns are dropped and late results are not delivered. Regression tests for both
   (the stop test fails with the fix removed). Rust 352, vitest 111.
+
+## 2026-12-09 — Phase 5 long-term memory
+- New crate `hamza-memory` (store, FTS5 prefix search, secret refusal, options); migration 0003
+  (`memories` + external-content FTS5 with triggers). Agent tool `memory_remember` (LOW, policy
+  gate, approval card). Core: `memory_overview/save/delete/set_options/export`, memory context in
+  `chat_send` (P0: local routes only unless opted in; `memory_local_only` notice). Tauri commands +
+  capabilities; Settings → Xotira card; `memory.manage` Implemented.
+- Design change during the slice: first version stored agent proposals as unapproved
+  suggestions, but the policy gate already asks per call, so that meant two approvals; now the
+  approval card is the approval (`suggested` status kept for later background extraction).
+- Tests: Rust 365 (store, tool, routing local/cloud/opt-in/off, approve/decline card, export never
+  overwrites, audit without text), vitest 114, clippy, cargo-deny, npm gate.
+  Not tested: real models using the memory, the card in the packaged app.
+- Studied the owner's JARVIS skill and `~/ai-voice`: reuse plan in DECISIONS P-27.

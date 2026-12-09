@@ -5,9 +5,9 @@ use std::sync::Arc;
 
 use hamza_core::ipc::{
     AppInfo, AuditSummary, CapabilityView, ChatEventView, ChatRunSummary, ChatSendRequest,
-    GrantView, IpcError, ListenEventView, MacMetricsView, MicEventView, MicInfoView,
-    ProviderTestResult, ProviderView, SpeakView, SpeechEventView, TaskView, TranscriptView,
-    UsageRowView, VoiceChoiceView, VoiceSettingsView,
+    GrantView, IpcError, ListenEventView, MacMetricsView, MemoryOverviewView, MemorySaveRequest,
+    MemoryView, MicEventView, MicInfoView, ProviderTestResult, ProviderView, SpeakView,
+    SpeechEventView, TaskView, TranscriptView, UsageRowView, VoiceChoiceView, VoiceSettingsView,
 };
 use hamza_core::{AppCore, EventSink, ListenSink, MicSink, SpeechSink};
 use tauri::ipc::Channel;
@@ -125,6 +125,39 @@ async fn voice_listen_start(
 #[tauri::command]
 fn voice_listen_stop(core: State<'_, AppCore>) -> bool {
     core.voice_listen_stop()
+}
+
+#[tauri::command]
+fn memory_overview(
+    core: State<'_, AppCore>,
+    query: Option<String>,
+) -> IpcResult<MemoryOverviewView> {
+    ipc(core.memory_overview(query.as_deref()))
+}
+
+#[tauri::command]
+fn memory_save(core: State<'_, AppCore>, req: MemorySaveRequest) -> IpcResult<MemoryView> {
+    ipc(core.memory_save(req))
+}
+
+#[tauri::command]
+fn memory_delete(core: State<'_, AppCore>, id: i64) -> IpcResult<()> {
+    ipc(core.memory_delete(id))
+}
+
+#[tauri::command]
+fn memory_set_options(
+    core: State<'_, AppCore>,
+    enabled: bool,
+    cloud: bool,
+) -> IpcResult<MemoryOverviewView> {
+    ipc(core.memory_set_options(enabled, cloud))
+}
+
+/// Writes a new JSON file to ~/Downloads and returns its path.
+#[tauri::command]
+fn memory_export(core: State<'_, AppCore>) -> IpcResult<String> {
+    ipc(core.memory_export())
 }
 
 /// One live Mac reading; runs on a blocking thread (it shells out to pmset/sysctl).
@@ -305,7 +338,12 @@ pub fn run() -> tauri::Result<()> {
             voice_speak_stop,
             system_metrics,
             voice_listen_start,
-            voice_listen_stop
+            voice_listen_stop,
+            memory_overview,
+            memory_save,
+            memory_delete,
+            memory_set_options,
+            memory_export
         ])
         .run(tauri::generate_context!())
 }

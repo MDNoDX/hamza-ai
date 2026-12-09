@@ -261,6 +261,9 @@ export const uz = {
     speaker_failed: "Ovoz chiqarish toʻxtab qoldi (qurilma uzilgan boʻlishi mumkin).",
     vad_failed: "Gap tugashini aniqlovchi model ishga tushmadi. «Gapirish» tugmasidan foydalaning.",
     metrics_unavailable: "macOS tizim koʻrsatkichlarini bermadi. Birozdan keyin qayta urinib koʻriladi.",
+    memory_sensitive: "Bu parol, kalit yoki karta raqamiga oʻxshaydi — bunday narsalar xotiraga saqlanmaydi.",
+    export_failed: "Eksport fayli yozilmadi. «Yuklanmalar» papkasiga yozish ruxsatini tekshiring.",
+    not_found: "Bu yozuv endi mavjud emas. Roʻyxat yangilandi.",
     provider_auth: "Provayder kalitni qabul qilmadi. Sozlamalarda API kalitini tekshirib, qayta kiriting.",
     rate_limited: "Provayder soʻrovlarni vaqtincha cheklab qoʻydi. Birozdan soʻng qayta urinib koʻring.",
     network: "Tarmoqqa ulanib boʻlmadi. Internet aloqasini tekshirib, qayta urinib koʻring.",
@@ -470,6 +473,7 @@ export const uz = {
   tools: {
     system_time: "Vaqt va sanani bilish",
     notes_create: "Eslatma yaratish",
+    memory_remember: "Eslab qolish",
     plan_submit: "Reja tuzish",
   },
 
@@ -479,6 +483,8 @@ export const uz = {
     audit_integrity:
       "Audit jurnali tekshiruvdan oʻtmadi: xavfsizlik uchun vositalarga ruxsat berilmaydi. Faollik sahifasini koʻring.",
     tools_unavailable: "Tanlangan model vositalar bilan ishlay olmaydi, shuning uchun HAMZA faqat matn bilan javob beradi.",
+    memory_local_only:
+      "Xotira bu suhbatga berilmadi: u faqat shu Macʼdagi modellarga beriladi. Sozlamalar → Xotira boʻlimida oʻzgartirish mumkin.",
   },
 
   providers: {
@@ -605,6 +611,44 @@ export const uz = {
       text_only: "Faqat matn",
       abandoned: "Toʻxtatildi",
     },
+  },
+  memory: {
+    title: "Xotira",
+    description:
+      "HAMZA siz haqingizda eslab qolgan narsalar. Ular shu Macʼdagi bazada saqlanadi va suhbatda modelga fon sifatida beriladi. Parol, kalit va karta raqamlari saqlanmaydi.",
+    optionsLabel: "Xotira sozlamalari",
+    enabled: "Xotira yoqilgan",
+    enabledNote: "Oʻchirilsa, modelga hech narsa berilmaydi va HAMZA yangi narsa eslab qolmaydi.",
+    cloud: "Bulutli modellarga ham berish",
+    cloudOffNote: "Hozir xotira faqat shu Macʼdagi modellarga beriladi.",
+    cloudOnNote: "Xotira tanlangan bulutli provayderlarga ham yuboriladi.",
+    kindLabel: "Turi",
+    textLabel: "Eslab qolinadigan matn",
+    placeholder: "Masalan: Javoblarni qisqa yoz",
+    kind: {
+      preference: "Afzallik",
+      fact: "Fakt",
+      project: "Loyiha",
+      convention: "Ish qoidasi",
+    },
+    add: "Qoʻshish",
+    save: "Saqlash",
+    approve: "Tasdiqlash",
+    edit: "Tahrirlash",
+    delete: "Oʻchirish",
+    confirmDelete: "Ha, oʻchirish",
+    cancel: "Bekor qilish",
+    search: "Xotiradan qidirish",
+    listLabel: "Eslab qolinganlar",
+    byYou: "Siz yozgansiz",
+    byHamza: "HAMZA taklif qilgan",
+    pending: "tasdiq kutilmoqda",
+    emptyTitle: "Hali hech narsa eslab qolinmagan",
+    emptyBody: "Yuqorida qoʻshing yoki suhbatda «buni eslab qol» deng — HAMZA saqlashdan oldin soʻraydi.",
+    noMatchTitle: "Hech narsa topilmadi",
+    noMatchBody: "Boshqa soʻz bilan qidirib koʻring.",
+    export: "Eksport",
+    exported: "Saqlandi: {path}",
   },
   handsFree: {
     toggle: "Qoʻlsiz",

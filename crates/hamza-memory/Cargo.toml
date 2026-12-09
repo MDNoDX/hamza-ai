@@ -1,0 +1,21 @@
+[package]
+name = "hamza-memory"
+description = "HAMZA long-term memory: approved facts and preferences in SQLite (FTS5 search)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# Allowed internal deps (downward only): hamza-db, hamza-policy.
+[dependencies]
+hamza-db.workspace = true
+hamza-policy.workspace = true
+rusqlite.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+
+[lints]
+workspace = true

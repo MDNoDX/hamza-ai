@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main",
-  "description": "Main window: HAMZA core commands only (queries, chat runs, approvals, provider settings). No fs, shell, http or opener access; provider_open_key_page opens only a built-in registry https URL; mic_start streams mic levels only (no audio); push-to-talk clips go only to the speech-to-text model the owner chose; voice_speak sends reply text only to the read-aloud model the owner chose; system_metrics reads CPU, memory, disk and battery levels (read-only); voice_listen_start detects the end of speech on the Mac and sends each turn only to the chosen speech-to-text model.",
+  "description": "Main window: HAMZA core commands only (queries, chat runs, approvals, provider settings). No fs, shell, http or opener access; provider_open_key_page opens only a built-in registry https URL; mic_start streams mic levels only (no audio); push-to-talk clips go only to the speech-to-text model the owner chose; voice_speak sends reply text only to the read-aloud model the owner chose; system_metrics reads CPU, memory, disk and battery levels (read-only); voice_listen_start detects the end of speech on the Mac and sends each turn only to the chosen speech-to-text model; memory_* view, edit, delete and export what the owner asked HAMZA to remember (export writes one new JSON file to ~/Downloads).",
   "windows": [
     "main"
   ],
@@ -37,6 +37,11 @@
     "allow-voice-speak-stop",
     "allow-system-metrics",
     "allow-voice-listen-start",
-    "allow-voice-listen-stop"
+    "allow-voice-listen-stop",
+    "allow-memory-overview",
+    "allow-memory-save",
+    "allow-memory-delete",
+    "allow-memory-set-options",
+    "allow-memory-export"
   ]
 }

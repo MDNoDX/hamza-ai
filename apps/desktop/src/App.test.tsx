@@ -49,6 +49,7 @@ vi.mock("./ipc", () => ({
     systemMetrics: mocks.systemMetrics,
     voiceListenStart: mocks.voiceListenStart,
     voiceListenStop: mocks.voiceListenStop,
+    memoryOverview: () => Promise.resolve({ enabled: true, cloud: false, items: [] }),
   },
 }));
 

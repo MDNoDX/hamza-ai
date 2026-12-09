@@ -54,9 +54,16 @@ through the same ASR path (opt-in, local-only refusal, budget, ledger, audit wit
 sent as messages. Paused while HAMZA reads aloud (no AEC yet → no voice barge-in).
 7. Owner: Ask → "Qoʻlsiz", speak 5 Uzbek + 5 English questions; check that a pause inside a
    sentence does not cut the turn and that HAMZA does not hear itself. Tune `hang_ms` if needed.
-8. Remaining Phase 5 engineering: local English ASR/TTS (Phase 6 helper: SpeechAnalyzer /
-   AVSpeech), conversation memory across turns (catalog `memory.manage`), using Talk while
-   hands-free is on (today both can produce a turn).
+Done: long-term memory (`memory.manage`, `hamza-memory`). Settings → Xotira: add, search (FTS5
+prefix), edit, approve, delete (two clicks), export JSON to ~/Downloads, on/off, "also cloud".
+Approved memories go to the model as background only when the route is all-local unless the owner
+opts in; the agent can propose one with `memory_remember` (approval card). Tests: Rust store, tool,
+core routing (local gets them, cloud withheld + notice, opt-in, off), vitest card.
+8. Owner: Settings → Xotira, add 2–3 memories, ask a related question with a local model and see
+   the answer use them; say "buni eslab qol: …" in a chat and approve the card.
+9. Next Phase 5 engineering: read replies aloud sentence by sentence (time to first audio), using
+   Talk while hands-free is on (today both can produce a turn). Phase 6: local Uzbek voice worker
+   from `~/ai-voice` (BuzzASR + OmniVoice; needs a smaller STT to co-reside), see DECISIONS P-27.
 
 ## Waiting on the owner
 1. Answer open questions: Apple Developer Program membership; commercial intent; HAMZA's own

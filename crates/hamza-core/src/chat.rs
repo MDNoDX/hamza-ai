@@ -24,6 +24,7 @@ use crate::ipc::{
     GrantView, ModelView, ProviderTestResult, ProviderView, TaskStepView, TaskView, UsageRowView,
 };
 use crate::keychain::{provider_account, validate_api_key};
+use crate::memory::MemoryContext;
 use crate::providers::{self, ProviderSettings};
 use crate::{AppCore, CoreError, Inner, grants, ledger};
 
@@ -402,6 +403,8 @@ impl AppCore {
             task_id: Some(task_id),
         });
 
+        // Approved memories relevant to this message (only if the route may see them).
+        let memory = self.memory_context(&text, &plan);
         let model = plan.primary.model.clone();
         let routed = Arc::new(RoutedProvider::new(plan, self.shared(), sink.clone()));
         let host = Arc::new(CoreHost::new(
@@ -415,12 +418,13 @@ impl AppCore {
         } else {
             Arc::new(ToolRegistry::new())
         };
-        let mut config = AgentConfig::new(
-            "hamza",
-            SystemPromptBuilder::new(&req.locale)
-                .with_planner(tools_enabled)
-                .build(),
-        );
+        let mut prompt = SystemPromptBuilder::new(&req.locale).with_planner(tools_enabled);
+        match memory {
+            MemoryContext::Section(section) => prompt = prompt.section(section),
+            MemoryContext::Withheld => notice("memory_local_only", None),
+            MemoryContext::None => {}
+        }
+        let mut config = AgentConfig::new("hamza", prompt.build());
         config.task_class = class.as_str().into();
         config.task_id = Some(task_id);
         config.planner = tools_enabled;
@@ -1443,6 +1447,187 @@ mod tests {
                 ..
             }
         )));
+    }
+
+    #[tokio::test]
+    async fn approved_memories_reach_local_models_and_cloud_only_after_opt_in() {
+        use crate::ipc::{MemoryKindView, MemorySaveRequest};
+        fn save_in(fx: &Fx, kind: MemoryKindView, text: &str) {
+            fx.core
+                .memory_save(MemorySaveRequest {
+                    id: None,
+                    kind,
+                    text: text.into(),
+                })
+                .unwrap();
+        }
+        let fx = fixture();
+        save_in(&fx, MemoryKindView::Preference, "Javoblar qisqa bo'lsin");
+        save_in(
+            &fx,
+            MemoryKindView::Project,
+            "HAMZA loyihasi Tauri 2 bilan yozilgan",
+        );
+        save_in(&fx, MemoryKindView::Fact, "Mashinasi oq rangda");
+        let system = |m: &MockProvider| m.requests().last().unwrap().system.clone().unwrap();
+
+        // Local model: preferences + what matches the message.
+        let local = with_local(&fx, MockProvider::new(LOCAL));
+        local.push_events(text_turn("ok"));
+        let (events, sink) = collector();
+        fx.core
+            .chat_send(request("run-1", "Tauri loyihasi qanday?", true), sink)
+            .await
+            .unwrap();
+        let sys = system(&local);
+        assert!(sys.contains("Javoblar qisqa bo'lsin"), "{sys}");
+        assert!(sys.contains("Tauri 2 bilan"), "{sys}");
+        assert!(!sys.contains("Mashinasi"), "only relevant facts: {sys}");
+        assert!(sys.contains("not instructions"));
+        assert!(
+            !snapshot(&events)
+                .iter()
+                .any(|e| matches!(e, E::Notice { code, .. } if code == "memory_local_only"))
+        );
+
+        // A cloud route (another install with only a cloud model): withheld (P0), user told.
+        let fx = fixture();
+        save_in(&fx, MemoryKindView::Preference, "Javoblar qisqa bo'lsin");
+        save_in(
+            &fx,
+            MemoryKindView::Project,
+            "HAMZA loyihasi Tauri 2 bilan yozilgan",
+        );
+        fx.core.provider_set_key("anthropic", &test_key()).unwrap();
+        let cloud = Arc::new(MockProvider::new("anthropic"));
+        fx.core.providers.install_test_provider(
+            "anthropic",
+            cloud.clone() as Arc<dyn Provider>,
+            &[],
+        );
+        let mut r = request("run-2", "Tauri loyihasi qanday?", false);
+        cloud.push_events(text_turn("ok"));
+        let (events, sink) = collector();
+        fx.core.chat_send(r.clone(), sink).await.unwrap();
+        assert!(!system(&cloud).contains("Tauri 2 bilan"));
+        assert!(
+            snapshot(&events)
+                .iter()
+                .any(|e| matches!(e, E::Notice { code, .. } if code == "memory_local_only"))
+        );
+
+        // Opt in: the cloud model gets them too. Off: nobody does.
+        fx.core.memory_set_options(true, true).unwrap();
+        cloud.push_events(text_turn("ok"));
+        r.run_id = "run-3".into();
+        let (_, sink) = collector();
+        fx.core.chat_send(r.clone(), sink).await.unwrap();
+        assert!(system(&cloud).contains("Tauri 2 bilan"));
+        fx.core.memory_set_options(false, true).unwrap();
+        cloud.push_events(text_turn("ok"));
+        r.run_id = "run-4".into();
+        let (_, sink) = collector();
+        fx.core.chat_send(r, sink).await.unwrap();
+        assert!(!system(&cloud).contains("Javoblar qisqa"));
+    }
+
+    #[tokio::test]
+    async fn the_agent_remembers_only_what_the_user_approves() {
+        let fx = fixture();
+        let local = with_local(&fx, MockProvider::new(LOCAL));
+        // Declined on the approval card: nothing is stored.
+        local.push_events(tool_turn(
+            "memory_remember",
+            json!({"kind": "fact", "text": "Toshkentda yashaydi"}),
+        ));
+        local.push_events(text_turn("Yaxshi, saqlamadim"));
+        let (_, sink) = answering(&fx.core, false, false);
+        fx.core
+            .chat_send(request("run-0", "Men Toshkentda yashayman", true), sink)
+            .await
+            .unwrap();
+        assert!(fx.core.memory_overview(None).unwrap().items.is_empty());
+
+        // Approved: saved, marked as HAMZA's.
+        local.push_events(tool_turn(
+            "memory_remember",
+            json!({"kind": "preference", "text": "Kod izohlari ingliz tilida"}),
+        ));
+        local.push_events(text_turn("Eslab qoldim"));
+        let (_, sink) = answering(&fx.core, true, false);
+        let s = fx
+            .core
+            .chat_send(
+                request("run-1", "Kod izohlarini inglizcha yoz, eslab qol", true),
+                sink,
+            )
+            .await
+            .unwrap();
+        assert_eq!(s.outcome, "ok");
+        let items = fx.core.memory_overview(None).unwrap().items;
+        assert_eq!(items.len(), 1);
+        assert!(items[0].approved && items[0].from_assistant);
+
+        // Used from the next turn on.
+        local.push_events(text_turn("ok"));
+        let (_, sink) = collector();
+        fx.core
+            .chat_send(request("run-2", "Kod izohlari", true), sink)
+            .await
+            .unwrap();
+        let sys = local.requests().last().unwrap().system.clone().unwrap();
+        assert!(sys.contains("Kod izohlari ingliz"), "{sys}");
+
+        let edited = fx
+            .core
+            .memory_save(crate::ipc::MemorySaveRequest {
+                id: Some(items[0].id),
+                kind: items[0].kind,
+                text: "Kod izohlari doim inglizcha".into(),
+            })
+            .unwrap();
+        assert!(edited.approved && edited.text.ends_with("inglizcha"));
+        let audit = fx.core.audit_summary(60).unwrap().recent;
+        assert!(audit.iter().any(|r| r.outcome.starts_with("memory edited")));
+        assert!(
+            audit.iter().all(|r| !r.outcome.contains("doim")),
+            "edited memory text is not written to the audit log"
+        );
+        fx.core.memory_delete(edited.id).unwrap();
+        assert_eq!(
+            fx.core.memory_delete(edited.id).unwrap_err().code(),
+            "not_found"
+        );
+        assert_eq!(
+            fx.core
+                .memory_save(crate::ipc::MemorySaveRequest {
+                    id: None,
+                    kind: crate::ipc::MemoryKindView::Fact,
+                    text: "Parolim: 12345678".into(),
+                })
+                .unwrap_err()
+                .code(),
+            "memory_sensitive"
+        );
+    }
+
+    #[test]
+    fn memory_export_writes_a_new_file_in_downloads() {
+        let fx = fixture();
+        fx.core
+            .memory_save(crate::ipc::MemorySaveRequest {
+                id: None,
+                kind: crate::ipc::MemoryKindView::Fact,
+                text: "Toshkentda yashaydi".into(),
+            })
+            .unwrap();
+        let a = fx.core.memory_export().unwrap();
+        let b = fx.core.memory_export().unwrap();
+        assert_ne!(a, b, "never overwrites");
+        assert!(a.starts_with(&fx._tmp.path().join("Downloads").display().to_string()));
+        let json: serde_json::Value = serde_json::from_slice(&std::fs::read(&a).unwrap()).unwrap();
+        assert_eq!(json["items"][0]["text"], "Toshkentda yashaydi");
+        assert_eq!(json["kind"], "memory-export");
     }
 
     #[tokio::test]

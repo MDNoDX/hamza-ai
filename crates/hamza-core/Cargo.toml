@@ -9,10 +9,13 @@ publish.workspace = true
 
 [dependencies]
 async-trait.workspace = true
+# Local timestamp for memory export file names (MIT/Apache-2.0; already used by hamza-agent).
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 futures-util.workspace = true
 hamza-agent.workspace = true
 hamza-audit.workspace = true
 hamza-db.workspace = true
+hamza-memory.workspace = true
 hamza-policy.workspace = true
 hamza-providers.workspace = true
 hamza-system.workspace = true

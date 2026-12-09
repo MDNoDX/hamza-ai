@@ -7,6 +7,7 @@ mod host;
 pub mod ipc;
 pub mod keychain;
 mod ledger;
+mod memory;
 mod providers;
 mod voice;
 
@@ -15,7 +16,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use hamza_agent::ToolRegistry;
-use hamza_agent::tools::{NotesCreateTool, SystemMetricsTool, SystemTimeTool};
+use hamza_agent::tools::{MemoryRememberTool, NotesCreateTool, SystemMetricsTool, SystemTimeTool};
 use hamza_audit::{
     Anchor, AnchorStore, AnchorUpdate, AnchoredChainStatus, AuditDecision, AuditEntry, AuditError,
     AuditLog,
@@ -110,6 +111,8 @@ pub struct Inner {
     policy: Arc<PolicyEngine>,
     probe: SystemProbe,
     data_dir: PathBuf,
+    /// The user's home folder (memory export goes to ~/Downloads).
+    home: PathBuf,
     secrets: Arc<dyn SecretStore>,
     anchors: Box<dyn AnchorStore>,
     providers: ProviderService,
@@ -178,6 +181,7 @@ impl AppCore {
             env!("CARGO_PKG_VERSION"),
         )))?;
         tools.register(Arc::new(NotesCreateTool::new(workspace.join("notes"))))?;
+        tools.register(Arc::new(MemoryRememberTool::new(data_dir.join(DB_FILE))))?;
         let metrics = hamza_system::MetricsReader::new().ok().map(Arc::new);
         if let Some(reader) = &metrics {
             tools.register(Arc::new(SystemMetricsTool::new(reader.clone())))?;
@@ -189,6 +193,7 @@ impl AppCore {
                 policy: Arc::new(PolicyEngine::new(guard)),
                 probe: SystemProbe::from_env(),
                 data_dir: data_dir.to_path_buf(),
+                home: home.to_path_buf(),
                 anchors: Box::new(SecretAnchorStore::new(secrets.clone())),
                 secrets,
                 providers: ProviderService::new(custom)?,
@@ -597,6 +602,7 @@ mod tests {
             available,
             vec![
                 "core.audit",
+                "memory.manage",
                 "notes.create",
                 "system.metrics",
                 "system.time",

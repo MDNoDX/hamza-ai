@@ -13,6 +13,7 @@ pub use rusqlite;
 const MIGRATIONS: &[(u32, &str)] = &[
     (1, include_str!("../migrations/0001_foundation.sql")),
     (2, include_str!("../migrations/0002_intelligence.sql")),
+    (3, include_str!("../migrations/0003_memory.sql")),
 ];
 
 #[derive(Debug, Error)]
@@ -184,6 +185,8 @@ mod tests {
             "task_steps",
             "usage_ledger",
             "provider_settings",
+            "memories",
+            "memories_fts",
         ] {
             assert!(t.iter().any(|x| x == name), "missing table {name}: {t:?}");
         }

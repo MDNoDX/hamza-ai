@@ -1509,6 +1509,7 @@ dependencies = [
  "chrono",
  "futures-util",
  "hamza-db",
+ "hamza-memory",
  "hamza-policy",
  "hamza-providers",
  "hamza-system",
@@ -1539,10 +1540,12 @@ name = "hamza-core"
 version = "0.1.0"
 dependencies = [
  "async-trait",
+ "chrono",
  "futures-util",
  "hamza-agent",
  "hamza-audit",
  "hamza-db",
+ "hamza-memory",
  "hamza-policy",
  "hamza-providers",
  "hamza-system",
@@ -1578,6 +1581,17 @@ dependencies = [
  "hamza-core",
  "tauri",
  "tauri-build",
+]
+
+[[package]]
+name = "hamza-memory"
+version = "0.1.0"
+dependencies = [
+ "hamza-db",
+ "hamza-policy",
+ "rusqlite",
+ "serde",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

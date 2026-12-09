@@ -673,3 +673,49 @@ impl From<hamza_system::MacMetrics> for MacMetricsView {
         }
     }
 }
+
+/// What HAMZA remembers about the user (`memory.manage`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum MemoryKindView {
+    Preference,
+    Fact,
+    Project,
+    Convention,
+}
+
+/// One memory. `approved: false` is HAMZA's suggestion, unused until the user approves it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct MemoryView {
+    pub id: i64,
+    pub kind: MemoryKindView,
+    pub text: String,
+    pub approved: bool,
+    pub from_assistant: bool,
+    pub created_at: i64,
+    pub updated_at: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct MemoryOverviewView {
+    /// Off: nothing is given to the model and HAMZA cannot suggest memories.
+    pub enabled: bool,
+    /// Memories may also go to cloud models (default: only models on this Mac).
+    pub cloud: bool,
+    pub items: Vec<MemoryView>,
+}
+
+/// Add (`id` null) or edit a memory. Saving a suggestion approves it.
+#[derive(Debug, Clone, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct MemorySaveRequest {
+    pub id: Option<i64>,
+    pub kind: MemoryKindView,
+    pub text: String,
+}

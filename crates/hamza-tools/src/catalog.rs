@@ -207,13 +207,15 @@ pub fn builtin_catalog() -> Vec<Capability> {
             RiskLevel::Low,
             11,
         ),
-        planned(
-            "memory.manage",
-            "Memory",
-            "View, edit and export what HAMZA remembers.",
-            RiskLevel::Low,
-            5,
-        ),
+        Capability {
+            id: "memory.manage".into(),
+            title: "Memory".into(),
+            description: "View, edit and export what HAMZA remembers.".into(),
+            risk: RiskLevel::Low,
+            dependencies: vec![],
+            network: NetworkNeed::Offline,
+            implementation: Implementation::Implemented,
+        },
         planned(
             "skills.manage",
             "Skills",

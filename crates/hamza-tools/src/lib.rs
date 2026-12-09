@@ -338,6 +338,7 @@ mod tests {
                 "chat.cloud",
                 "chat.local",
                 "core.audit",
+                "memory.manage",
                 "notes.create",
                 "system.metrics",
                 "system.time",

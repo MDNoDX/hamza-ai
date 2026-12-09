@@ -7,13 +7,16 @@ rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
-# Allowed internal deps (downward only): hamza-policy, hamza-providers, hamza-system, hamza-tasks.
+# Allowed internal deps (downward only): hamza-db, hamza-memory, hamza-policy, hamza-providers,
+# hamza-system, hamza-tasks.
 # The audit log is written through the `AgentHost` trait implemented by hamza-core.
 [dependencies]
 async-trait.workspace = true
 # Local date/time + UTC offset for the `system_time` demo tool (MIT/Apache-2.0).
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 futures-util.workspace = true
+hamza-db.workspace = true
+hamza-memory.workspace = true
 hamza-policy.workspace = true
 hamza-providers.workspace = true
 hamza-system.workspace = true
@@ -27,7 +30,6 @@ tokio.workspace = true
 tokio-util.workspace = true
 
 [dev-dependencies]
-hamza-db.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["test-util"] }
 
