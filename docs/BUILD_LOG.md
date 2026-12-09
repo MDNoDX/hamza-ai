@@ -237,3 +237,6 @@
 - Talk (push-to-talk) while hands-free is on: `voice_ptt_start` holds a listener-pause token
   until `voice_ptt_stop`/`mic_stop`, so the same words are not a second hands-free turn. Tested
   in the core hands-free loop (no turn while Talk records; pause released after).
+- CI flake fix: `listener_thread_reads_the_tap…` timed out on a slow runner. `Tap::write`
+  (tests / non-real-time) now waits for the lock instead of dropping the block like the audio
+  thread does, and the test waits 400 ms past the echo tail.

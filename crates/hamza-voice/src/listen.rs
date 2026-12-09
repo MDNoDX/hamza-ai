@@ -106,9 +106,11 @@ impl Tap {
         TapWriter(self.buf.try_lock().ok().filter(|b| b.on))
     }
 
-    /// Append a block (tests and non-real-time callers).
+    /// Append a block (tests and non-real-time callers). Waits for the lock instead of skipping
+    /// the block, unlike the audio thread's [`Tap::lock_for_audio`].
     pub fn write(&self, samples: impl IntoIterator<Item = f32>) {
-        let mut w = self.lock_for_audio();
+        let guard = self.buf.lock().unwrap_or_else(|p| p.into_inner());
+        let mut w = TapWriter(Some(guard).filter(|b| b.on));
         for s in samples {
             w.push(s);
         }
@@ -403,9 +405,9 @@ mod tests {
         std::thread::sleep(Duration::from_millis(100));
         assert!(rx.try_recv().is_err());
         paused.release(token);
-        // The echo tail is still ignored.
+        // The echo tail is still ignored (generous margin: CI runners are slow).
         tap.write(tone(0.2));
-        std::thread::sleep(ECHO_TAIL + Duration::from_millis(60));
+        std::thread::sleep(ECHO_TAIL + Duration::from_millis(400));
         for block in [tone(0.8), vec![0.0; 16_000]] {
             tap.write(block);
             std::thread::sleep(Duration::from_millis(60));
