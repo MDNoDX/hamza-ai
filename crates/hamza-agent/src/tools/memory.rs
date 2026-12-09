@@ -75,18 +75,36 @@ impl Tool for MemoryRememberTool {
         &self.descriptor
     }
 
+    /// Store exactly what the approval card shows: the text is normalized (and secrets refused)
+    /// before the policy decision, not after.
+    fn prepare(&self, mut input: Value) -> Result<Value, ToolError> {
+        let (_, text) = fields(&input)?;
+        let clean =
+            hamza_memory::clean_text(&text).map_err(|e| ToolError::InvalidInput(e.to_string()))?;
+        input
+            .as_object_mut()
+            .ok_or_else(|| ToolError::InvalidInput("expected an object".into()))?
+            .insert("text".into(), Value::String(clean));
+        Ok(input)
+    }
+
     fn targets(&self, _input: &Value) -> Result<Vec<Target>, ToolError> {
         Ok(vec![Target::Identifier("memory".into())])
     }
 
     fn preview(&self, input: &Value) -> ToolPreview {
+        // The full text (at most MAX_TEXT_CHARS after `prepare`): what is approved is stored.
         let text = input
             .get("text")
             .and_then(Value::as_str)
             .unwrap_or_default();
+        let kind = input
+            .get("kind")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
         ToolPreview {
             summary: "Remember this about the user (editable later in Settings → Xotira).".into(),
-            details: vec![text.chars().take(200).collect()],
+            details: vec![format!("({kind}) {text}")],
             targets: vec!["memory".into()],
         }
     }
@@ -96,6 +114,10 @@ impl Tool for MemoryRememberTool {
             return Err(ToolError::Cancelled);
         }
         let (kind, text) = fields(&input)?;
+        // `prepare` already normalized it; anything else was not what the user approved.
+        if hamza_memory::clean_text(&text).ok().as_deref() != Some(text.as_str()) {
+            return Err(ToolError::InvalidInput("input was not prepared".into()));
+        }
         let path = self.db_path.clone();
         let id = tokio::task::spawn_blocking(move || -> Result<i64, ToolError> {
             let db = Database::open(&path).map_err(|e| ToolError::Failed(e.to_string()))?;
@@ -155,7 +177,24 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("hamza.db");
         let t = MemoryRememberTool::new(&path);
-        let input = json!({"kind": "preference", "text": "Qisqa javoblarni yoqtiradi"});
+        // The card shows the whole normalized text, however long; that exact text is stored.
+        let long = format!("Qisqa   javoblarni yoqtiradi. {}", "Batafsil. ".repeat(40));
+        let input = t
+            .prepare(json!({"kind": "preference", "text": long}))
+            .unwrap();
+        let shown = &t.preview(&input).details[0];
+        let stored_text = input["text"].as_str().unwrap().to_owned();
+        assert!(stored_text.chars().count() > 300 && !stored_text.contains("  "));
+        assert_eq!(shown, &format!("(preference) {stored_text}"));
+        assert!(matches!(
+            t.execute(json!({"kind": "fact", "text": " not prepared "}), &ctx())
+                .await,
+            Err(ToolError::InvalidInput(_))
+        ));
+        assert!(matches!(
+            t.prepare(json!({"kind": "fact", "text": "parolim: abc12345"})),
+            Err(ToolError::InvalidInput(_))
+        ));
         let out = t.execute(input.clone(), &ctx()).await.unwrap();
         t.verify(&input, &out).unwrap();
         assert_eq!(out.content["status"], "saved");
@@ -164,6 +203,7 @@ mod tests {
         let s = MemoryStore::new(db.conn());
         let all = s.list(None).unwrap();
         assert_eq!(all.len(), 1);
+        assert_eq!(all[0].text, stored_text);
         assert!(all[0].approved && all[0].from_assistant);
         assert_eq!(s.for_context("javob").unwrap().len(), 1);
 

@@ -1,7 +1,7 @@
 //! Microphone: one owner (HAMZA's native side), levels streamed to the UI, start and stop
 //! recorded in the audit log. No audio is stored or sent anywhere (VOICE_AND_ORB_DESIGN §A4).
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -75,6 +75,8 @@ pub(crate) struct VoiceState {
     /// Held while HAMZA reads aloud (per reading, by token): the listener discards audio so
     /// HAMZA never answers itself (no echo cancellation before the Phase 6 helper).
     listen_pause: Arc<ListenPause>,
+    /// Changes on every stop and new reading, so parts of an old reading are not played.
+    speak_gen: AtomicU64,
     detector: Mutex<DetectorFactory>,
 }
 
@@ -87,6 +89,7 @@ impl Default for VoiceState {
             playing: Mutex::new(None),
             listener: Mutex::new(None),
             listen_pause: Arc::new(ListenPause::default()),
+            speak_gen: AtomicU64::new(0),
             detector: Mutex::new(Arc::new(|| {
                 SileroVad::new()
                     .map(|v| Box::new(v) as Box<dyn SpeechDetector>)
@@ -180,6 +183,212 @@ pub(crate) fn speakable(text: &str) -> (String, bool) {
         .map(|i| i + 1)
         .unwrap_or(cut.len());
     (cut[..end].trim().to_string(), true)
+}
+
+/// The first part read aloud: at least this long (very short first sentences are joined).
+const FIRST_PART_CHARS: usize = 40;
+/// Later parts: sentences grouped up to about this length.
+const PART_CHARS: usize = 300;
+
+/// Split speakable text into parts read one after another: the first sentence (or a few short
+/// ones) first, then groups of sentences. A sentence ends at `.`, `!`, `?` or `…` followed by a
+/// space or the end.
+pub(crate) fn speech_parts(text: &str) -> Vec<String> {
+    let mut sentences: Vec<String> = Vec::new();
+    let mut current = String::new();
+    let mut chars = text.chars().peekable();
+    while let Some(c) = chars.next() {
+        current.push(c);
+        let ends =
+            matches!(c, '.' | '!' | '?' | '…') && chars.peek().is_none_or(|n| n.is_whitespace());
+        if ends {
+            sentences.push(current.trim().to_owned());
+            current.clear();
+        }
+    }
+    if !current.trim().is_empty() {
+        sentences.push(current.trim().to_owned());
+    }
+    let mut parts: Vec<String> = Vec::new();
+    let mut part = String::new();
+    for sentence in sentences.into_iter().filter(|s| !s.is_empty()) {
+        let limit = if parts.is_empty() {
+            FIRST_PART_CHARS
+        } else {
+            PART_CHARS
+        };
+        let full = if parts.is_empty() {
+            part.chars().count() >= limit
+        } else {
+            !part.is_empty() && part.chars().count() + 1 + sentence.chars().count() > limit
+        };
+        if full {
+            parts.push(std::mem::take(&mut part));
+        }
+        if !part.is_empty() {
+            part.push(' ');
+        }
+        part.push_str(&sentence);
+    }
+    if !part.is_empty() {
+        parts.push(part);
+    }
+    parts
+}
+
+/// How one part's playback ended.
+enum PartEnd {
+    Done,
+    Interrupted,
+    Failed,
+}
+
+/// One reading in progress: plays parts in order while it is still the current reading.
+struct Reading {
+    core: AppCore,
+    sink: SpeechSink,
+    /// This reading's hold on the listener pause (HAMZA is speaking).
+    token: u64,
+    /// `speak_gen` when it started; any stop or new reading changes it.
+    generation: u64,
+}
+
+impl Reading {
+    fn current(&self) -> bool {
+        self.core.voice.speak_gen.load(Ordering::SeqCst) == self.generation
+    }
+
+    /// End the whole reading for the UI and the listener.
+    fn finish(&self, event: SpeechEventView) {
+        self.core.voice.listen_pause.release(self.token);
+        (self.sink)(event);
+    }
+
+    /// Start playing one part. Only the last part's normal end is reported as `Finished`.
+    fn play(
+        &self,
+        samples: Vec<f32>,
+        rate: u32,
+        last: bool,
+    ) -> Result<tokio::sync::oneshot::Receiver<PartEnd>, CoreError> {
+        let out = self
+            .core
+            .voice
+            .out
+            .lock()
+            .map_err(|_| CoreError::coded("internal", "voice state poisoned"))?
+            .clone();
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        let mut tx = Some(tx);
+        let sink = self.sink.clone();
+        let pause = self.core.voice.listen_pause.clone();
+        let token = self.token;
+        let on_event = Box::new(move |e: PlaybackEvent| {
+            let end = match e {
+                PlaybackEvent::Level(l) => {
+                    sink(SpeechEventView::Level {
+                        level: l.level,
+                        low: l.low,
+                        mid: l.mid,
+                        high: l.high,
+                    });
+                    return;
+                }
+                PlaybackEvent::Finished { interrupted: false } => PartEnd::Done,
+                PlaybackEvent::Finished { interrupted: true } => PartEnd::Interrupted,
+                PlaybackEvent::Failed(_) => PartEnd::Failed,
+            };
+            match end {
+                PartEnd::Done if !last => {}
+                PartEnd::Done | PartEnd::Interrupted => {
+                    pause.release(token);
+                    sink(SpeechEventView::Finished {
+                        interrupted: matches!(end, PartEnd::Interrupted),
+                    });
+                }
+                PartEnd::Failed => {
+                    pause.release(token);
+                    sink(SpeechEventView::Failed {
+                        code: "speaker_failed".into(),
+                    });
+                }
+            }
+            if let Some(tx) = tx.take() {
+                let _ = tx.send(end);
+            }
+        });
+        let playback = out.play(samples, rate, on_event).map_err(|e| {
+            let code = match e {
+                hamza_voice::VoiceError::NoOutputDevice => "speaker_unavailable",
+                _ => "speaker_failed",
+            };
+            CoreError::coded(code, e.to_string())
+        })?;
+        let mut playing = self
+            .core
+            .voice
+            .playing
+            .lock()
+            .map_err(|_| CoreError::coded("internal", "voice state poisoned"))?;
+        if self.current() {
+            *playing = Some(playback);
+        } else {
+            playback.stop();
+        }
+        Ok(rx)
+    }
+
+    /// Play the remaining parts; part n+1 is generated while part n plays.
+    async fn continue_with(
+        self,
+        mut ended: tokio::sync::oneshot::Receiver<PartEnd>,
+        rest: Vec<String>,
+        provider: Arc<dyn hamza_providers::Provider>,
+        choice: VoiceChoiceView,
+        local_only: bool,
+    ) {
+        let total = rest.len();
+        let mut texts = rest.into_iter();
+        let mut next = texts.next();
+        let mut index = 0;
+        while let Some(text) = next.take() {
+            index += 1;
+            let synth = async {
+                // Settings or budget may have changed since the reading began.
+                let settings = self.core.voice_settings()?;
+                self.core.voice_model_ready(
+                    &choice,
+                    &settings.tts_options,
+                    local_only,
+                    "tts_off",
+                )?;
+                self.core.synthesize_part(&provider, &choice, &text).await
+            };
+            let (audio, previous) = tokio::join!(synth, &mut ended);
+            if !matches!(previous, Ok(PartEnd::Done)) || !self.current() {
+                return; // stopped, failed or replaced: already reported
+            }
+            let (samples, rate) = match audio {
+                Ok(a) => a,
+                Err(e) => {
+                    self.finish(SpeechEventView::Failed {
+                        code: e.code().into(),
+                    });
+                    return;
+                }
+            };
+            match self.play(samples, rate, index == total) {
+                Ok(rx) => ended = rx,
+                Err(e) => {
+                    self.finish(SpeechEventView::Failed {
+                        code: e.code().into(),
+                    });
+                    return;
+                }
+            }
+            next = texts.next();
+        }
+    }
 }
 
 impl AppCore {
@@ -403,8 +612,10 @@ impl AppCore {
         Ok(())
     }
 
-    /// Read `text` aloud with the chosen model. Returns once playback has started; level,
-    /// end and failure events follow on `sink`. A reading already playing is stopped first.
+    /// Read `text` aloud with the chosen model, one part after another: the first part is the
+    /// first sentence (short time to first audio); the next part is generated while the current
+    /// one plays. Returns once the first part plays; level, end and failure events follow on
+    /// `sink` (one `Finished` for the whole reading). A reading already playing is stopped first.
     pub async fn voice_speak(
         &self,
         text: &str,
@@ -412,6 +623,7 @@ impl AppCore {
         sink: SpeechSink,
     ) -> Result<SpeakView, CoreError> {
         self.voice_speak_stop();
+        let generation = self.voice.speak_gen.load(Ordering::SeqCst);
         let (spoken, truncated) = speakable(text);
         if spoken.is_empty() {
             return Err(CoreError::coded("invalid_request", "nothing to read aloud"));
@@ -425,12 +637,66 @@ impl AppCore {
         let provider = self
             .build_provider(&choice.provider)
             .map_err(|e| CoreError::coded(e.code(), e.to_string()))?;
+        let mut parts = speech_parts(&spoken).into_iter();
+        let first_text = parts.next().unwrap_or_default();
+        let started = Instant::now();
+        let (samples, rate) = self
+            .synthesize_part(&provider, &choice, &first_text)
+            .await?;
+        let tts_ms = started.elapsed().as_millis() as u64;
+        let audio_ms = samples.len() as u64 * 1000 / u64::from(rate);
+        let rest: Vec<String> = parts.collect();
+        let part_count = rest.len() + 1;
+        if self.voice.speak_gen.load(Ordering::SeqCst) != generation {
+            return Err(CoreError::coded("cancelled", "read-aloud was stopped"));
+        }
+
+        let token = self.voice.listen_pause.hold();
+        let reading = Reading {
+            core: self.clone(),
+            sink,
+            token,
+            generation,
+        };
+        let ended = reading
+            .play(samples, rate, rest.is_empty())
+            .inspect_err(|_| self.voice.listen_pause.release(token))?;
+        self.audit_voice(
+            TTS_CAPABILITY,
+            &choice,
+            &format!(
+                "read aloud {} characters in {part_count} part(s); first audio {:.1} s, \
+                 generated in {tts_ms} ms",
+                spoken.chars().count(),
+                audio_ms as f64 / 1000.0
+            ),
+        );
+        if !rest.is_empty() {
+            tokio::spawn(reading.continue_with(ended, rest, provider, choice.clone(), local_only));
+        }
+        Ok(SpeakView {
+            provider: choice.provider,
+            model: choice.model,
+            audio_ms,
+            tts_ms,
+            truncated,
+            parts: part_count as u32,
+        })
+    }
+
+    /// One part's speech audio, recorded in the usage ledger.
+    async fn synthesize_part(
+        &self,
+        provider: &Arc<dyn hamza_providers::Provider>,
+        choice: &VoiceChoiceView,
+        text: &str,
+    ) -> Result<(Vec<f32>, u32), CoreError> {
         let started = Instant::now();
         let result = tokio::time::timeout(
             TTS_TIMEOUT,
             provider.synthesize(SpeechRequest {
                 model: choice.model.clone(),
-                text: spoken.clone(),
+                text: text.to_owned(),
                 voice: None,
             }),
         )
@@ -445,7 +711,7 @@ impl AppCore {
         };
         let usage = result.as_ref().map(|s| s.usage).unwrap_or_default();
         self.ledger_voice(
-            &choice,
+            choice,
             "text_to_speech",
             usage,
             tts_ms,
@@ -453,67 +719,13 @@ impl AppCore {
         );
         let mut speech = result?;
         fit_speech(&mut speech.samples, speech.sample_rate)?;
-        let audio_ms = speech.samples.len() as u64 * 1000 / u64::from(speech.sample_rate);
-        let out = self
-            .voice
-            .out
-            .lock()
-            .map_err(|_| CoreError::coded("internal", "voice state poisoned"))?
-            .clone();
-        let pause = self.voice.listen_pause.clone();
-        let token = pause.hold();
-        let on_event = Box::new(move |e: PlaybackEvent| {
-            if matches!(e, PlaybackEvent::Finished { .. } | PlaybackEvent::Failed(_)) {
-                pause.release(token);
-            }
-            sink(match e {
-                PlaybackEvent::Level(l) => SpeechEventView::Level {
-                    level: l.level,
-                    low: l.low,
-                    mid: l.mid,
-                    high: l.high,
-                },
-                PlaybackEvent::Finished { interrupted } => {
-                    SpeechEventView::Finished { interrupted }
-                }
-                PlaybackEvent::Failed(_) => SpeechEventView::Failed {
-                    code: "speaker_failed".into(),
-                },
-            })
-        });
-        let playback = out
-            .play(speech.samples, speech.sample_rate, on_event)
-            .map_err(|e| {
-                self.voice.listen_pause.release(token);
-                let code = match e {
-                    hamza_voice::VoiceError::NoOutputDevice => "speaker_unavailable",
-                    _ => "speaker_failed",
-                };
-                CoreError::coded(code, e.to_string())
-            })?;
-        if let Ok(mut p) = self.voice.playing.lock() {
-            *p = Some(playback);
-        }
-        self.audit_voice(
-            TTS_CAPABILITY,
-            &choice,
-            &format!(
-                "read aloud {} characters as {:.1} s of audio (generated in {tts_ms} ms)",
-                spoken.chars().count(),
-                audio_ms as f64 / 1000.0
-            ),
-        );
-        Ok(SpeakView {
-            provider: choice.provider,
-            model: choice.model,
-            audio_ms,
-            tts_ms,
-            truncated,
-        })
+        Ok((speech.samples, speech.sample_rate))
     }
 
-    /// Stop reading aloud (barge-in by button). Returns whether something was playing.
+    /// Stop reading aloud (barge-in by button). Returns whether something was playing. Parts
+    /// not yet played are not generated or played.
     pub fn voice_speak_stop(&self) -> bool {
+        self.voice.speak_gen.fetch_add(1, Ordering::SeqCst);
         let playing = self.voice.playing.lock().ok().and_then(|mut p| p.take());
         self.voice.listen_pause.clear();
         match playing {
@@ -1071,6 +1283,106 @@ mod tests {
             on_event(PlaybackEvent::Finished { interrupted: false });
             Ok(Box::new(FakePlayback))
         }
+    }
+
+    type OnPlayback = Box<dyn FnMut(PlaybackEvent) + Send>;
+
+    /// Keeps each playback's event callback so the test decides when a part ends.
+    #[derive(Default)]
+    struct HoldOut {
+        pending: StdMutex<Vec<OnPlayback>>,
+    }
+    impl AudioOut for HoldOut {
+        fn play(
+            &self,
+            _samples: Vec<f32>,
+            _rate: u32,
+            on_event: Box<dyn FnMut(PlaybackEvent) + Send>,
+        ) -> Result<Box<dyn Playback>, VoiceError> {
+            self.pending.lock().unwrap().push(on_event);
+            Ok(Box::new(FakePlayback))
+        }
+    }
+    impl HoldOut {
+        fn count(&self) -> usize {
+            self.pending.lock().unwrap().len()
+        }
+        fn end(&self, i: usize, interrupted: bool) {
+            (self.pending.lock().unwrap()[i])(PlaybackEvent::Finished { interrupted });
+        }
+    }
+
+    #[test]
+    fn replies_are_split_into_a_short_first_part_and_sentence_groups() {
+        assert_eq!(speech_parts("Salom."), ["Salom."]);
+        let p =
+            speech_parts("Ha. Albatta, bugun havo ochiq va iliq boʻladi. Ikkinchi gap! Uchinchi?");
+        assert_eq!(p[0], "Ha. Albatta, bugun havo ochiq va iliq boʻladi.");
+        assert_eq!(p[1], "Ikkinchi gap! Uchinchi?");
+        assert_eq!(speech_parts("v1.2 versiya chiqdi"), ["v1.2 versiya chiqdi"]);
+        let long = "Bu gap yetarlicha uzun, qirq belgidan ham koʻproq boʻladi. ".repeat(12);
+        let parts = speech_parts(&long);
+        assert!(parts.len() >= 3);
+        assert!(parts[1..].iter().all(|x| x.chars().count() <= 300));
+        assert_eq!(parts.join(" "), long.trim());
+    }
+
+    #[tokio::test]
+    async fn a_long_reply_plays_part_by_part_and_stop_skips_the_rest() {
+        let (_dir, core) = open_core();
+        let fake = with_clip(&core, speech(1.0));
+        core.voice_set_tts(Some(VoiceChoiceView {
+            provider: "gemini".into(),
+            model: "gemini-3.8-flash-tts".into(),
+        }))
+        .unwrap();
+        let out = Arc::new(HoldOut::default());
+        core.set_audio_out(out.clone());
+        let events = Arc::new(StdMutex::new(Vec::new()));
+        let ev = events.clone();
+        let sink: SpeechSink = Arc::new(move |e| ev.lock().unwrap().push(e));
+        let text = "Birinchi gap qirq belgidan uzunroq boʻlishi kerak, ana shunday. \
+                    Ikkinchi gap. Uchinchi gap!";
+
+        let r = core.voice_speak(text, false, sink.clone()).await.unwrap();
+        assert_eq!(r.parts, 2);
+        assert!(core.voice.listen_pause.is_paused());
+        // Part 2 is generated while part 1 plays, and starts when part 1 ends.
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        assert_eq!(fake.spoken.lock().unwrap().len(), 2);
+        assert_eq!(out.count(), 1);
+        out.end(0, false);
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        assert_eq!(out.count(), 2);
+        assert!(
+            events.lock().unwrap().is_empty(),
+            "no Finished between parts"
+        );
+        out.end(1, false);
+        assert_eq!(
+            events.lock().unwrap().as_slice(),
+            [SpeechEventView::Finished { interrupted: false }]
+        );
+        assert!(!core.voice.listen_pause.is_paused());
+        assert_eq!(
+            core.usage_recent(5).unwrap().len(),
+            2,
+            "each part in the ledger"
+        );
+
+        // Stopped during part 1: part 2 is never played.
+        events.lock().unwrap().clear();
+        core.voice_speak(text, false, sink).await.unwrap();
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        assert!(core.voice_speak_stop());
+        out.end(2, true);
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        assert_eq!(out.count(), 3);
+        assert_eq!(
+            events.lock().unwrap().as_slice(),
+            [SpeechEventView::Finished { interrupted: true }]
+        );
+        assert!(!core.voice.listen_pause.is_paused());
     }
 
     #[test]

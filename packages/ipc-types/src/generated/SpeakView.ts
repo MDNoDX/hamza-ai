@@ -5,14 +5,18 @@
  */
 export type SpeakView = { provider: string, model: string, 
 /**
- * Length of the generated audio.
+ * Length of the first part's audio (later parts are generated while it plays).
  */
 audioMs: number, 
 /**
- * Time from request to audio (generation + download).
+ * Time from request to the first part's audio (generation + download).
  */
 ttsMs: number, 
 /**
  * The text was longer than the read-aloud limit and was cut.
  */
-truncated: boolean, };
+truncated: boolean, 
+/**
+ * How many parts the reply is read in (sentence groups).
+ */
+parts: number, };

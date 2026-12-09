@@ -221,3 +221,16 @@
   overwrites, audit without text), vitest 114, clippy, cargo-deny, npm gate.
   Not tested: real models using the memory, the card in the packaged app.
 - Studied the owner's JARVIS skill and `~/ai-voice`: reuse plan in DECISIONS P-27.
+
+## 2026-12-09 — Read-aloud by sentence; memory card fix
+- Security review follow-up (memory): the approval card showed only 200 of up to 500 characters.
+  `memory_remember` now normalizes the text in `prepare` (before the policy decision), the card
+  shows kind + the full text, and `execute` refuses input that was not prepared: what is approved
+  is exactly what is stored.
+- Read-aloud in parts (idea from the owner's JARVIS work): `speech_parts` = first sentence (≥40
+  chars) then groups ≤300 chars; part n+1 is generated while part n plays; one `Finished` for the
+  whole reading; budget/settings re-checked and ledger row per part; stop or a new reading skips
+  the rest (generation counter); listener pause held for the whole reading. `SpeakView.parts`;
+  `tts_ms`/`audio_ms` now describe the first part (time to first audio).
+- Tests: Rust 367 (parts split, part-by-part playback, stop between parts, exact-text card),
+  vitest 114, clippy. Not tested: real speaker timing gaps between parts, real TTS latency.

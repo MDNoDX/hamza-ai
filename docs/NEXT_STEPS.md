@@ -61,7 +61,10 @@ opts in; the agent can propose one with `memory_remember` (approval card). Tests
 core routing (local gets them, cloud withheld + notice, opt-in, off), vitest card.
 8. Owner: Settings → Xotira, add 2–3 memories, ask a related question with a local model and see
    the answer use them; say "buni eslab qol: …" in a chat and approve the card.
-9. Next Phase 5 engineering: read replies aloud sentence by sentence (time to first audio), using
+Done: read-aloud by sentence (first sentence first, next part generated while one plays).
+9. Owner: read a long reply aloud with a real TTS key; listen for gaps between parts and compare
+   "first audio" in Settings → latency with the earlier single-request numbers.
+10. Next Phase 5 engineering: start reading while the reply is still streaming, using
    Talk while hands-free is on (today both can produce a turn). Phase 6: local Uzbek voice worker
    from `~/ai-voice` (BuzzASR + OmniVoice; needs a smaller STT to co-reside), see DECISIONS P-27.
 

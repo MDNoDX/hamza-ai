@@ -521,12 +521,14 @@ pub struct VoiceSettingsView {
 pub struct SpeakView {
     pub provider: String,
     pub model: String,
-    /// Length of the generated audio.
+    /// Length of the first part's audio (later parts are generated while it plays).
     pub audio_ms: u64,
-    /// Time from request to audio (generation + download).
+    /// Time from request to the first part's audio (generation + download).
     pub tts_ms: u64,
     /// The text was longer than the read-aloud limit and was cut.
     pub truncated: bool,
+    /// How many parts the reply is read in (sentence groups).
+    pub parts: u32,
 }
 
 /// Streamed while hands-free listening is on.
