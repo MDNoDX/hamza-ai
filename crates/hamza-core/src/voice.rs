@@ -80,7 +80,78 @@ pub(crate) struct VoiceState {
     /// Held while push-to-talk records, so a hands-free listener does not make a second turn
     /// of the same words.
     ptt_pause: Mutex<Option<u64>>,
+    /// Text still to read for the current reading (more may come while a reply streams).
+    queue: Mutex<Option<Arc<ReadQueue>>>,
     detector: Mutex<DetectorFactory>,
+}
+
+/// How long an open reading waits for more text before it ends by itself.
+const QUEUE_IDLE: Duration = Duration::from_secs(60);
+
+/// Parts waiting to be read. Closed when the reply is complete, on stop, or after
+/// [`QUEUE_IDLE`] without new text.
+#[derive(Default)]
+pub(crate) struct ReadQueue {
+    state: Mutex<(std::collections::VecDeque<String>, bool)>,
+    notify: tokio::sync::Notify,
+}
+
+impl ReadQueue {
+    /// Add parts; `false` if the reading is already closed (the text is not read).
+    fn push(&self, parts: Vec<String>, close: bool) -> bool {
+        let Ok(mut st) = self.state.lock() else {
+            return false;
+        };
+        if st.1 {
+            return false;
+        }
+        st.0.extend(parts);
+        st.1 = close;
+        drop(st);
+        self.notify.notify_one();
+        true
+    }
+
+    /// The rest of the first text, ahead of anything appended while it was being generated.
+    fn push_front(&self, parts: Vec<String>, close: bool) {
+        if let Ok(mut st) = self.state.lock() {
+            for p in parts.into_iter().rev() {
+                st.0.push_front(p);
+            }
+            if close {
+                st.1 = true;
+            }
+        }
+        self.notify.notify_one();
+    }
+
+    fn close(&self) {
+        if let Ok(mut st) = self.state.lock() {
+            st.1 = true;
+        }
+        self.notify.notify_one();
+    }
+
+    /// The next part, or `None` once closed and empty.
+    async fn next(&self) -> Option<String> {
+        loop {
+            {
+                let mut st = self.state.lock().ok()?;
+                if let Some(t) = st.0.pop_front() {
+                    return Some(t);
+                }
+                if st.1 {
+                    return None;
+                }
+            }
+            if tokio::time::timeout(QUEUE_IDLE, self.notify.notified())
+                .await
+                .is_err()
+            {
+                self.close();
+            }
+        }
+    }
 }
 
 impl Default for VoiceState {
@@ -94,6 +165,7 @@ impl Default for VoiceState {
             listen_pause: Arc::new(ListenPause::default()),
             speak_gen: AtomicU64::new(0),
             ptt_pause: Mutex::new(None),
+            queue: Mutex::new(None),
             detector: Mutex::new(Arc::new(|| {
                 SileroVad::new()
                     .map(|v| Box::new(v) as Box<dyn SpeechDetector>)
@@ -268,12 +340,12 @@ impl Reading {
         (self.sink)(event);
     }
 
-    /// Start playing one part. Only the last part's normal end is reported as `Finished`.
+    /// Start playing one part. Interruption and failure are reported here; the normal end of
+    /// the whole reading is reported by [`Reading::continue_with`].
     fn play(
         &self,
         samples: Vec<f32>,
         rate: u32,
-        last: bool,
     ) -> Result<tokio::sync::oneshot::Receiver<PartEnd>, CoreError> {
         let out = self
             .core
@@ -303,12 +375,10 @@ impl Reading {
                 PlaybackEvent::Failed(_) => PartEnd::Failed,
             };
             match end {
-                PartEnd::Done if !last => {}
-                PartEnd::Done | PartEnd::Interrupted => {
+                PartEnd::Done => {}
+                PartEnd::Interrupted => {
                     pause.release(token);
-                    sink(SpeechEventView::Finished {
-                        interrupted: matches!(end, PartEnd::Interrupted),
-                    });
+                    sink(SpeechEventView::Finished { interrupted: true });
                 }
                 PartEnd::Failed => {
                     pause.release(token);
@@ -342,21 +412,24 @@ impl Reading {
         Ok(rx)
     }
 
-    /// Play the remaining parts; part n+1 is generated while part n plays.
+    /// Play the queued parts; part n+1 is generated while part n plays. The reading ends
+    /// (`Finished`) when the queue is closed and the last part has played.
     async fn continue_with(
         self,
         mut ended: tokio::sync::oneshot::Receiver<PartEnd>,
-        rest: Vec<String>,
+        queue: Arc<ReadQueue>,
         provider: Arc<dyn hamza_providers::Provider>,
         choice: VoiceChoiceView,
         local_only: bool,
     ) {
-        let total = rest.len();
-        let mut texts = rest.into_iter();
-        let mut next = texts.next();
-        let mut index = 0;
-        while let Some(text) = next.take() {
-            index += 1;
+        loop {
+            let Some(text) = queue.next().await else {
+                // Nothing more: report the end once the last part has played.
+                if matches!(ended.await, Ok(PartEnd::Done)) && self.current() {
+                    self.finish(SpeechEventView::Finished { interrupted: false });
+                }
+                return;
+            };
             let synth = async {
                 // Settings or budget may have changed since the reading began.
                 let settings = self.core.voice_settings()?;
@@ -381,7 +454,7 @@ impl Reading {
                     return;
                 }
             };
-            match self.play(samples, rate, index == total) {
+            match self.play(samples, rate) {
                 Ok(rx) => ended = rx,
                 Err(e) => {
                     self.finish(SpeechEventView::Failed {
@@ -390,7 +463,6 @@ impl Reading {
                     return;
                 }
             }
-            next = texts.next();
         }
     }
 }
@@ -621,14 +693,40 @@ impl AppCore {
     /// first sentence (short time to first audio); the next part is generated while the current
     /// one plays. Returns once the first part plays; level, end and failure events follow on
     /// `sink` (one `Finished` for the whole reading). A reading already playing is stopped first.
+    /// Read `text` aloud. With `open`, more text may follow through [`Self::voice_speak_append`]
+    /// (a reply that is still streaming); the reading ends when that is closed.
     pub async fn voice_speak(
         &self,
         text: &str,
         local_only: bool,
+        open: bool,
         sink: SpeechSink,
     ) -> Result<SpeakView, CoreError> {
         self.voice_speak_stop();
         let generation = self.voice.speak_gen.load(Ordering::SeqCst);
+        // Created before the first part is generated, so text appended meanwhile is kept.
+        let queue = Arc::new(ReadQueue::default());
+        if let Ok(mut q) = self.voice.queue.lock() {
+            *q = Some(queue.clone());
+        }
+        let started = self
+            .start_reading(text, local_only, open, sink, generation, queue.clone())
+            .await;
+        if started.is_err() {
+            queue.close();
+        }
+        started
+    }
+
+    async fn start_reading(
+        &self,
+        text: &str,
+        local_only: bool,
+        open: bool,
+        sink: SpeechSink,
+        generation: u64,
+        queue: Arc<ReadQueue>,
+    ) -> Result<SpeakView, CoreError> {
         let (spoken, truncated) = speakable(text);
         if spoken.is_empty() {
             return Err(CoreError::coded("invalid_request", "nothing to read aloud"));
@@ -664,21 +762,25 @@ impl AppCore {
             generation,
         };
         let ended = reading
-            .play(samples, rate, rest.is_empty())
+            .play(samples, rate)
             .inspect_err(|_| self.voice.listen_pause.release(token))?;
+        queue.push_front(rest, !open);
         self.audit_voice(
             TTS_CAPABILITY,
             &choice,
             &format!(
-                "read aloud {} characters in {part_count} part(s); first audio {:.1} s, \
+                "read aloud {} characters in {part_count} part(s){}; first audio {:.1} s, \
                  generated in {tts_ms} ms",
                 spoken.chars().count(),
+                if open {
+                    ", more as the reply streams"
+                } else {
+                    ""
+                },
                 audio_ms as f64 / 1000.0
             ),
         );
-        if !rest.is_empty() {
-            tokio::spawn(reading.continue_with(ended, rest, provider, choice.clone(), local_only));
-        }
+        tokio::spawn(reading.continue_with(ended, queue, provider, choice.clone(), local_only));
         Ok(SpeakView {
             provider: choice.provider,
             model: choice.model,
@@ -729,8 +831,27 @@ impl AppCore {
 
     /// Stop reading aloud (barge-in by button). Returns whether something was playing. Parts
     /// not yet played are not generated or played.
+    /// More text for the open reading (a streaming reply); `close` when the reply is complete.
+    /// Returns `false` when no reading is open (stopped, replaced or finished): the text is not
+    /// read.
+    pub fn voice_speak_append(&self, text: &str, close: bool) -> bool {
+        let Some(queue) = self.voice.queue.lock().ok().and_then(|q| q.clone()) else {
+            return false;
+        };
+        let (spoken, _) = speakable(text);
+        let parts = if spoken.is_empty() {
+            Vec::new()
+        } else {
+            speech_parts(&spoken)
+        };
+        queue.push(parts, close)
+    }
+
     pub fn voice_speak_stop(&self) -> bool {
         self.voice.speak_gen.fetch_add(1, Ordering::SeqCst);
+        if let Some(q) = self.voice.queue.lock().ok().and_then(|mut q| q.take()) {
+            q.close();
+        }
         let playing = self.voice.playing.lock().ok().and_then(|mut p| p.take());
         self.voice.listen_pause.clear();
         match playing {
@@ -1330,6 +1451,74 @@ mod tests {
         }
     }
 
+    #[tokio::test]
+    async fn a_streaming_reply_is_read_as_it_arrives_and_ends_when_closed() {
+        let (_dir, core) = open_core();
+        let fake = with_clip(&core, speech(1.0));
+        core.voice_set_tts(Some(VoiceChoiceView {
+            provider: "gemini".into(),
+            model: "gemini-3.8-flash-tts".into(),
+        }))
+        .unwrap();
+        let out = Arc::new(HoldOut::default());
+        core.set_audio_out(out.clone());
+        let events = Arc::new(StdMutex::new(Vec::new()));
+        let ev = events.clone();
+        let sink: SpeechSink = Arc::new(move |e| ev.lock().unwrap().push(e));
+        let pause = || tokio::time::sleep(Duration::from_millis(50));
+
+        // Nothing open yet: appended text is not read.
+        assert!(!core.voice_speak_append("Hech narsa.", false));
+        core.voice_speak(
+            "Birinchi gap qirq belgidan uzunroq boʻlishi kerak, ana shunday.",
+            false,
+            true,
+            sink.clone(),
+        )
+        .await
+        .unwrap();
+        pause().await;
+        out.end(0, false);
+        pause().await;
+        // Part 1 ended but the reply is still streaming: no Finished, still paused.
+        assert!(events.lock().unwrap().is_empty());
+        assert!(core.voice.listen_pause.is_paused());
+        assert!(core.voice_speak_append("Ikkinchi gap keldi.", false));
+        pause().await;
+        assert_eq!(out.count(), 2);
+        assert!(core.voice_speak_append("Oxirgi gap.", true));
+        out.end(1, false);
+        pause().await;
+        assert_eq!(out.count(), 3);
+        // Closed: no more text is taken.
+        assert!(!core.voice_speak_append("Kech qolgan.", false));
+        out.end(2, false);
+        pause().await;
+        assert_eq!(
+            events.lock().unwrap().as_slice(),
+            [SpeechEventView::Finished { interrupted: false }]
+        );
+        assert!(!core.voice.listen_pause.is_paused());
+        assert_eq!(fake.spoken.lock().unwrap().len(), 3);
+
+        // Stop closes an open reading.
+        events.lock().unwrap().clear();
+        core.voice_speak(
+            "Yangi javob boshlanmoqda, bu ham yetarlicha uzun gap.",
+            false,
+            true,
+            sink,
+        )
+        .await
+        .unwrap();
+        assert!(core.voice_speak_stop());
+        assert!(!core.voice_speak_append("Bu oʻqilmaydi.", true));
+        out.end(3, true);
+        pause().await;
+        assert_eq!(out.count(), 4);
+        assert!(!core.voice.listen_pause.is_paused());
+    }
+
     #[test]
     fn replies_are_split_into_a_short_first_part_and_sentence_groups() {
         assert_eq!(speech_parts("Salom."), ["Salom."]);
@@ -1362,7 +1551,10 @@ mod tests {
         let text = "Birinchi gap qirq belgidan uzunroq boʻlishi kerak, ana shunday. \
                     Ikkinchi gap. Uchinchi gap!";
 
-        let r = core.voice_speak(text, false, sink.clone()).await.unwrap();
+        let r = core
+            .voice_speak(text, false, false, sink.clone())
+            .await
+            .unwrap();
         assert_eq!(r.parts, 2);
         assert!(core.voice.listen_pause.is_paused());
         // Part 2 is generated while part 1 plays, and starts when part 1 ends.
@@ -1377,6 +1569,7 @@ mod tests {
             "no Finished between parts"
         );
         out.end(1, false);
+        tokio::time::sleep(Duration::from_millis(50)).await;
         assert_eq!(
             events.lock().unwrap().as_slice(),
             [SpeechEventView::Finished { interrupted: false }]
@@ -1390,7 +1583,7 @@ mod tests {
 
         // Stopped during part 1: part 2 is never played.
         events.lock().unwrap().clear();
-        core.voice_speak(text, false, sink).await.unwrap();
+        core.voice_speak(text, false, false, sink).await.unwrap();
         tokio::time::sleep(Duration::from_millis(50)).await;
         assert!(core.voice_speak_stop());
         out.end(2, true);
@@ -1768,7 +1961,7 @@ mod tests {
         );
         assert!(s.options.iter().all(|o| o.model != "gemini-3.8-flash-tts"));
         assert_eq!(
-            core.voice_speak("Salom", false, sink.clone())
+            core.voice_speak("Salom", false, false, sink.clone())
                 .await
                 .unwrap_err()
                 .code(),
@@ -1790,7 +1983,7 @@ mod tests {
         }))
         .unwrap();
         assert_eq!(
-            core.voice_speak("Salom", true, sink.clone())
+            core.voice_speak("Salom", true, false, sink.clone())
                 .await
                 .unwrap_err()
                 .code(),
@@ -1799,7 +1992,7 @@ mod tests {
         assert!(fake.spoken.lock().unwrap().is_empty());
 
         let r = core
-            .voice_speak("**Salom**, men Hamza.", false, sink)
+            .voice_speak("**Salom**, men Hamza.", false, false, sink)
             .await
             .unwrap();
         assert_eq!(r.audio_ms, 500);
@@ -1808,6 +2001,8 @@ mod tests {
             ["Salom, men Hamza."]
         );
         assert_eq!(out.played.lock().unwrap().as_slice(), [(12_000, 24_000)]);
+        // The end of the reading is reported by its continuation task.
+        tokio::time::sleep(Duration::from_millis(50)).await;
         let ev = events.lock().unwrap();
         assert!(matches!(ev[0], SpeechEventView::Level { level, .. } if level == 0.6));
         assert_eq!(ev[1], SpeechEventView::Finished { interrupted: false });

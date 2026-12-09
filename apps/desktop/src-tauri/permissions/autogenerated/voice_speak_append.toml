@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-voice-speak-append"
+description = "Enables the voice_speak_append command without any pre-configured scope."
+commands.allow = ["voice_speak_append"]
+
+[[permission]]
+identifier = "deny-voice-speak-append"
+description = "Denies the voice_speak_append command without any pre-configured scope."
+commands.deny = ["voice_speak_append"]

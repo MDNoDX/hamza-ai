@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { errorCode } from "../core";
 import { ipc, type SpeechEventView } from "../ipc";
 import { orbAudio, SILENT } from "../orb/orbState";
+import { nextChunk } from "./streamRead";
 import { voiceTrace } from "./trace";
 
 /**
@@ -20,6 +21,21 @@ export interface Speech {
   stop: () => Promise<void>;
   autoRead: boolean;
   setAutoRead: (v: boolean) => void;
+  /**
+   * Follow a reply as it streams: start reading at the first sentences, append the rest as it
+   * arrives. `phase` "complete" sends the rest (or reads the whole reply if nothing started);
+   * "ended" (error / cancel) stops taking text.
+   */
+  follow: (messageId: string, text: string, localOnly: boolean, phase: "streaming" | "complete" | "ended") => void;
+}
+
+interface Follow {
+  messageId: string;
+  sent: number;
+  started: boolean;
+  closed: boolean;
+  /** Reading generation when it started; a stop or another reading ends the follow. */
+  gen: number;
 }
 
 const SpeechContext = createContext<Speech | null>(null);
@@ -57,12 +73,14 @@ export function SpeechProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const speak = useCallback(
-    async (messageId: string, text: string, localOnly: boolean) => {
+    async (messageId: string, text: string, localOnly: boolean, open = false) => {
       const gen = ++generation.current;
       setStatus({ kind: "preparing", messageId });
       voiceTrace.ttsRequested();
       try {
-        const r = await ipc.voiceSpeak(text, localOnly, (e) => onEvent(gen, e));
+        const r = open
+          ? await ipc.voiceSpeak(text, localOnly, (e) => onEvent(gen, e), true)
+          : await ipc.voiceSpeak(text, localOnly, (e) => onEvent(gen, e));
         voiceTrace.ttsReady(r.ttsMs);
         // Playback may already have ended (very short audio); only move forward from "preparing".
         if (gen === generation.current) setStatus((s) => (s.kind === "preparing" ? { kind: "playing", messageId } : s));
@@ -72,6 +90,44 @@ export function SpeechProvider({ children }: { children: ReactNode }) {
       }
     },
     [onEvent],
+  );
+
+  const followed = useRef<Follow | null>(null);
+  const follow = useCallback(
+    (messageId: string, text: string, localOnly: boolean, phase: "streaming" | "complete" | "ended") => {
+      let f = followed.current;
+      if (!f || f.messageId !== messageId) {
+        f = { messageId, sent: 0, started: false, closed: false, gen: -1 };
+        followed.current = f;
+      }
+      if (f.closed) return;
+      if (f.started && f.gen !== generation.current) {
+        f.closed = true; // stopped or replaced by the user
+        return;
+      }
+      if (phase === "ended") {
+        f.closed = true;
+        if (f.started) void ipc.voiceSpeakAppend("", true).catch(() => undefined);
+        return;
+      }
+      if (phase === "complete") {
+        f.closed = true;
+        if (!f.started) void speak(messageId, text, localOnly);
+        else void ipc.voiceSpeakAppend(text.slice(f.sent), true).catch(() => undefined);
+        return;
+      }
+      const step = nextChunk(text, f.sent, f.started);
+      if (step.kind === "wait") return;
+      f.sent = step.sent;
+      if (step.kind === "start") {
+        f.started = true;
+        f.gen = generation.current + 1; // the generation `speak` is about to take
+        void speak(messageId, step.text, localOnly, true);
+      } else {
+        void ipc.voiceSpeakAppend(step.text, false).catch(() => undefined);
+      }
+    },
+    [speak],
   );
 
   const stop = useCallback(async () => {
@@ -94,7 +150,9 @@ export function SpeechProvider({ children }: { children: ReactNode }) {
   );
 
   return (
-    <SpeechContext.Provider value={{ status, speak, stop, autoRead, setAutoRead }}>{children}</SpeechContext.Provider>
+    <SpeechContext.Provider value={{ status, speak, stop, autoRead, setAutoRead, follow }}>
+      {children}
+    </SpeechContext.Provider>
   );
 }
 

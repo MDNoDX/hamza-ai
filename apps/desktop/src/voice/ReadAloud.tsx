@@ -26,15 +26,22 @@ export function ReadAloud({ ask, localOnly }: { ask: AskState; localOnly: boolea
   const last = messages[messages.length - 1];
   const readable = runId === null && last?.role === "assistant" && last.status === "complete" && last.text.trim() !== "";
 
-  // Auto-read: when a run has just finished with a complete answer.
-  const { autoRead, speak } = speech;
+  // Auto-read: start at the first sentences while the reply streams, finish when it completes.
+  const { autoRead, follow } = speech;
+  const streaming = runId !== null && last?.role === "assistant" && last.status === "streaming";
+  useEffect(() => {
+    if (configured && autoRead && streaming && last) follow(last.id, last.text, localOnly, "streaming");
+  }, [configured, autoRead, streaming, last, follow, localOnly]);
   useEffect(() => {
     const finished = previousRun.current !== null && runId === null;
     previousRun.current = runId;
     if (!finished) return;
-    if (configured && autoRead && readable && last) void speak(last.id, last.text, localOnly);
-    else voiceTrace.replyNotSpoken();
-  }, [runId, configured, autoRead, readable, last, speak, localOnly]);
+    if (configured && autoRead && readable && last) follow(last.id, last.text, localOnly, "complete");
+    else {
+      if (last?.role === "assistant") follow(last.id, last.text, localOnly, "ended");
+      voiceTrace.replyNotSpoken();
+    }
+  }, [runId, configured, autoRead, readable, last, follow, localOnly]);
 
   if (!configured) return null;
   const busy = speech.status.kind === "preparing" || speech.status.kind === "playing";

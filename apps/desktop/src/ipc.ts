@@ -107,10 +107,16 @@ function micStart(onEvent: (event: MicEventView) => void): Promise<MicInfoView> 
 }
 
 /** Read text aloud with the chosen model; playback events arrive on `onEvent`. */
-function voiceSpeak(text: string, localOnly: boolean, onEvent: (event: SpeechEventView) => void): Promise<SpeakView> {
+/** Read `text` aloud. With `open`, more text follows through `voiceSpeakAppend` (a streaming reply). */
+function voiceSpeak(
+  text: string,
+  localOnly: boolean,
+  onEvent: (event: SpeechEventView) => void,
+  open = false,
+): Promise<SpeakView> {
   const channel = new Channel<SpeechEventView>();
   channel.onmessage = onEvent;
-  return call<SpeakView>("voice_speak", { text, localOnly, onEvent: channel });
+  return call<SpeakView>("voice_speak", { text, localOnly, open, onEvent: channel });
 }
 
 function voiceListenStart(localOnly: boolean, onEvent: (event: ListenEventView) => void): Promise<null> {
@@ -150,6 +156,8 @@ export const ipc = {
   voiceSetTts: (choice: VoiceChoiceView | null) => call<VoiceSettingsView>("voice_set_tts", { choice }),
   voiceSpeak,
   voiceSpeakStop: () => call<boolean>("voice_speak_stop"),
+  /** More text for the open reading; `close` when the reply is complete. `false`: nothing open. */
+  voiceSpeakAppend: (text: string, close: boolean) => call<boolean>("voice_speak_append", { text, close }),
   /** One live reading of CPU, memory, disk and battery (read-only). */
   systemMetrics: () => call<MacMetricsView>("system_metrics"),
   /** Hands-free: the end of each spoken turn is detected on the Mac; its text arrives as an event. */

@@ -256,3 +256,15 @@
 - Gates: 372 Rust + 114 web tests, clippy, typecheck, cargo-deny, license scan.
 - Not tested: real Keychain migration on the owner's Mac (needs one "Always Allow" after this
   build), real 402/403 answers from Together / xAI.
+
+## 2026-12-09 — Read aloud while the reply streams; new-key button
+- Core: every reading now has a `ReadQueue`; `voice_speak(open: true)` keeps it open and
+  `voice_speak_append(text, close)` adds sentence parts while the reply streams. The queue is
+  created before the first part is generated (text appended meanwhile is kept), is closed by
+  stop / a new reading / 60 s without text, and `Finished` is sent once after the last part.
+- UI: `voice/streamRead.ts` cuts the streamed text at sentence ends (never inside a code
+  block); auto-read starts once ≥ 40 characters of whole sentences exist, appends each new
+  sentence, and closes the reading when the run completes (or ends on error/cancel).
+- Key failure notices in Ask show "Yangi kalit olish" (opens the official key page).
+- Gates: 373 Rust + 119 web tests, clippy, typecheck.
+- Not tested: real TTS timing on a real speaker (gap between streamed parts).

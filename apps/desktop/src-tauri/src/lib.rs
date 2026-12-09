@@ -95,13 +95,22 @@ async fn voice_speak(
     core: State<'_, AppCore>,
     text: String,
     local_only: bool,
+    open: Option<bool>,
     on_event: Channel<SpeechEventView>,
 ) -> IpcResult<SpeakView> {
     let core = core.inner().clone();
     let sink: SpeechSink = Arc::new(move |event| {
         let _ = on_event.send(event);
     });
-    ipc(core.voice_speak(&text, local_only, sink).await)
+    ipc(core
+        .voice_speak(&text, local_only, open.unwrap_or(false), sink)
+        .await)
+}
+
+/// More text for an open reading (a reply still streaming); `false` if none is open.
+#[tauri::command]
+fn voice_speak_append(core: State<'_, AppCore>, text: String, close: bool) -> bool {
+    core.voice_speak_append(&text, close)
 }
 
 #[tauri::command]
@@ -349,6 +358,7 @@ pub fn run() -> tauri::Result<()> {
             voice_set_tts,
             voice_speak,
             voice_speak_stop,
+            voice_speak_append,
             system_metrics,
             voice_listen_start,
             voice_listen_stop,
