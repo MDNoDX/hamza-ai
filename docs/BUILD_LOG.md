@@ -234,3 +234,6 @@
   `tts_ms`/`audio_ms` now describe the first part (time to first audio).
 - Tests: Rust 367 (parts split, part-by-part playback, stop between parts, exact-text card),
   vitest 114, clippy. Not tested: real speaker timing gaps between parts, real TTS latency.
+- Talk (push-to-talk) while hands-free is on: `voice_ptt_start` holds a listener-pause token
+  until `voice_ptt_stop`/`mic_stop`, so the same words are not a second hands-free turn. Tested
+  in the core hands-free loop (no turn while Talk records; pause released after).

@@ -77,6 +77,9 @@ pub(crate) struct VoiceState {
     listen_pause: Arc<ListenPause>,
     /// Changes on every stop and new reading, so parts of an old reading are not played.
     speak_gen: AtomicU64,
+    /// Held while push-to-talk records, so a hands-free listener does not make a second turn
+    /// of the same words.
+    ptt_pause: Mutex<Option<u64>>,
     detector: Mutex<DetectorFactory>,
 }
 
@@ -90,6 +93,7 @@ impl Default for VoiceState {
             listener: Mutex::new(None),
             listen_pause: Arc::new(ListenPause::default()),
             speak_gen: AtomicU64::new(0),
+            ptt_pause: Mutex::new(None),
             detector: Mutex::new(Arc::new(|| {
                 SileroVad::new()
                     .map(|v| Box::new(v) as Box<dyn SpeechDetector>)
@@ -451,6 +455,7 @@ impl AppCore {
     /// Close the microphone. Returns whether it was open.
     pub fn mic_stop(&self) -> bool {
         self.voice_listen_stop();
+        self.release_ptt_pause();
         let running = match self.voice_mic() {
             Ok(mut m) => m.take(),
             Err(_) => None,
@@ -889,19 +894,32 @@ impl AppCore {
     }
 
     pub fn voice_ptt_start(&self) -> Result<(), CoreError> {
-        let mic = self.voice_mic()?;
-        match mic.as_ref() {
-            Some(r) if !r.ended.load(Ordering::SeqCst) => {
-                r.session.begin_utterance();
-                Ok(())
+        {
+            let mic = self.voice_mic()?;
+            match mic.as_ref() {
+                Some(r) if !r.ended.load(Ordering::SeqCst) => r.session.begin_utterance(),
+                _ => return Err(CoreError::coded("mic_off", "the microphone is off")),
             }
-            _ => Err(CoreError::coded("mic_off", "the microphone is off")),
+        }
+        // Hands-free stays on but ignores the audio this push-to-talk records.
+        if let Ok(mut held) = self.voice.ptt_pause.lock()
+            && held.is_none()
+        {
+            *held = Some(self.voice.listen_pause.hold());
+        }
+        Ok(())
+    }
+
+    fn release_ptt_pause(&self) {
+        if let Some(token) = self.voice.ptt_pause.lock().ok().and_then(|mut h| h.take()) {
+            self.voice.listen_pause.release(token);
         }
     }
 
     /// Push-to-talk released: turn the clip into text with the chosen model. `local_only`
     /// (the Ask privacy switch) refuses cloud speech-to-text.
     pub async fn voice_ptt_stop(&self, local_only: bool) -> Result<TranscriptView, CoreError> {
+        self.release_ptt_pause();
         let clip = {
             let mic = self.voice_mic()?;
             mic.as_ref().and_then(|r| r.session.end_utterance())
@@ -1609,6 +1627,18 @@ mod tests {
         tokio::time::sleep(Duration::from_millis(400)).await;
         assert!(rx.try_recv().is_err());
         core.voice_speak_stop(); // clears the pause
+
+        // Push-to-talk while hands-free is on: the listener ignores that audio (one turn only).
+        core.voice_ptt_start().unwrap();
+        assert!(core.voice.listen_pause.is_paused());
+        tap.write(tone.iter().copied().chain(std::iter::repeat_n(0.0, 16_000)));
+        tokio::time::sleep(Duration::from_millis(400)).await;
+        assert!(
+            rx.try_recv().is_err(),
+            "no hands-free turn while Talk records"
+        );
+        let _ = core.voice_ptt_stop(false).await;
+        assert!(!core.voice.listen_pause.is_paused());
 
         assert!(core.voice_listen_stop());
         assert!(!core.voice_listen_stop());

@@ -64,8 +64,8 @@ core routing (local gets them, cloud withheld + notice, opt-in, off), vitest car
 Done: read-aloud by sentence (first sentence first, next part generated while one plays).
 9. Owner: read a long reply aloud with a real TTS key; listen for gaps between parts and compare
    "first audio" in Settings → latency with the earlier single-request numbers.
-10. Next Phase 5 engineering: start reading while the reply is still streaming, using
-   Talk while hands-free is on (today both can produce a turn). Phase 6: local Uzbek voice worker
+Done: Talk while hands-free is on: the listener ignores audio while Talk records (one turn).
+10. Next Phase 5 engineering: start reading while the reply is still streaming. Phase 6: local Uzbek voice worker
    from `~/ai-voice` (BuzzASR + OmniVoice; needs a smaller STT to co-reside), see DECISIONS P-27.
 
 ## Waiting on the owner
