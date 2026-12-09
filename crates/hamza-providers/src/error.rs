@@ -8,6 +8,8 @@ use thiserror::Error;
 pub enum ProviderErrorKind {
     /// 401/403 or missing key.
     Auth,
+    /// 402: the account has no credit / needs a paid plan.
+    Billing,
     /// 429. `retry_after` from the provider when given.
     RateLimited {
         retry_after: Option<Duration>,
@@ -60,6 +62,7 @@ impl ProviderError {
     pub fn code(&self) -> &'static str {
         match self.kind {
             ProviderErrorKind::Auth => "provider_auth",
+            ProviderErrorKind::Billing => "provider_billing",
             ProviderErrorKind::RateLimited { .. } => "rate_limited",
             ProviderErrorKind::Network => "network",
             ProviderErrorKind::Timeout => "timeout",
@@ -69,6 +72,16 @@ impl ProviderError {
             ProviderErrorKind::Unavailable => "provider_unavailable",
             ProviderErrorKind::BadResponse => "bad_response",
         }
+    }
+
+    /// Whether the key or account of this provider is unusable (rejected key, blocked account,
+    /// no credit). The same request may go to *another* provider (another key), never again to
+    /// this one.
+    pub fn switches_provider(&self) -> bool {
+        matches!(
+            self.kind,
+            ProviderErrorKind::Auth | ProviderErrorKind::Billing
+        )
     }
 
     /// Whether the same request may be retried / sent to a fallback model.

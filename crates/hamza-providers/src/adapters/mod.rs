@@ -203,6 +203,7 @@ pub(crate) fn map_status(
 ) -> ProviderError {
     let kind = match status {
         401 | 403 => ProviderErrorKind::Auth,
+        402 => ProviderErrorKind::Billing,
         404 => ProviderErrorKind::ModelNotFound,
         408 => ProviderErrorKind::Timeout,
         429 => ProviderErrorKind::RateLimited { retry_after },

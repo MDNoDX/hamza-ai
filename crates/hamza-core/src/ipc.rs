@@ -349,6 +349,18 @@ pub struct ProviderView {
     pub budget_state: BudgetStateView,
     /// Usable by the router right now.
     pub usable: bool,
+    /// Skipped for a while because its key was rejected (`provider_auth`) or the account has
+    /// no credit (`provider_billing`). Cleared by saving a new key.
+    pub paused: Option<String>,
+}
+
+/// Router options (Settings → Providers).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct RoutingView {
+    /// Automatic routing uses only free models (local, free tiers, zero price).
+    pub free_only: bool,
 }
 
 /// A persistent permission the user gave (Settings → Permissions).

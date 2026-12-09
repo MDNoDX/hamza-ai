@@ -68,6 +68,12 @@ Done: Talk while hands-free is on: the listener ignores audio while Talk records
 10. Next Phase 5 engineering: start reading while the reply is still streaming. Phase 6: local Uzbek voice worker
    from `~/ai-voice` (BuzzASR + OmniVoice; needs a smaller STT to co-reside), see DECISIONS P-27.
 
+11. Owner: open the new HAMZA build once and press **Always Allow** on the Keychain prompt (one
+    last time; the build is now signed with a stable local identity). Then check that chats no
+    longer ask. Do not type the login password anywhere else.
+12. Owner: Settings → Providers → "Faqat bepul modellar" is on by default; check which provider
+    serves (the chat shows it) and that a rejected key shows "Vaqtincha chetda".
+
 ## Waiting on the owner
 1. Answer open questions: Apple Developer Program membership; commercial intent; HAMZA's own
    license; which cloud provider keys come first.

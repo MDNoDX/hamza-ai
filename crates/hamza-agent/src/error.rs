@@ -77,6 +77,7 @@ mod tests {
     fn provider_codes_pass_through() {
         let cases = [
             (ProviderErrorKind::Auth, "provider_auth"),
+            (ProviderErrorKind::Billing, "provider_billing"),
             (
                 ProviderErrorKind::RateLimited { retry_after: None },
                 "rate_limited",

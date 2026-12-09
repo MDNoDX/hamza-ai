@@ -101,6 +101,10 @@ pub struct RouteRequest {
     pub user_override: Option<ModelRef>,
     /// Models that must not be used (e.g. failed earlier in this task).
     pub excluded: Vec<ModelRef>,
+    /// Automatic routing uses only models that cost nothing: local models, cloud providers
+    /// with a known free tier, and models priced at zero. A user-pinned model is not affected.
+    #[serde(default)]
+    pub free_only: bool,
 }
 
 impl RouteRequest {
@@ -112,6 +116,7 @@ impl RouteRequest {
             needs_vision: false,
             user_override: None,
             excluded: Vec::new(),
+            free_only: false,
         }
     }
 
@@ -261,9 +266,21 @@ fn check(req: &RouteRequest, avail: &Availability, p: &ProviderEntry, m: &ModelE
     Verdict::Ok
 }
 
+/// Whether using `m` costs nothing: a local model, a zero price, or (no price known) a cloud
+/// provider with a free tier.
+pub fn is_free(p: &ProviderEntry, m: &ModelEntry) -> bool {
+    match m.pricing.as_ref().and_then(|pr| pr.blended()) {
+        Some(b) => b <= 0.0,
+        None => p.locality == Locality::Local || p.free_tier.is_some(),
+    }
+}
+
 /// Cost score 1 (expensive / unknown-ish) ..= 5 (free).
-fn cost_score(m: &ModelEntry) -> f64 {
+fn cost_score(p: &ProviderEntry, m: &ModelEntry) -> f64 {
     match m.pricing.as_ref().and_then(|p| p.blended()) {
+        // No price but a free tier: free within limits, so ahead of unknown-price models and
+        // still behind a truly free local model.
+        None if is_free(p, m) => 4.0,
         None => 2.0, // unknown: prefer models with known prices, but do not exclude
         Some(b) if b <= 0.0 => 5.0,
         Some(b) if b < 0.5 => 4.0,
@@ -317,7 +334,7 @@ fn weights(class: TaskClass) -> Weights {
 fn score(class: TaskClass, p: &ProviderEntry, m: &ModelEntry) -> f64 {
     let w = weights(class);
     let q = f64::from(m.quality_tier.min(w.quality_cap));
-    let mut s = w.quality * q + w.speed * f64::from(m.speed_tier) + w.cost * cost_score(m);
+    let mut s = w.quality * q + w.speed * f64::from(m.speed_tier) + w.cost * cost_score(p, m);
     if p.locality == Locality::Local {
         s += w.local_bonus;
     }
@@ -375,7 +392,11 @@ pub fn route(
     let mut eligible: Vec<(f64, ModelRef)> = Vec::new();
     for (p, m) in registry.all_models() {
         considered += 1;
-        match check(req, avail, p, m) {
+        let verdict = match check(req, avail, p, m) {
+            Verdict::Ok if req.free_only && !is_free(p, m) => Verdict::Excluded,
+            v => v,
+        };
+        match verdict {
             Verdict::Ok => eligible.push((score(req.class, p, m), ModelRef::new(&p.id, &m.id))),
             Verdict::Privacy => r_priv += 1,
             Verdict::Unavailable => r_unav += 1,
@@ -445,6 +466,39 @@ mod tests {
             assert_eq!(json, format!("\"{}\"", c.as_str()));
             assert_eq!(serde_json::from_str::<TaskClass>(&json).unwrap(), c);
         }
+    }
+
+    #[test]
+    fn free_only_routes_to_free_models_and_free_ones_come_first() {
+        let reg = reg();
+        // Cloud only (no local model): every key present.
+        let mut avail = Availability::default();
+        for p in reg.providers() {
+            if p.locality == Locality::Cloud {
+                avail = avail.with_provider(&p.id);
+            }
+        }
+        let mut req = RouteRequest::new(TaskClass::SimpleChat, PrivacyTier::P1UserApprovedCloud);
+        req.free_only = true;
+        let plan = route(&reg, &req, &avail).unwrap();
+        for r in plan.chain() {
+            let p = reg.provider(&r.provider).unwrap();
+            assert!(is_free(p, p.model(&r.model).unwrap()), "{r} is not free");
+        }
+        // Without free_only paid models may follow, but a free one leads simple chat.
+        req.free_only = false;
+        let plan = route(&reg, &req, &avail).unwrap();
+        let p = reg.provider(&plan.primary.provider).unwrap();
+        assert!(is_free(p, p.model(&plan.primary.model).unwrap()));
+        // A pinned paid model is still honoured in free-only mode.
+        req.free_only = true;
+        let paid = reg
+            .all_models()
+            .find(|(p, m)| p.locality == Locality::Cloud && !is_free(p, m) && m.streaming)
+            .map(|(p, m)| ModelRef::new(&p.id, &m.id))
+            .unwrap();
+        req.user_override = Some(paid.clone());
+        assert_eq!(route(&reg, &req, &avail).unwrap().primary, paid);
     }
 
     #[test]

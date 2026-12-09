@@ -179,6 +179,7 @@ async fn http_errors_are_typed_and_never_leak_the_key() {
     let cases: Vec<(u16, Option<&str>, ProviderErrorKind)> = vec![
         (401, None, ProviderErrorKind::Auth),
         (403, None, ProviderErrorKind::Auth),
+        (402, None, ProviderErrorKind::Billing),
         (404, None, ProviderErrorKind::ModelNotFound),
         (400, None, ProviderErrorKind::InvalidRequest),
         (

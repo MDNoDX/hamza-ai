@@ -240,3 +240,19 @@
 - CI flake fix: `listener_thread_reads_the_tap…` timed out on a slow runner. `Tap::write`
   (tests / non-real-time) now waits for the lock instead of dropping the block like the audio
   thread does, and the test waits 400 ms past the echo tail.
+
+## 2026-12-09 — Keychain prompts fixed; free-first routing and key failover
+- Cause of the repeated "HAMZA wants to use … ai.hamza.desktop" prompt: the app was ad-hoc
+  signed, so its designated requirement was a `cdhash` that changed with every build, and every
+  provider key / audit anchor was a separate Keychain item read on every request.
+- `VaultStore` (core): one item `vault:main`, read once per launch, cached; old items migrated
+  on first lookup (verified before the old copy is removed). Test: 50 lookups → no extra reads.
+- `scripts/setup-local-signing.sh` created the "HAMZA Local Signing" identity in the login
+  keychain; `scripts/build-app.sh --install` builds with it. Installed app requirement is now
+  `identifier "ai.hamza.desktop" and certificate leaf = H"b8e1…cfa"` (stable across builds).
+- Router: free tiers rank as cheap; `free_only` option (default on) in Settings → Providers.
+- Fallback: 401/403/402 move to the next provider (another key) instead of stopping; provider
+  paused 30 min with a notice; text-only backup chain when the only tool-capable key fails.
+- Gates: 372 Rust + 114 web tests, clippy, typecheck, cargo-deny, license scan.
+- Not tested: real Keychain migration on the owner's Mac (needs one "Always Allow" after this
+  build), real 402/403 answers from Together / xAI.

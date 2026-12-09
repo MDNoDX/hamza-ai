@@ -6,8 +6,9 @@ use std::sync::Arc;
 use hamza_core::ipc::{
     AppInfo, AuditSummary, CapabilityView, ChatEventView, ChatRunSummary, ChatSendRequest,
     GrantView, IpcError, ListenEventView, MacMetricsView, MemoryOverviewView, MemorySaveRequest,
-    MemoryView, MicEventView, MicInfoView, ProviderTestResult, ProviderView, SpeakView,
-    SpeechEventView, TaskView, TranscriptView, UsageRowView, VoiceChoiceView, VoiceSettingsView,
+    MemoryView, MicEventView, MicInfoView, ProviderTestResult, ProviderView, RoutingView,
+    SpeakView, SpeechEventView, TaskView, TranscriptView, UsageRowView, VoiceChoiceView,
+    VoiceSettingsView,
 };
 use hamza_core::{AppCore, EventSink, ListenSink, MicSink, SpeechSink};
 use tauri::ipc::Channel;
@@ -143,6 +144,18 @@ fn memory_save(core: State<'_, AppCore>, req: MemorySaveRequest) -> IpcResult<Me
 #[tauri::command]
 fn memory_delete(core: State<'_, AppCore>, id: i64) -> IpcResult<()> {
     ipc(core.memory_delete(id))
+}
+
+#[tauri::command]
+fn routing_options(core: State<'_, AppCore>) -> IpcResult<RoutingView> {
+    ipc(core.routing_options())
+}
+
+#[tauri::command]
+fn routing_set_free_only(core: State<'_, AppCore>, on: bool) -> IpcResult<RoutingView> {
+    ipc(core
+        .routing_set_free_only(on)
+        .and_then(|()| core.routing_options()))
 }
 
 #[tauri::command]
@@ -343,6 +356,8 @@ pub fn run() -> tauri::Result<()> {
             memory_save,
             memory_delete,
             memory_set_options,
+            routing_options,
+            routing_set_free_only,
             memory_export
         ])
         .run(tauri::generate_context!())

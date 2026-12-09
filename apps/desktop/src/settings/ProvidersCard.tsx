@@ -1,6 +1,6 @@
 import { Button, Card, EmptyState, Skeleton, StatusBadge, type StatusTone } from "@hamza/ui";
 import { useCallback, useEffect, useId, useState, type FormEvent } from "react";
-import type { ProviderTestResult, ProviderView } from "@hamza/ipc-types";
+import type { ProviderTestResult, ProviderView, RoutingView } from "@hamza/ipc-types";
 import { errorCode } from "../core";
 import { useI18n, type I18n, type MessageKey } from "../i18n";
 import { ipc, isTauri } from "../ipc";
@@ -18,6 +18,7 @@ export function providerStatus(p: ProviderView, i18n: I18n): { tone: StatusTone;
   const { t } = i18n;
   if (!p.enabled) return { tone: "neutral", label: t("providers.state.disabled") };
   if (p.budgetState === "exceeded") return { tone: "blocked", label: t("providers.state.budget") };
+  if (p.paused) return { tone: "blocked", label: t("providers.state.paused") };
   if (p.locality === "local") {
     if (p.reachable !== true) return { tone: "missing", label: t("providers.state.notRunning") };
     return p.usable
@@ -57,6 +58,7 @@ export function ProvidersCard() {
         </EmptyState>
       )}
       {load.kind === "error" && <ErrorLine code={load.code} />}
+      {load.kind === "ready" && <FreeOnlyToggle />}
       {load.kind === "ready" && (
         <ul className="providers" aria-label={t("providers.listLabel")}>
           {load.list.map((p) => (
@@ -65,6 +67,42 @@ export function ProvidersCard() {
         </ul>
       )}
     </Card>
+  );
+}
+
+/** "Free models only" router option, as the core reports it. */
+function FreeOnlyToggle() {
+  const { t } = useI18n();
+  const id = useId();
+  const [routing, setRouting] = useState<RoutingView | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    void ipc
+      .routingOptions()
+      .then(setRouting)
+      .catch((e: unknown) => setError(errorCode(e)));
+  }, []);
+  if (error) return <ErrorLine code={error} />;
+  if (!routing) return null;
+  return (
+    <div className="providers__routing">
+      <label htmlFor={id} className="providers__toggle">
+        <input
+          id={id}
+          type="checkbox"
+          checked={routing.freeOnly}
+          onChange={(e) => {
+            setError(null);
+            void ipc
+              .routingSetFreeOnly(e.target.checked)
+              .then(setRouting)
+              .catch((err: unknown) => setError(errorCode(err)));
+          }}
+        />
+        {t("providers.freeOnly")}
+      </label>
+      <p className="provider__meta">{t("providers.freeOnlyHint")}</p>
+    </div>
   );
 }
 
@@ -114,6 +152,11 @@ function ProviderRow({ provider: p, onChanged }: { provider: ProviderView; onCha
         </div>
       </div>
 
+      {p.paused && (
+        <p className="provider__warn" role="status">
+          {t("providers.pausedHint")}
+        </p>
+      )}
       {p.freeTier && (
         <div className="provider__free">
           <p className="provider__meta">

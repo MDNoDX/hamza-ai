@@ -31,4 +31,9 @@ monthUnknownCostRequests: number, budgetState: BudgetStateView,
 /**
  * Usable by the router right now.
  */
-usable: boolean, };
+usable: boolean, 
+/**
+ * Skipped for a while because its key was rejected (`provider_auth`) or the account has
+ * no credit (`provider_billing`). Cleared by saving a new key.
+ */
+paused: string | null, };

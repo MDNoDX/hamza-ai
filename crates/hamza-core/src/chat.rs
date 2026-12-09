@@ -21,7 +21,8 @@ use tokio::sync::oneshot;
 use crate::host::{CoreHost, PROVIDER_TEST_TIMEOUT, RoutedProvider};
 use crate::ipc::{
     BudgetStateView, ChainView, ChatEventView, ChatRunSummary, ChatSendRequest, FreeTierView,
-    GrantView, ModelView, ProviderTestResult, ProviderView, TaskStepView, TaskView, UsageRowView,
+    GrantView, ModelView, ProviderTestResult, ProviderView, RoutingView, TaskStepView, TaskView,
+    UsageRowView,
 };
 use crate::keychain::{provider_account, validate_api_key};
 use crate::memory::MemoryContext;
@@ -53,7 +54,26 @@ pub(crate) struct ChatState {
     runs: Mutex<HashMap<String, ActiveRun>>,
     /// approval id -> (run id, answer channel)
     approvals: Mutex<HashMap<String, (String, oneshot::Sender<ApprovalDecision>)>>,
+    /// Providers whose key was rejected or whose account has no credit: provider id ->
+    /// (since, error code). The router skips them for [`BENCH_FOR`] or until a new key is saved.
+    benched: Mutex<HashMap<String, (std::time::Instant, String)>>,
 }
+
+/// A routing decision for one chat run.
+struct Routed {
+    plan: RoutePlan,
+    class: TaskClass,
+    /// Whether the run may use tools.
+    tools: bool,
+    /// See [`RoutedProvider::with_backup`].
+    backup: Option<RoutePlan>,
+}
+
+/// How long a provider with a failed key or empty account is skipped.
+pub(crate) const BENCH_FOR: std::time::Duration = std::time::Duration::from_secs(30 * 60);
+
+/// Settings key: automatic routing uses free models only (default on).
+const FREE_ONLY_KEY: &str = "routing.free_only";
 
 impl ChatState {
     pub fn add_approval(
@@ -220,6 +240,75 @@ impl Inner {
         Ok(out)
     }
 
+    /// The provider automatic routing would pick first for a simple chat (tests).
+    #[cfg(test)]
+    pub(crate) fn route_preview(&self) -> Result<String, CoreError> {
+        let settings = self.provider_settings()?;
+        let req = ChatSendRequest {
+            run_id: "preview".into(),
+            conversation_id: "preview".into(),
+            text: "Hi".into(),
+            locale: "uz".into(),
+            local_only: false,
+            model: None,
+        };
+        let skipped = self.benched().into_keys().collect();
+        Ok(self
+            .route_chat(&req, &settings, &skipped)?
+            .plan
+            .primary
+            .provider)
+    }
+
+    /// Skip `provider` for a while after its key or account failed (`code`).
+    pub(crate) fn bench(&self, provider: &str, code: &str) {
+        if let Ok(mut b) = self.chat.benched.lock() {
+            b.insert(
+                provider.to_owned(),
+                (std::time::Instant::now(), code.to_owned()),
+            );
+        }
+    }
+
+    fn unbench(&self, provider: &str) {
+        if let Ok(mut b) = self.chat.benched.lock() {
+            b.remove(provider);
+        }
+    }
+
+    /// Providers skipped right now: id -> error code.
+    pub(crate) fn benched(&self) -> BTreeMap<String, String> {
+        let Ok(mut b) = self.chat.benched.lock() else {
+            return BTreeMap::new();
+        };
+        b.retain(|_, (since, _)| since.elapsed() < BENCH_FOR);
+        b.iter().map(|(k, (_, c))| (k.clone(), c.clone())).collect()
+    }
+
+    /// Whether automatic routing uses free models only (default on).
+    pub(crate) fn free_only(&self) -> Result<bool, CoreError> {
+        let raw = self.db()?.get_setting(FREE_ONLY_KEY)?;
+        Ok(raw.as_deref() != Some("false"))
+    }
+
+    pub fn routing_options(&self) -> Result<RoutingView, CoreError> {
+        Ok(RoutingView {
+            free_only: self.free_only()?,
+        })
+    }
+
+    pub fn routing_set_free_only(&self, on: bool) -> Result<(), CoreError> {
+        self.db()?
+            .set_setting(FREE_ONLY_KEY, if on { "true" } else { "false" })?;
+        let outcome = if on {
+            "free models only"
+        } else {
+            "paid models allowed"
+        };
+        self.audit_settings_change("routing.free_only", "router", outcome);
+        Ok(())
+    }
+
     /// Providers whose monthly budget is used up.
     pub(crate) fn over_budget(&self) -> Result<BTreeSet<String>, CoreError> {
         let settings = self.provider_settings()?;
@@ -236,7 +325,7 @@ impl Inner {
         req: &ChatSendRequest,
         settings: &BTreeMap<String, ProviderSettings>,
         over_budget: &BTreeSet<String>,
-    ) -> Result<(RoutePlan, TaskClass, bool), CoreError> {
+    ) -> Result<Routed, CoreError> {
         let availability = self
             .providers
             .availability(&*self.secrets, settings, over_budget);
@@ -246,6 +335,7 @@ impl Inner {
             (TaskClass::SimpleChat, PrivacyTier::P1UserApprovedCloud)
         };
         let mut rr = RouteRequest::new(class, privacy);
+        rr.free_only = self.free_only()?;
         rr.needs_tools = !self.tools.is_empty();
         rr.user_override = req
             .model
@@ -263,12 +353,32 @@ impl Inner {
                 .ok_or(CoreError::Poisoned)
         };
         match run(&rr)? {
-            Ok(plan) => Ok((plan, class, rr.needs_tools)),
+            Ok(plan) => {
+                // Text-only models to answer with if every tool-capable key fails mid-run.
+                let backup = if rr.needs_tools && rr.user_override.is_none() {
+                    let mut plain = rr.clone();
+                    plain.needs_tools = false;
+                    run(&plain)?.ok()
+                } else {
+                    None
+                };
+                Ok(Routed {
+                    plan,
+                    class,
+                    tools: rr.needs_tools,
+                    backup,
+                })
+            }
             Err(first) if rr.needs_tools => {
                 // No tool-capable model: chat without tools rather than not at all.
                 rr.needs_tools = false;
                 match run(&rr)? {
-                    Ok(plan) => Ok((plan, class, false)),
+                    Ok(plan) => Ok(Routed {
+                        plan,
+                        class,
+                        tools: false,
+                        backup: None,
+                    }),
                     Err(_) => Err(route_error(&first)),
                 }
             }
@@ -326,7 +436,16 @@ impl AppCore {
             .filter(|(_, b)| b.state == BudgetStateView::Exceeded)
             .map(|(id, _)| id.clone())
             .collect();
-        let (plan, class, tools_enabled) = self.route_chat(&req, &settings, &over_budget)?;
+        // A provider whose key just failed is skipped like one over budget (no notice here:
+        // the run that found the failure already said so).
+        let mut skipped = over_budget;
+        skipped.extend(self.benched().into_keys());
+        let Routed {
+            plan,
+            class,
+            tools: tools_enabled,
+            backup,
+        } = self.route_chat(&req, &settings, &skipped)?;
 
         // Register the run (one run per conversation at a time).
         let (control, controller) = RunControl::channel();
@@ -403,10 +522,22 @@ impl AppCore {
             task_id: Some(task_id),
         });
 
-        // Approved memories relevant to this message (only if the route may see them).
-        let memory = self.memory_context(&text, &plan);
+        // Approved memories relevant to this message (only if every model that may serve the
+        // run, backup included, may see them).
+        let reach = RoutePlan {
+            primary: plan.primary.clone(),
+            fallbacks: plan
+                .fallbacks
+                .iter()
+                .chain(backup.iter().flat_map(|b| b.chain()))
+                .cloned()
+                .collect(),
+            reason: String::new(),
+        };
+        let memory = self.memory_context(&text, &reach);
         let model = plan.primary.model.clone();
-        let routed = Arc::new(RoutedProvider::new(plan, self.shared(), sink.clone()));
+        let routed =
+            Arc::new(RoutedProvider::new(plan, self.shared(), sink.clone()).with_backup(backup));
         let host = Arc::new(CoreHost::new(
             self.shared(),
             sink.clone(),
@@ -560,6 +691,7 @@ impl AppCore {
     fn providers_view(&self) -> Result<Vec<ProviderView>, CoreError> {
         let settings = self.provider_settings()?;
         let budgets = self.budgets(&settings)?;
+        let benched = self.benched();
         let entries = self
             .providers
             .with_registry(|r| r.providers().to_vec())
@@ -589,8 +721,13 @@ impl AppCore {
                 } else {
                     !e.requires_key || key_present
                 };
+                let paused = benched.get(&e.id).cloned();
                 ProviderView {
-                    usable: enabled && ready && b.state != BudgetStateView::Exceeded,
+                    usable: enabled
+                        && ready
+                        && paused.is_none()
+                        && b.state != BudgetStateView::Exceeded,
+                    paused,
                     models: e
                         .models
                         .iter()
@@ -651,6 +788,7 @@ impl AppCore {
         }
         let value = validate_api_key(raw_key)?;
         self.secrets.set(&provider_account(id)?, &value)?;
+        self.unbench(id);
         self.audit_settings_change("provider.key_set", id, "api key stored in Keychain");
         Ok(())
     }
@@ -786,6 +924,9 @@ impl AppCore {
         {
             let db = self.db()?;
             providers::set_enabled(db.conn(), id, enabled, hamza_db::now_unix())?;
+        }
+        if enabled {
+            self.unbench(id);
         }
         let outcome = if enabled { "enabled" } else { "disabled" };
         self.audit_settings_change("provider.enabled", id, outcome);
@@ -1375,6 +1516,8 @@ mod tests {
     #[tokio::test]
     async fn an_exhausted_budget_removes_the_provider_from_routing() {
         let fx = fixture();
+        // Paid cloud models are used in this test.
+        fx.core.routing_set_free_only(false).unwrap();
         fx.core.provider_set_key("anthropic", &test_key()).unwrap();
         let cloud = Arc::new(MockProvider::new("anthropic"));
         fx.core.providers.install_test_provider(
@@ -1462,6 +1605,8 @@ mod tests {
                 .unwrap();
         }
         let fx = fixture();
+        // Paid cloud models are used in this test.
+        fx.core.routing_set_free_only(false).unwrap();
         save_in(&fx, MemoryKindView::Preference, "Javoblar qisqa bo'lsin");
         save_in(
             &fx,
@@ -1492,6 +1637,8 @@ mod tests {
 
         // A cloud route (another install with only a cloud model): withheld (P0), user told.
         let fx = fixture();
+        // Paid cloud models are used in this test.
+        fx.core.routing_set_free_only(false).unwrap();
         save_in(&fx, MemoryKindView::Preference, "Javoblar qisqa bo'lsin");
         save_in(
             &fx,
@@ -1633,6 +1780,8 @@ mod tests {
     #[tokio::test]
     async fn the_budget_is_rechecked_before_every_request() {
         let fx = fixture();
+        // Paid cloud models are used in this test.
+        fx.core.routing_set_free_only(false).unwrap();
         fx.core.provider_set_key("anthropic", &test_key()).unwrap();
         let cloud = Arc::new(MockProvider::new("anthropic"));
         fx.core.providers.install_test_provider(
@@ -1674,8 +1823,95 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn free_only_is_the_default_and_a_failed_key_switches_to_the_next_provider() {
+        let fx = fixture();
+        assert!(fx.core.routing_options().unwrap().free_only);
+        // Paid-only cloud key: free-only routing does not use it.
+        fx.core.provider_set_key("anthropic", &test_key()).unwrap();
+        let paid = Arc::new(MockProvider::new("anthropic"));
+        fx.core.providers.install_test_provider(
+            "anthropic",
+            paid.clone() as Arc<dyn Provider>,
+            &[],
+        );
+        let (_e, sink) = collector();
+        let err = fx
+            .core
+            .chat_send(request("run-0", "Hi", false), sink)
+            .await
+            .unwrap_err();
+        assert_eq!(err.code(), "no_eligible_model");
+        assert!(paid.requests().is_empty());
+
+        // Two free-tier keys: the first is out of credit, the second serves.
+        let mut mocks = BTreeMap::new();
+        for id in ["gemini", "openrouter"] {
+            fx.core.provider_set_key(id, &test_key()).unwrap();
+            let m = Arc::new(MockProvider::new(id));
+            fx.core
+                .providers
+                .install_test_provider(id, m.clone() as Arc<dyn Provider>, &[]);
+            mocks.insert(id.to_string(), m);
+        }
+        let first = fx.core.route_preview().unwrap();
+        let other = if first == "gemini" {
+            "openrouter"
+        } else {
+            "gemini"
+        };
+        let (bad, good) = (mocks[&first].clone(), mocks[other].clone());
+        bad.push(hamza_providers::MockTurn::Fail(
+            hamza_providers::ProviderError::new(ProviderErrorKind::Billing, first.clone(), "402"),
+        ));
+        good.push_events(text_turn("free answer"));
+        good.push_events(text_turn("again"));
+        let (events, sink) = collector();
+        let s = fx
+            .core
+            .chat_send(request("run-1", "Hi", false), sink)
+            .await
+            .unwrap();
+        assert_eq!(s.outcome, "ok");
+        let ev = snapshot(&events);
+        assert!(
+            ev.iter()
+                .any(|e| matches!(e, E::Notice { code, provider: Some(p) }
+            if code == "provider_no_credit" && *p == first))
+        );
+        let view = fx.core.providers_view().unwrap();
+        let v = view.iter().find(|p| p.id == first).unwrap();
+        assert_eq!(v.paused.as_deref(), Some("provider_billing"));
+        assert!(!v.usable);
+
+        // The next run does not try the failed provider again.
+        let (_e, sink) = collector();
+        let s = fx
+            .core
+            .chat_send(request("run-2", "Hi", false), sink)
+            .await
+            .unwrap();
+        assert_eq!(s.outcome, "ok");
+        assert_eq!(bad.requests().len(), 1);
+        // A new key clears the pause.
+        fx.core.provider_set_key(&first, &test_key()).unwrap();
+        let view = fx.core.providers_view().unwrap();
+        assert!(
+            view.iter()
+                .find(|p| p.id == first)
+                .unwrap()
+                .paused
+                .is_none()
+        );
+
+        fx.core.routing_set_free_only(false).unwrap();
+        assert!(!fx.core.routing_options().unwrap().free_only);
+    }
+
+    #[tokio::test]
     async fn a_fallback_model_is_announced() {
         let fx = fixture();
+        // Paid cloud models are used in this test.
+        fx.core.routing_set_free_only(false).unwrap();
         let local = with_local(&fx, MockProvider::new(LOCAL));
         local.push(hamza_providers::MockTurn::Fail(
             hamza_providers::ProviderError::new(ProviderErrorKind::Unavailable, LOCAL, "down"),

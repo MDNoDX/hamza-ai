@@ -24,6 +24,7 @@ import type {
   MicEventView,
   MicInfoView,
   ProviderTestResult,
+  RoutingView,
   SpeakView,
   SpeechEventView,
   ProviderView,
@@ -170,6 +171,9 @@ export const ipc = {
     call<null>("provider_set_budget", { providerId, monthlyUsdMicros }),
   providerSetEnabled: (providerId: string, enabled: boolean) =>
     call<null>("provider_set_enabled", { providerId, enabled }),
+  routingOptions: () => call<RoutingView>("routing_options"),
+  /** On: automatic routing uses only free models (local, free tiers). */
+  routingSetFreeOnly: (on: boolean) => call<RoutingView>("routing_set_free_only", { on }),
   usageRecent: (limit: number) => call<UsageRowView[]>("usage_recent", { limit }),
   tasksRecent: (limit: number) => call<TaskView[]>("tasks_recent", { limit }),
 };

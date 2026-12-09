@@ -30,6 +30,7 @@ export type * from "./generated/NetworkNeedView";
 export type * from "./generated/PlanStepEventView";
 export type * from "./generated/ProviderTestResult";
 export type * from "./generated/ProviderView";
+export type * from "./generated/RoutingView";
 export type * from "./generated/RiskLevelView";
 export type * from "./generated/SpeakView";
 export type * from "./generated/SpeechEventView";

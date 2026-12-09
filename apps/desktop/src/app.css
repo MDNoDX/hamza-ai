@@ -1526,3 +1526,16 @@ textarea:focus-visible,
 .memory__error {
   flex-basis: 100%;
 }
+
+.providers__routing {
+  display: grid;
+  gap: var(--hz-space-1);
+  margin-bottom: var(--hz-space-3);
+}
+
+.providers__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--hz-space-2);
+  font-weight: 600;
+}

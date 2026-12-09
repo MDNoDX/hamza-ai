@@ -287,6 +287,169 @@ impl SecretStore for KeychainStore {
     }
 }
 
+/// Account of the single Keychain item that holds every HAMZA secret.
+pub const VAULT_ACCOUNT: &str = "vault:main";
+
+/// All secrets in ONE Keychain item, read once per launch and kept in memory.
+///
+/// Why: every Keychain read or write of an item made by another build of the app makes macOS
+/// ask for the login password. With one item and a memory cache, HAMZA asks at most once per
+/// launch (and never, once "Always Allow" was given to a stably signed build), instead of once
+/// per provider key per request and on every audit record.
+///
+/// Secrets stored by older versions as separate items are moved into the vault the first time
+/// they are looked up (read, written into the vault, verified, then the old item is removed).
+pub struct VaultStore<S: SecretStore> {
+    backend: S,
+    state: Mutex<VaultState>,
+}
+
+#[derive(Default)]
+struct VaultState {
+    /// `None` until the vault item was read.
+    items: Option<HashMap<String, SecretValue>>,
+    /// Accounts already looked up as old separate items in this process.
+    legacy_checked: std::collections::HashSet<String>,
+}
+
+impl<S: SecretStore> fmt::Debug for VaultStore<S> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("VaultStore([redacted])")
+    }
+}
+
+impl<S: SecretStore> VaultStore<S> {
+    pub fn new(backend: S) -> Self {
+        Self {
+            backend,
+            state: Mutex::new(VaultState::default()),
+        }
+    }
+
+    fn decode(raw: &SecretValue) -> Result<HashMap<String, SecretValue>, KeychainError> {
+        let mut map: HashMap<String, String> =
+            serde_json::from_str(raw.expose()).map_err(|_| KeychainError::NotUtf8)?;
+        Ok(map.drain().map(|(k, v)| (k, SecretValue::new(v))).collect())
+    }
+
+    fn encode(items: &HashMap<String, SecretValue>) -> SecretValue {
+        let map: std::collections::BTreeMap<&str, &str> = items
+            .iter()
+            .map(|(k, v)| (k.as_str(), v.expose()))
+            .collect();
+        // Serializing a map of strings cannot fail.
+        SecretValue::new(serde_json::to_string(&map).unwrap_or_default())
+    }
+
+    /// Run `f` on the loaded vault (reading the Keychain item the first time).
+    fn with_items<T>(
+        &self,
+        f: impl FnOnce(&mut VaultState, &S) -> Result<T, KeychainError>,
+    ) -> Result<T, KeychainError> {
+        let mut state = self.state.lock().map_err(|_| KeychainError::Poisoned)?;
+        if state.items.is_none() {
+            let items = match self.backend.get(VAULT_ACCOUNT)? {
+                Some(raw) => Self::decode(&raw)?,
+                None => HashMap::new(),
+            };
+            state.items = Some(items);
+        }
+        f(&mut state, &self.backend)
+    }
+
+    fn save(backend: &S, items: &HashMap<String, SecretValue>) -> Result<(), KeychainError> {
+        if items.is_empty() {
+            backend.delete(VAULT_ACCOUNT)
+        } else {
+            backend.set(VAULT_ACCOUNT, &Self::encode(items))
+        }
+    }
+
+    /// Move an old separate item into the vault, once per account per process.
+    fn migrate(state: &mut VaultState, backend: &S, account: &str) -> Result<(), KeychainError> {
+        if !state.legacy_checked.insert(account.to_owned()) {
+            return Ok(());
+        }
+        let has_it = state
+            .items
+            .as_ref()
+            .is_some_and(|i| i.contains_key(account));
+        // `exists` reads attributes only: no password prompt when there is nothing to move.
+        if has_it || !backend.exists(account)? {
+            return Ok(());
+        }
+        let Some(value) = backend.get(account)? else {
+            return Ok(());
+        };
+        let items = state.items.get_or_insert_with(HashMap::new);
+        items.insert(account.to_owned(), value.clone());
+        Self::save(backend, items)?;
+        // Remove the old copy only after the vault verifiably holds it.
+        let stored = backend
+            .get(VAULT_ACCOUNT)?
+            .map(|raw| Self::decode(&raw))
+            .transpose()?
+            .and_then(|m| m.get(account).map(|v| v.expose() == value.expose()));
+        if stored == Some(true) {
+            backend.delete(account)?;
+        }
+        Ok(())
+    }
+}
+
+impl<S: SecretStore> SecretStore for VaultStore<S> {
+    fn set(&self, account: &str, value: &SecretValue) -> Result<(), KeychainError> {
+        validate_account(account)?;
+        self.with_items(|state, backend| {
+            let items = state.items.get_or_insert_with(HashMap::new);
+            let unchanged = items
+                .get(account)
+                .is_some_and(|v| v.expose() == value.expose());
+            if unchanged {
+                return Ok(());
+            }
+            items.insert(account.to_owned(), value.clone());
+            Self::save(backend, items)?;
+            // A value written now replaces any old separate item (checked once per account).
+            if state.legacy_checked.insert(account.to_owned()) {
+                backend.delete(account)?;
+            }
+            Ok(())
+        })
+    }
+
+    fn get(&self, account: &str) -> Result<Option<SecretValue>, KeychainError> {
+        validate_account(account)?;
+        self.with_items(|state, backend| {
+            Self::migrate(state, backend, account)?;
+            Ok(state.items.as_ref().and_then(|i| i.get(account).cloned()))
+        })
+    }
+
+    fn delete(&self, account: &str) -> Result<(), KeychainError> {
+        validate_account(account)?;
+        self.with_items(|state, backend| {
+            state.legacy_checked.insert(account.to_owned());
+            let items = state.items.get_or_insert_with(HashMap::new);
+            if items.remove(account).is_some() {
+                Self::save(backend, items)?;
+            }
+            backend.delete(account)
+        })
+    }
+
+    fn exists(&self, account: &str) -> Result<bool, KeychainError> {
+        validate_account(account)?;
+        self.with_items(|state, backend| {
+            Self::migrate(state, backend, account)?;
+            Ok(state
+                .items
+                .as_ref()
+                .is_some_and(|i| i.contains_key(account)))
+        })
+    }
+}
+
 /// In-memory secret store for tests (and core unit tests).
 #[derive(Default)]
 pub struct MemorySecretStore {
@@ -511,6 +674,82 @@ mod tests {
         assert!(store.get(account).unwrap().is_none());
         // Deleting again is not an error.
         store.delete(account).unwrap();
+    }
+
+    /// Counts backend calls, to prove the vault reads the Keychain once.
+    #[derive(Default)]
+    struct Counting {
+        inner: MemorySecretStore,
+        gets: std::sync::atomic::AtomicUsize,
+        sets: std::sync::atomic::AtomicUsize,
+    }
+    impl SecretStore for Counting {
+        fn set(&self, a: &str, v: &SecretValue) -> Result<(), KeychainError> {
+            self.sets.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            self.inner.set(a, v)
+        }
+        fn get(&self, a: &str) -> Result<Option<SecretValue>, KeychainError> {
+            self.gets.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            self.inner.get(a)
+        }
+        fn delete(&self, a: &str) -> Result<(), KeychainError> {
+            self.inner.delete(a)
+        }
+        fn exists(&self, a: &str) -> Result<bool, KeychainError> {
+            self.inner.exists(a)
+        }
+    }
+
+    #[test]
+    fn vault_reads_the_keychain_once_and_moves_old_items_into_one() {
+        let backend = Arc::new(Counting::default());
+        // Two keys saved by an older version as separate items.
+        backend
+            .inner
+            .set("provider:gemini", &SecretValue::new(KEY))
+            .unwrap();
+        backend
+            .inner
+            .set("audit:anchor", &SecretValue::new("7:abc"))
+            .unwrap();
+
+        let v = VaultStore::new(backend.clone());
+        assert_eq!(v.get("provider:gemini").unwrap().unwrap().expose(), KEY);
+        assert!(v.exists("audit:anchor").unwrap());
+        assert!(!v.exists("provider:groq").unwrap());
+        // Old items are gone; the vault holds both.
+        assert!(!backend.inner.exists("provider:gemini").unwrap());
+        assert!(!backend.inner.exists("audit:anchor").unwrap());
+        assert!(backend.inner.exists(VAULT_ACCOUNT).unwrap());
+
+        // Many lookups later: no more Keychain reads.
+        let gets = backend.gets.load(std::sync::atomic::Ordering::SeqCst);
+        for _ in 0..50 {
+            assert!(v.exists("provider:gemini").unwrap());
+            v.get("audit:anchor").unwrap();
+            assert!(!v.exists("provider:groq").unwrap());
+        }
+        assert_eq!(backend.gets.load(std::sync::atomic::Ordering::SeqCst), gets);
+
+        // Writes update the one item; an unchanged value is not rewritten.
+        v.set("provider:groq", &SecretValue::new("gsk-0123456789"))
+            .unwrap();
+        let sets = backend.sets.load(std::sync::atomic::Ordering::SeqCst);
+        v.set("provider:groq", &SecretValue::new("gsk-0123456789"))
+            .unwrap();
+        assert_eq!(backend.sets.load(std::sync::atomic::Ordering::SeqCst), sets);
+        v.delete("provider:gemini").unwrap();
+
+        // A new process (new vault over the same Keychain) sees the same state in one read.
+        let v2 = VaultStore::new(backend.clone());
+        assert!(v2.get("provider:gemini").unwrap().is_none());
+        assert_eq!(
+            v2.get("provider:groq").unwrap().unwrap().expose(),
+            "gsk-0123456789"
+        );
+        assert_eq!(v2.get("audit:anchor").unwrap().unwrap().expose(), "7:abc");
+        exercise_store(&v2, "provider:test");
+        assert!(format!("{v2:?}").contains("redacted"));
     }
 
     #[test]

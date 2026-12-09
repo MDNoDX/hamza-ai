@@ -37,6 +37,8 @@ const COMMANDS: &[&str] = &[
     "memory_save",
     "memory_delete",
     "memory_set_options",
+    "routing_options",
+    "routing_set_free_only",
     "memory_export",
 ];
 

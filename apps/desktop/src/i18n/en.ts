@@ -234,6 +234,7 @@ export const en: Messages = {
     export_failed: "The export file was not written. Check that HAMZA may write to Downloads.",
     not_found: "This item no longer exists. The list was refreshed.",
     provider_auth: "The provider rejected the key. Check your API key in Settings and enter it again.",
+    provider_billing: "This provider account has no credit or needs a paid plan. HAMZA moves to another provider.",
     rate_limited: "The provider is temporarily limiting requests. Wait a moment and try again.",
     network: "Could not reach the network. Check your internet connection and try again.",
     timeout: "The reply did not arrive in time. Try again or pick another model.",
@@ -447,6 +448,8 @@ export const en: Messages = {
   },
 
   notices: {
+    provider_key_failed: "{provider}: the key was rejected (or the account is blocked). HAMZA switched to another key; this provider is skipped for 30 minutes.",
+    provider_no_credit: "{provider}: the account has no credit. HAMZA switched to another key; this provider is skipped for 30 minutes.",
     budget_warning: "{provider}: over 80% of the monthly budget is used.",
     budget_exceeded: "{provider}: the monthly budget is used up; this provider is not used.",
     audit_integrity:
@@ -462,7 +465,11 @@ export const en: Messages = {
     unavailableTitle: "Core not connected",
     unavailableBody: "This is only available inside the HAMZA app.",
     listLabel: "Providers",
+    freeOnly: "Free models only",
+    freeOnlyHint: "When on, HAMZA picks only free models by itself: the local model on this Mac and providers with a free tier. It moves past a failing key on its own. A paid model you pick by hand in the chat still works.",
+    pausedHint: "The key was rejected or the account has no credit. Saving a new key uses it again at once.",
     state: {
+      paused: "Paused",
       disabled: "Disabled",
       budget: "Budget used up",
       notRunning: "Not running",

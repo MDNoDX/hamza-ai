@@ -15,25 +15,25 @@ const PROVIDERS = [
     id: "anthropic", displayName: "Anthropic", locality: "cloud", requiresKey: true, keyPresent: false, enabled: true,
     reachable: null, baseUrlVerified: true, custom: false, docsUrl: null, keyUrl: null, freeTier: null,
     models: [{ id: "claude-haiku-5-5", displayName: "Claude Haiku 5.5", toolCalling: true, contextWindow: 200000, inputPrice: 1, outputPrice: 5, installed: false }],
-    monthlyBudgetUsdMicros: 5_000_000, monthSpendUsdMicros: 1234, monthUnknownCostRequests: 2, budgetState: "ok", usable: false,
+    monthlyBudgetUsdMicros: 5_000_000, monthSpendUsdMicros: 1234, monthUnknownCostRequests: 2, budgetState: "ok", usable: false, paused: "provider_auth",
   },
   {
     id: "ollama", displayName: "Ollama", locality: "local", requiresKey: false, keyPresent: false, enabled: true,
     reachable: true, baseUrlVerified: true, custom: false, docsUrl: null, keyUrl: null, freeTier: null,
     models: [{ id: "qwen3:8b", displayName: "Qwen3 8B", toolCalling: true, contextWindow: 40960, inputPrice: null, outputPrice: null, installed: true }],
-    monthlyBudgetUsdMicros: null, monthSpendUsdMicros: 0, monthUnknownCostRequests: 0, budgetState: "none", usable: true,
+    monthlyBudgetUsdMicros: null, monthSpendUsdMicros: 0, monthUnknownCostRequests: 0, budgetState: "none", usable: true, paused: null,
   },
   {
     id: "gemini", displayName: "Google Gemini", locality: "cloud", requiresKey: true, keyPresent: false, enabled: true,
     reachable: null, baseUrlVerified: true, custom: false, docsUrl: null, keyUrl: "https://aistudio.google.com/apikey",
     freeTier: { kind: "rate_limited", cardRequired: null, mayTrainOnData: true, limits: "Free tier on selected models.",
       sourceUrl: "https://aistudio.google.com/docs/pricing", asOf: "2026-12-08" },
-    models: [], monthlyBudgetUsdMicros: null, monthSpendUsdMicros: 0, monthUnknownCostRequests: 0, budgetState: "none", usable: false,
+    models: [], monthlyBudgetUsdMicros: null, monthSpendUsdMicros: 0, monthUnknownCostRequests: 0, budgetState: "none", usable: false, paused: null,
   },
   {
     id: "groq", displayName: "Groq", locality: "cloud", requiresKey: true, keyPresent: true, enabled: true,
     reachable: null, baseUrlVerified: false, custom: true, docsUrl: null, keyUrl: null, freeTier: null, models: [],
-    monthlyBudgetUsdMicros: 1, monthSpendUsdMicros: 5, monthUnknownCostRequests: 0, budgetState: "exceeded", usable: false,
+    monthlyBudgetUsdMicros: 1, monthSpendUsdMicros: 5, monthUnknownCostRequests: 0, budgetState: "exceeded", usable: false, paused: null,
   },
 ];
 const GRANTS = [
@@ -65,6 +65,7 @@ vi.mock("../ipc", () => ({
     capabilities: mocks.capabilities,
     auditSummary: mocks.auditSummary,
     providersList: () => Promise.resolve(PROVIDERS),
+    routingOptions: () => Promise.resolve({ freeOnly: true }),
     usageRecent: () => Promise.resolve(USAGE),
     tasksRecent: () => Promise.resolve(TASKS),
     grantsList: () => Promise.resolve(GRANTS),
@@ -202,7 +203,7 @@ describe("catalog integrity", () => {
 
   it("covers every error code the core can send", () => {
     const codes = [
-      "provider_auth", "rate_limited", "network", "timeout", "cancelled", "invalid_request", "model_not_found",
+      "provider_auth", "provider_billing", "rate_limited", "network", "timeout", "cancelled", "invalid_request", "model_not_found",
       "provider_unavailable", "bad_response", "policy_denied", "approval_denied", "tool_failed", "tool_timeout",
       "invalid_plan", "budget_exceeded", "no_eligible_model", "keychain", "internal", "unknown", "busy",
       "test_unsupported", "open_failed", "mic_unavailable", "mic_denied", "mic_failed", "mic_off", "no_speech", "asr_off", "asr_cloud_blocked", "tts_off", "tts_cloud_blocked", "speaker_unavailable", "speaker_failed", "metrics_unavailable", "vad_failed", "memory_sensitive", "export_failed", "not_found",

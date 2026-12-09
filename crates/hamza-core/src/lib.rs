@@ -34,7 +34,7 @@ use crate::ipc::{
     AppInfo, AuditRecordView, AuditSummary, CapabilityStatusView, CapabilityView, ChainView,
     DependencyView, IpcError, NetworkNeedView, RiskLevelView,
 };
-use crate::keychain::{KeychainStore, SecretAnchorStore, SecretStore};
+use crate::keychain::{KeychainStore, SecretAnchorStore, SecretStore, VaultStore};
 use crate::providers::{ProviderService, ProviderSettings};
 pub use crate::voice::{DetectorFactory, ListenSink, MicSink, SpeechSink};
 
@@ -153,7 +153,11 @@ impl AppCore {
     /// Open HAMZA's state in `data_dir` (created with mode 0700 if missing), using the macOS
     /// login Keychain for secrets and the audit anchor, and record the start in the audit log.
     pub fn open(data_dir: &Path, home: &Path) -> Result<Self, CoreError> {
-        Self::open_with(data_dir, home, Arc::new(KeychainStore::hamza()))
+        Self::open_with(
+            data_dir,
+            home,
+            Arc::new(VaultStore::new(KeychainStore::hamza())),
+        )
     }
 
     /// Like [`AppCore::open`] with an explicit secret store (tests use `MemorySecretStore`).

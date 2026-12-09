@@ -265,6 +265,7 @@ export const uz = {
     export_failed: "Eksport fayli yozilmadi. «Yuklanmalar» papkasiga yozish ruxsatini tekshiring.",
     not_found: "Bu yozuv endi mavjud emas. Roʻyxat yangilandi.",
     provider_auth: "Provayder kalitni qabul qilmadi. Sozlamalarda API kalitini tekshirib, qayta kiriting.",
+    provider_billing: "Bu provayder hisobida mablagʻ yoʻq yoki pullik tarif kerak. HAMZA boshqa provayderga oʻtadi.",
     rate_limited: "Provayder soʻrovlarni vaqtincha cheklab qoʻydi. Birozdan soʻng qayta urinib koʻring.",
     network: "Tarmoqqa ulanib boʻlmadi. Internet aloqasini tekshirib, qayta urinib koʻring.",
     timeout: "Javob oʻz vaqtida kelmadi. Qayta urinib koʻring yoki boshqa modelni tanlang.",
@@ -478,6 +479,8 @@ export const uz = {
   },
 
   notices: {
+    provider_key_failed: "{provider}: kalit rad etildi (yoki hisob bloklangan). HAMZA boshqa kalitga oʻtdi; bu provayder 30 daqiqa ishlatilmaydi.",
+    provider_no_credit: "{provider}: hisobda mablagʻ yoʻq. HAMZA boshqa kalitga oʻtdi; bu provayder 30 daqiqa ishlatilmaydi.",
     budget_warning: "{provider}: oylik xarajat chegarasining 80 foizidan koʻpi ishlatildi.",
     budget_exceeded: "{provider}: oylik xarajat chegarasiga yetildi, bu provayder ishlatilmaydi.",
     audit_integrity:
@@ -494,7 +497,11 @@ export const uz = {
     unavailableTitle: "Yadro ulanmagan",
     unavailableBody: "Bu maʼlumot faqat HAMZA ilovasi ichida koʻrinadi.",
     listLabel: "Provayderlar",
+    freeOnly: "Faqat bepul modellar",
+    freeOnlyHint: "Yoqilganda HAMZA oʻzi faqat bepul modellarni tanlaydi: Macʼdagi mahalliy model va bepul tarifli provayderlar. Ishlamagan kalitdan keyingisiga oʻzi oʻtadi. Pullik modelni chatda qoʻlda tanlasangiz, u baribir ishlaydi.",
+    pausedHint: "Kalit rad etilgan yoki hisobda mablagʻ yoʻq. Yangi kalit saqlansa, darhol qayta ishlatiladi.",
     state: {
+      paused: "Vaqtincha chetda",
       disabled: "Oʻchirilgan",
       budget: "Chegara tugadi",
       notRunning: "Ishlamayapti",

@@ -13,7 +13,7 @@ use hamza_audit::{AuditDecision, AuditEntry};
 use hamza_policy::{Grant, GrantOrigin, redact_secrets};
 use hamza_providers::{
     Attempt, ChatRequest, ChatStream, FallbackPolicy, Locality, ModelRef, Provider, ProviderError,
-    ProviderErrorKind, RoutePlan, estimate_cost, run_with_fallback,
+    ProviderErrorKind, RoutePlan, ToolChoice, estimate_cost, run_with_fallback,
 };
 use hamza_tasks::{NewStep, NewTask, TaskErrorInfo, TaskStatus, TaskStore};
 use tokio::sync::oneshot;
@@ -42,6 +42,9 @@ pub(crate) struct Served {
 /// model than the one announced answers.
 pub(crate) struct RoutedProvider {
     plan: RoutePlan,
+    /// Models that can answer without tools, used only when every model of `plan` failed
+    /// because its key or account is unusable (then the turn is answered as plain text).
+    backup: Option<RoutePlan>,
     inner: Arc<Inner>,
     sink: EventSink,
     last: Mutex<Option<Served>>,
@@ -54,11 +57,37 @@ impl RoutedProvider {
         let shown = Mutex::new(plan.primary.clone());
         Self {
             plan,
+            backup: None,
             inner,
             sink,
             last: Mutex::new(None),
             shown,
         }
+    }
+
+    pub fn with_backup(mut self, backup: Option<RoutePlan>) -> Self {
+        self.backup = backup;
+        self
+    }
+
+    /// The backup chain minus models already tried and providers that are paused or over budget.
+    fn usable_backup(&self, tried: &[Attempt]) -> Option<RoutePlan> {
+        let backup = self.backup.as_ref()?;
+        let benched = self.inner.benched();
+        let over = self.inner.over_budget().ok()?;
+        let mut chain = backup.chain().filter(|m| {
+            !benched.contains_key(&m.provider)
+                && !over.contains(&m.provider)
+                && !tried
+                    .iter()
+                    .any(|a| a.provider == m.provider && a.model == m.model)
+        });
+        let primary = chain.next()?.clone();
+        Some(RoutePlan {
+            primary,
+            fallbacks: chain.cloned().collect(),
+            reason: format!("{}; tools dropped after key failures", backup.reason),
+        })
     }
 
     fn take_last(&self) -> Option<Served> {
@@ -100,6 +129,32 @@ impl RoutedProvider {
         })
     }
 
+    /// A provider whose key was rejected or whose account has no credit is skipped for a while
+    /// (the next provider, i.e. another key, serves instead); the user is told once.
+    fn bench_failed_keys(&self, attempts: &[hamza_providers::Attempt]) {
+        for a in attempts {
+            let Some(code) = a.error_code.as_deref() else {
+                continue;
+            };
+            if code != "provider_auth" && code != "provider_billing" {
+                continue;
+            }
+            let already = self.inner.benched().contains_key(&a.provider);
+            self.inner.bench(&a.provider, code);
+            if !already {
+                (self.sink)(ChatEventView::Notice {
+                    code: if code == "provider_auth" {
+                        "provider_key_failed"
+                    } else {
+                        "provider_no_credit"
+                    }
+                    .into(),
+                    provider: Some(a.provider.clone()),
+                });
+            }
+        }
+    }
+
     fn announce(&self, served: &ModelRef) {
         let Ok(mut shown) = self.shown.lock() else {
             return;
@@ -131,7 +186,43 @@ impl Provider for RoutedProvider {
         let plan = self.affordable_plan()?;
         let inner = self.inner.clone();
         let get = move |id: &str| inner.build_provider(id);
-        match run_with_fallback(&plan, get, &req, FallbackPolicy::default()).await {
+        let mut result = run_with_fallback(&plan, &get, &req, FallbackPolicy::default()).await;
+        if let Err(e) = &result {
+            self.bench_failed_keys(&e.attempts);
+            // Every tool-capable key failed: answer this turn as text with another provider.
+            if e.last.switches_provider()
+                && let Some(backup) = self.usable_backup(&e.attempts)
+            {
+                (self.sink)(ChatEventView::Notice {
+                    code: "tools_unavailable".into(),
+                    provider: Some(backup.primary.provider.clone()),
+                });
+                let mut plain = req.clone();
+                plain.tools.clear();
+                plain.tool_choice = ToolChoice::Auto;
+                let (mut attempts, retries) = (e.attempts.clone(), e.retries);
+                result = run_with_fallback(&backup, &get, &plain, FallbackPolicy::default())
+                    .await
+                    .map(|mut o| {
+                        attempts.append(&mut o.attempts);
+                        o.attempts = attempts.clone();
+                        o.retries += retries;
+                        o
+                    })
+                    .map_err(|mut b| {
+                        attempts.append(&mut b.attempts);
+                        b.attempts = attempts.clone();
+                        b.retries += retries;
+                        b
+                    });
+            }
+        }
+        let attempts = match &result {
+            Ok(o) => &o.attempts,
+            Err(e) => &e.attempts,
+        };
+        self.bench_failed_keys(attempts);
+        match result {
             Ok(o) => {
                 self.announce(&o.served_by);
                 self.set_last(Served {

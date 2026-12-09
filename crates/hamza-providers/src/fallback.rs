@@ -3,6 +3,9 @@
 //! produced the stream is handed to the caller as-is: a later error is never "fixed" by
 //! switching models (that would mix two answers).
 //!
+//! A rejected key, blocked account or missing credit (`Auth`, `Billing`) skips the rest of that
+//! provider's models and moves to the next provider, i.e. another key.
+//!
 //! `RateLimited` is retried on the same model with bounded backoff (honouring `retry_after`
 //! when it fits the budget), then the next model is tried. Non-retryable errors (auth, invalid
 //! request, model not found, bad response, cancelled) stop the run.
@@ -79,12 +82,22 @@ where
     let mut attempts = Vec::new();
     let mut retries = 0u32;
     let mut last: Option<ProviderError> = None;
+    // Providers whose key or account failed in this run.
+    let mut dead: Vec<String> = Vec::new();
 
     for target in plan.chain() {
+        if dead.contains(&target.provider) {
+            continue;
+        }
         let provider = match get_provider(&target.provider) {
             Ok(p) => p,
             Err(e) => {
                 attempts.push(attempt(target, Some(&e)));
+                if e.switches_provider() {
+                    dead.push(target.provider.clone());
+                    last = Some(e);
+                    continue;
+                }
                 let stop = !e.is_retryable();
                 last = Some(e);
                 if stop {
@@ -117,6 +130,11 @@ where
                         retries += 1;
                         tokio::time::sleep(wait).await;
                         continue;
+                    }
+                    if e.switches_provider() {
+                        dead.push(target.provider.clone());
+                        last = Some(e);
+                        break; // next provider
                     }
                     if !e.is_retryable() {
                         return Err(FallbackError {
@@ -339,7 +357,6 @@ mod tests {
     #[tokio::test]
     async fn non_retryable_stops_immediately() {
         for kind in [
-            ProviderErrorKind::Auth,
             ProviderErrorKind::InvalidRequest,
             ProviderErrorKind::Cancelled,
         ] {
@@ -360,6 +377,34 @@ mod tests {
             assert_eq!(e.last.kind, kind);
             assert_eq!(e.attempts.len(), 1);
             assert!(b.requests().is_empty());
+        }
+    }
+
+    #[tokio::test]
+    async fn a_rejected_key_or_empty_account_moves_to_another_provider() {
+        for kind in [ProviderErrorKind::Auth, ProviderErrorKind::Billing] {
+            let a = Arc::new(MockProvider::new("a"));
+            a.push(MockTurn::Fail(err(kind.clone(), "a")));
+            a.push_events(ok_turn("never: same dead key"));
+            let b = Arc::new(MockProvider::new("b"));
+            b.push_events(ok_turn("hi"));
+            let map = providers(vec![a.clone(), b.clone()]);
+            let out = run_with_fallback(
+                &plan(&[("a", "m1"), ("a", "m2"), ("b", "m")]),
+                getter(&map),
+                &template(),
+                FallbackPolicy::default(),
+            )
+            .await
+            .ok()
+            .unwrap();
+            assert_eq!(out.served_by.provider, "b");
+            assert_eq!(out.attempts.len(), 2, "a's second model is skipped");
+            assert_eq!(a.requests().len(), 1);
+            assert_eq!(
+                out.attempts[0].error_code.as_deref(),
+                Some(ProviderError::new(kind, "a", "").code())
+            );
         }
     }
 

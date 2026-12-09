@@ -34,7 +34,7 @@ pub use registry::{
 };
 pub use router::{
     Availability, ModelRef, OverrideRejection, RouteError, RoutePlan, RouteRequest, TaskClass,
-    route,
+    is_free, route,
 };
 pub use types::{
     ApiKey, ChatEvent, ChatRequest, ChatStream, ContentPart, Message, PrivacyTier, ReasoningMode,
