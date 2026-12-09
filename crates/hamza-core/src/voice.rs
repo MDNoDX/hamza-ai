@@ -43,6 +43,9 @@ pub type DetectorFactory = Arc<dyn Fn() -> Result<Box<dyn SpeechDetector>, Strin
 const TTS_SETTING: &str = "voice.tts";
 const TTS_CAPABILITY: &str = "voice.tts";
 const TTS_TIMEOUT: Duration = Duration::from_secs(60);
+/// Models on this Mac load from disk on first use and, on 16 GB, one at a time: measured cold
+/// loads of the `~/ai-voice` models reach 47–130 s under memory pressure (PHASE5 results).
+const LOCAL_VOICE_TIMEOUT: Duration = Duration::from_secs(180);
 /// Read-aloud limit per reply (characters after cleanup); longer replies are cut at a sentence.
 const MAX_SPEAK_CHARS: usize = 1500;
 /// Longest generated audio played (1500 chars is ~2 minutes of speech).
@@ -566,6 +569,15 @@ impl AppCore {
             .map_err(|_| CoreError::coded("internal", "voice state poisoned"))
     }
 
+    /// Time limit for one voice request: longer for models on this Mac (cold loads).
+    fn voice_timeout(&self, provider: &str, cloud: Duration) -> Duration {
+        let local = self
+            .providers
+            .entry(provider)
+            .is_some_and(|e| e.locality == Locality::Local);
+        if local { LOCAL_VOICE_TIMEOUT } else { cloud }
+    }
+
     fn voice_models(&self, pick: impl Fn(&ModelEntry) -> bool) -> Vec<VoiceModelView> {
         self.providers
             .with_registry(|r| {
@@ -799,8 +811,9 @@ impl AppCore {
         text: &str,
     ) -> Result<(Vec<f32>, u32), CoreError> {
         let started = Instant::now();
+        let limit = self.voice_timeout(&choice.provider, TTS_TIMEOUT);
         let result = tokio::time::timeout(
-            TTS_TIMEOUT,
+            limit,
             provider.synthesize(SpeechRequest {
                 model: choice.model.clone(),
                 text: text.to_owned(),
@@ -1073,8 +1086,9 @@ impl AppCore {
         let truncated = clip.truncated;
         drop(clip);
         let started = Instant::now();
+        let limit = self.voice_timeout(&choice.provider, ASR_TIMEOUT);
         let result = tokio::time::timeout(
-            ASR_TIMEOUT,
+            limit,
             provider.transcribe(TranscribeRequest {
                 model: choice.model.clone(),
                 wav,
@@ -1517,6 +1531,28 @@ mod tests {
         pause().await;
         assert_eq!(out.count(), 4);
         assert!(!core.voice.listen_pause.is_paused());
+    }
+
+    #[test]
+    fn models_on_this_mac_get_time_to_load() {
+        let (_dir, core) = open_core();
+        assert_eq!(
+            core.voice_timeout("ai-voice", TTS_TIMEOUT),
+            LOCAL_VOICE_TIMEOUT
+        );
+        assert_eq!(core.voice_timeout("gemini", ASR_TIMEOUT), ASR_TIMEOUT);
+        // The local voice models are offered for both directions.
+        let v = core.voice_settings().unwrap();
+        assert!(
+            v.options
+                .iter()
+                .any(|o| o.model == "buzzasr-uzbek" && !o.cloud)
+        );
+        assert!(
+            v.tts_options
+                .iter()
+                .any(|o| o.model == "omnivoice" && !o.cloud)
+        );
     }
 
     #[test]
