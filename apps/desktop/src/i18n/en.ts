@@ -234,6 +234,7 @@ export const en: Messages = {
     export_failed: "The export file was not written. Check that HAMZA may write to Downloads.",
     not_found: "This item no longer exists. The list was refreshed.",
     provider_auth: "The provider rejected the key. Check your API key in Settings and enter it again.",
+    not_bundled: "This works only for the installed HAMZA.app (in Applications), not for a development build.",
     provider_billing: "This provider account has no credit or needs a paid plan. HAMZA moves to another provider.",
     rate_limited: "The provider is temporarily limiting requests. Wait a moment and try again.",
     network: "Could not reach the network. Check your internet connection and try again.",
@@ -458,6 +459,20 @@ export const en: Messages = {
       "The audit log failed its check: for safety, no tool is allowed. See the Activity page.",
     tools_unavailable: "The chosen model cannot use tools, so HAMZA answers with text only.",
     memory_local_only: "Memory was not given to this chat: it goes only to models on this Mac. You can change this in Settings → Memory.",
+  },
+
+  shell: {
+    title: "Background mode",
+    description: "When the window closes, HAMZA stays in the menu bar and, if you want, starts by itself when the Mac starts.",
+    background: "Stay in the menu bar when the window closes",
+    backgroundHint: "When off, closing the window stops voice and the microphone. To quit completely: menu bar icon → “Quit completely”.",
+    login: "Start HAMZA when the Mac starts",
+    loginHint: "Adds a login item for your user only (~/Library/LaunchAgents). HAMZA opens in the menu bar, without a window.",
+    tray: {
+      open: "Open HAMZA",
+      stopVoice: "Stop voice and microphone",
+      quit: "Quit completely",
+    },
   },
 
   providers: {

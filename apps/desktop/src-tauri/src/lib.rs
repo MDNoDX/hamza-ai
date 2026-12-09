@@ -3,12 +3,14 @@
 
 use std::sync::Arc;
 
+mod shell;
+
 use hamza_core::ipc::{
     AppInfo, AuditSummary, CapabilityView, ChatEventView, ChatRunSummary, ChatSendRequest,
     GrantView, IpcError, ListenEventView, MacMetricsView, MemoryOverviewView, MemorySaveRequest,
     MemoryView, MicEventView, MicInfoView, ProviderTestResult, ProviderView, RoutingView,
-    SpeakView, SpeechEventView, TaskView, TranscriptView, UsageRowView, VoiceChoiceView,
-    VoiceSettingsView,
+    ShellView, SpeakView, SpeechEventView, TaskView, TranscriptView, TrayLabels, UsageRowView,
+    VoiceChoiceView, VoiceSettingsView,
 };
 use hamza_core::{AppCore, EventSink, ListenSink, MicSink, SpeechSink};
 use tauri::ipc::Channel;
@@ -153,6 +155,35 @@ fn memory_save(core: State<'_, AppCore>, req: MemorySaveRequest) -> IpcResult<Me
 #[tauri::command]
 fn memory_delete(core: State<'_, AppCore>, id: i64) -> IpcResult<()> {
     ipc(core.memory_delete(id))
+}
+
+#[tauri::command]
+fn shell_options(core: State<'_, AppCore>) -> IpcResult<ShellView> {
+    ipc(core.shell_options())
+}
+
+#[tauri::command]
+fn shell_set_background(core: State<'_, AppCore>, on: bool) -> IpcResult<ShellView> {
+    ipc(core.shell_set_background(on))
+}
+
+/// Registers this installed app (never a development build) as a login item.
+#[tauri::command]
+fn shell_set_launch_at_login(core: State<'_, AppCore>, on: bool) -> IpcResult<ShellView> {
+    let exe = std::env::current_exe().map_err(|e| IpcError {
+        code: "internal".into(),
+        message: e.to_string(),
+    })?;
+    ipc(core.shell_set_launch_at_login(on, &exe))
+}
+
+/// Creates or relabels the menu bar icon (labels in the UI language).
+#[tauri::command]
+fn shell_set_tray(app: tauri::AppHandle, labels: TrayLabels) -> IpcResult<()> {
+    shell::set_tray(&app, &labels).map_err(|e| IpcError {
+        code: "internal".into(),
+        message: e.to_string(),
+    })
 }
 
 #[tauri::command]
@@ -322,11 +353,41 @@ fn tasks_recent(core: State<'_, AppCore>, limit: u32) -> IpcResult<Vec<TaskView>
 
 pub fn run() -> tauri::Result<()> {
     tauri::Builder::default()
+        .manage(shell::Tray::default())
         .setup(|app| {
             let paths = app.path();
             let core = AppCore::open(&paths.app_data_dir()?, &paths.home_dir()?)?;
             app.manage(core);
+            // Started by the login item: stay in the menu bar until opened.
+            if std::env::args().any(|a| a == hamza_core::shell::BACKGROUND_ARG) {
+                shell::hide_main(app.handle());
+            }
             Ok(())
+        })
+        .on_window_event(|window, event| {
+            // Closing the window keeps HAMZA in the menu bar when background mode is on.
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event
+                && window.label() == "main"
+            {
+                let app = window.app_handle();
+                let background = app
+                    .state::<AppCore>()
+                    .shell_options()
+                    .map(|o| o.background)
+                    .unwrap_or(false);
+                let has_tray = app
+                    .state::<shell::Tray>()
+                    .0
+                    .lock()
+                    .map(|t| t.is_some())
+                    .unwrap_or(false);
+                if background && has_tray {
+                    api.prevent_close();
+                    shell::hide_main(app);
+                } else {
+                    shell::stop_voice(&app.state::<AppCore>());
+                }
+            }
         })
         .invoke_handler(tauri::generate_handler![
             app_info,
@@ -368,7 +429,21 @@ pub fn run() -> tauri::Result<()> {
             memory_set_options,
             routing_options,
             routing_set_free_only,
+            shell_options,
+            shell_set_background,
+            shell_set_launch_at_login,
+            shell_set_tray,
             memory_export
         ])
-        .run(tauri::generate_context!())
+        .build(tauri::generate_context!())?
+        .run(|app, event| {
+            // Dock icon clicked while the window is hidden.
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen { .. } = event {
+                shell::show_main(app);
+            }
+            #[cfg(not(target_os = "macos"))]
+            let _ = (app, event);
+        });
+    Ok(())
 }

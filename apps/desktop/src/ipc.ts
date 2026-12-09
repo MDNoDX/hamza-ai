@@ -25,6 +25,8 @@ import type {
   MicInfoView,
   ProviderTestResult,
   RoutingView,
+  ShellView,
+  TrayLabels,
   SpeakView,
   SpeechEventView,
   ProviderView,
@@ -180,6 +182,13 @@ export const ipc = {
   providerSetEnabled: (providerId: string, enabled: boolean) =>
     call<null>("provider_set_enabled", { providerId, enabled }),
   routingOptions: () => call<RoutingView>("routing_options"),
+  shellOptions: () => call<ShellView>("shell_options"),
+  /** On: closing the window keeps HAMZA in the menu bar. */
+  shellSetBackground: (on: boolean) => call<ShellView>("shell_set_background", { on }),
+  /** On: a per-user login item starts HAMZA hidden at login (installed app only). */
+  shellSetLaunchAtLogin: (on: boolean) => call<ShellView>("shell_set_launch_at_login", { on }),
+  /** Creates or relabels the menu bar icon. */
+  shellSetTray: (labels: TrayLabels) => call<null>("shell_set_tray", { labels }),
   /** On: automatic routing uses only free models (local, free tiers). */
   routingSetFreeOnly: (on: boolean) => call<RoutingView>("routing_set_free_only", { on }),
   usageRecent: (limit: number) => call<UsageRowView[]>("usage_recent", { limit }),

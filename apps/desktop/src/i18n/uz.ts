@@ -265,6 +265,7 @@ export const uz = {
     export_failed: "Eksport fayli yozilmadi. «Yuklanmalar» papkasiga yozish ruxsatini tekshiring.",
     not_found: "Bu yozuv endi mavjud emas. Roʻyxat yangilandi.",
     provider_auth: "Provayder kalitni qabul qilmadi. Sozlamalarda API kalitini tekshirib, qayta kiriting.",
+    not_bundled: "Bu faqat oʻrnatilgan HAMZA.app uchun ishlaydi (Ilovalar papkasidagi), ishlab chiqish nusxasi uchun emas.",
     provider_billing: "Bu provayder hisobida mablagʻ yoʻq yoki pullik tarif kerak. HAMZA boshqa provayderga oʻtadi.",
     rate_limited: "Provayder soʻrovlarni vaqtincha cheklab qoʻydi. Birozdan soʻng qayta urinib koʻring.",
     network: "Tarmoqqa ulanib boʻlmadi. Internet aloqasini tekshirib, qayta urinib koʻring.",
@@ -490,6 +491,20 @@ export const uz = {
     tools_unavailable: "Tanlangan model vositalar bilan ishlay olmaydi, shuning uchun HAMZA faqat matn bilan javob beradi.",
     memory_local_only:
       "Xotira bu suhbatga berilmadi: u faqat shu Macʼdagi modellarga beriladi. Sozlamalar → Xotira boʻlimida oʻzgartirish mumkin.",
+  },
+
+  shell: {
+    title: "Fon rejimi",
+    description: "Oyna yopilganda HAMZA menyu satrida qoladi va xohlasangiz Mac yonganda oʻzi ishga tushadi.",
+    background: "Oyna yopilganda menyu satrida qolsin",
+    backgroundHint: "Oʻchirilsa, oyna yopilganda HAMZA ovoz va mikrofonni toʻxtatadi. Butunlay chiqish: menyu satridagi belgi → «Butunlay chiqish».",
+    login: "Mac yonganda HAMZA ishga tushsin",
+    loginHint: "Faqat sizning foydalanuvchingiz uchun kirish elementi qoʻshiladi (~/Library/LaunchAgents). HAMZA oynasiz, menyu satrida ochiladi.",
+    tray: {
+      open: "HAMZAʼni ochish",
+      stopVoice: "Ovoz va mikrofonni toʻxtatish",
+      quit: "Butunlay chiqish",
+    },
   },
 
   providers: {

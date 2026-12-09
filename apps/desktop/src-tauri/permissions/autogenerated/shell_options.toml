@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-shell-options"
+description = "Enables the shell_options command without any pre-configured scope."
+commands.allow = ["shell_options"]
+
+[[permission]]
+identifier = "deny-shell-options"
+description = "Denies the shell_options command without any pre-configured scope."
+commands.deny = ["shell_options"]

@@ -11,6 +11,7 @@ import { SettingsPage } from "./pages/SettingsPage";
 import { useRoute } from "./router";
 import { MicProvider } from "./voice/mic";
 import { SpeechProvider } from "./voice/speech";
+import { useTray } from "./shell/useTray";
 
 function Page({ route }: { route: DestinationId }) {
   switch (route) {
@@ -27,6 +28,12 @@ function Page({ route }: { route: DestinationId }) {
   }
 }
 
+/** Menu bar icon in the UI language (needs the i18n context). */
+function Tray() {
+  useTray();
+  return null;
+}
+
 export function App() {
   const [route, navigate] = useRoute();
   return (
@@ -35,6 +42,7 @@ export function App() {
         <AskSessionProvider>
           <MicProvider>
             <SpeechProvider>
+              <Tray />
               <AppShell route={route} navigate={navigate}>
                 <Page route={route} />
               </AppShell>

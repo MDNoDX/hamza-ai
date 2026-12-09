@@ -66,6 +66,8 @@ vi.mock("../ipc", () => ({
     auditSummary: mocks.auditSummary,
     providersList: () => Promise.resolve(PROVIDERS),
     routingOptions: () => Promise.resolve({ freeOnly: true }),
+    shellOptions: () => Promise.resolve({ background: true, launchAtLogin: false }),
+    shellSetTray: () => Promise.resolve(null),
     usageRecent: () => Promise.resolve(USAGE),
     tasksRecent: () => Promise.resolve(TASKS),
     grantsList: () => Promise.resolve(GRANTS),
@@ -206,7 +208,7 @@ describe("catalog integrity", () => {
       "provider_auth", "provider_billing", "rate_limited", "network", "timeout", "cancelled", "invalid_request", "model_not_found",
       "provider_unavailable", "bad_response", "policy_denied", "approval_denied", "tool_failed", "tool_timeout",
       "invalid_plan", "budget_exceeded", "no_eligible_model", "keychain", "internal", "unknown", "busy",
-      "test_unsupported", "open_failed", "mic_unavailable", "mic_denied", "mic_failed", "mic_off", "no_speech", "asr_off", "asr_cloud_blocked", "tts_off", "tts_cloud_blocked", "speaker_unavailable", "speaker_failed", "metrics_unavailable", "vad_failed", "memory_sensitive", "export_failed", "not_found",
+      "test_unsupported", "open_failed", "mic_unavailable", "mic_denied", "mic_failed", "mic_off", "no_speech", "asr_off", "asr_cloud_blocked", "tts_off", "tts_cloud_blocked", "speaker_unavailable", "speaker_failed", "metrics_unavailable", "vad_failed", "memory_sensitive", "export_failed", "not_found", "not_bundled",
     ];
     for (const code of codes) {
       expect(UZ[`errors.${code}`], code).toBeTruthy();

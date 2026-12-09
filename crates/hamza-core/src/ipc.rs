@@ -354,6 +354,27 @@ pub struct ProviderView {
     pub paused: Option<String>,
 }
 
+/// Background mode (Settings → Fon rejimi).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ShellView {
+    /// Keep running in the menu bar when the window closes.
+    pub background: bool,
+    /// A login item (LaunchAgent) starts HAMZA hidden at login.
+    pub launch_at_login: bool,
+}
+
+/// Menu bar menu labels, sent by the UI in the current language.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct TrayLabels {
+    pub open: String,
+    pub stop_voice: String,
+    pub quit: String,
+}
+
 /// Router options (Settings → Providers).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]

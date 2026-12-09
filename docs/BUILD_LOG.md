@@ -268,3 +268,12 @@
 - Key failure notices in Ask show "Yangi kalit olish" (opens the official key page).
 - Gates: 373 Rust + 119 web tests, clippy, typecheck.
 - Not tested: real TTS timing on a real speaker (gap between streamed parts).
+
+## 2026-12-09 — Phase 6a: menu bar icon, background mode, start at login
+- Desktop `shell.rs`: menu bar icon (Open HAMZA / Stop voice and microphone / Quit
+  completely), created when the UI sends labels in its language; window close → hide +
+  Accessory policy (no Dock icon) when background mode is on; Dock click (`Reopen`) shows it.
+- Core `shell.rs`: `shell.background` setting (default on, audited), login item plist
+  `ai.hamza.desktop.login` with `--background` (app starts hidden). Refused for dev builds.
+- Settings → "Fon rejimi" card; error `not_bundled` in uz/en.
+- Not tested: the tray icon and hide/reopen in the packaged app, a real login at boot.

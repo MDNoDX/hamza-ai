@@ -11,6 +11,7 @@ import { UsageCard } from "../settings/UsageCard";
 import { VoiceCard } from "../settings/VoiceCard";
 import { VoiceLatencyCard } from "../settings/VoiceLatencyCard";
 import { MemoryCard } from "../settings/MemoryCard";
+import { BackgroundCard } from "../settings/BackgroundCard";
 
 export function SettingsPage() {
   const { state } = useCore();
@@ -49,6 +50,7 @@ export function SettingsPage() {
       <VoiceCard />
       <VoiceLatencyCard />
       <MemoryCard />
+      <BackgroundCard />
       <GrantsCard />
       <UsageCard />
       <MotionCard />

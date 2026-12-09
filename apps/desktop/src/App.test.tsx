@@ -37,6 +37,8 @@ vi.mock("./ipc", () => ({
     approvalRespond: mocks.approvalRespond,
     providersList: () => Promise.resolve([]),
     routingOptions: () => Promise.resolve({ freeOnly: true }),
+    shellOptions: () => Promise.resolve({ background: true, launchAtLogin: false }),
+    shellSetTray: () => Promise.resolve(null),
     usageRecent: () => Promise.resolve([]),
     tasksRecent: () => Promise.resolve([]),
     grantsList: () => Promise.resolve([]),

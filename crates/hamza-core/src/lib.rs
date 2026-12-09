@@ -9,6 +9,7 @@ pub mod keychain;
 mod ledger;
 mod memory;
 mod providers;
+pub mod shell;
 mod voice;
 
 use std::collections::BTreeMap;

@@ -40,6 +40,10 @@ const COMMANDS: &[&str] = &[
     "memory_set_options",
     "routing_options",
     "routing_set_free_only",
+    "shell_options",
+    "shell_set_background",
+    "shell_set_launch_at_login",
+    "shell_set_tray",
     "memory_export",
 ];
 
