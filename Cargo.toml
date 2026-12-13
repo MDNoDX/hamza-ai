@@ -22,6 +22,7 @@ hamza-agent = { path = "crates/hamza-agent" }
 hamza-voice = { path = "crates/hamza-voice" }
 hamza-system = { path = "crates/hamza-system" }
 hamza-memory = { path = "crates/hamza-memory" }
+hamza-media = { path = "crates/hamza-media" }
 
 async-trait = "0.1"
 futures-util = "0.3"

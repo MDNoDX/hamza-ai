@@ -29,6 +29,9 @@ import type {
   StorageAreaView,
   ProcessesView,
   InstalledAppView,
+  MediaInfoView,
+  MediaResultView,
+  GifRequest,
   PermissionsView,
   PrivacyPaneView,
   TrayLabels,
@@ -169,6 +172,14 @@ export const ipc = {
   systemMetrics: () => call<MacMetricsView>("system_metrics"),
   /** Apps in the Applications folders, sorted by name. */
   appsInstalled: () => call<InstalledAppView[]>("apps_installed"),
+  /** macOS open panel, then the chosen file's media details; null when cancelled. */
+  mediaPick: (message: string) => call<MediaInfoView | null>("media_pick", { message }),
+  /** Make a GIF from part of a video into ~/Movies/HAMZA. */
+  mediaGif: (path: string, request: GifRequest) => call<MediaResultView>("media_gif", { path, request }),
+  /** Even out loudness into a new audio file in ~/Movies/HAMZA. */
+  mediaNormalize: (path: string, format: string) => call<MediaResultView>("media_normalize", { path, format }),
+  /** Show a Studio file in the Finder. */
+  mediaReveal: (path: string) => call<null>("media_reveal", { path }),
   /** Open one installed app. */
   appOpen: (bundleId: string) => call<null>("app_open", { bundleId }),
   /** macOS privacy permissions HAMZA can check without a prompt. */

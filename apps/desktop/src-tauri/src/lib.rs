@@ -7,11 +7,11 @@ mod shell;
 
 use hamza_core::ipc::{
     AppInfo, AuditSummary, CapabilityView, ChatEventView, ChatRunSummary, ChatSendRequest,
-    GrantView, InstalledAppView, IpcError, ListenEventView, MacMetricsView, MemoryOverviewView,
-    MemorySaveRequest, MemoryView, MicEventView, MicInfoView, PermissionsView, PrivacyPaneView,
-    ProcessesView, ProviderTestResult, ProviderView, RoutingView, ShellView, SpeakView,
-    SpeechEventView, StorageAreaView, TaskView, TranscriptView, TrayLabels, UsageRowView,
-    VoiceChoiceView, VoiceSettingsView,
+    GifRequest, GrantView, InstalledAppView, IpcError, ListenEventView, MacMetricsView,
+    MediaInfoView, MediaResultView, MemoryOverviewView, MemorySaveRequest, MemoryView,
+    MicEventView, MicInfoView, PermissionsView, PrivacyPaneView, ProcessesView, ProviderTestResult,
+    ProviderView, RoutingView, ShellView, SpeakView, SpeechEventView, StorageAreaView, TaskView,
+    TranscriptView, TrayLabels, UsageRowView, VoiceChoiceView, VoiceSettingsView,
 };
 use hamza_core::{AppCore, EventSink, ListenSink, MicSink, SpeechSink};
 use tauri::ipc::Channel;
@@ -243,6 +243,81 @@ async fn app_open(core: State<'_, AppCore>, bundle_id: String) -> IpcResult<()> 
 #[tauri::command]
 fn permissions_status(core: State<'_, AppCore>) -> PermissionsView {
     core.permissions()
+}
+
+fn internal(e: impl std::fmt::Display) -> IpcError {
+    IpcError {
+        code: "internal".into(),
+        message: e.to_string(),
+    }
+}
+
+/// The macOS open panel (on the main thread), then what ffprobe reads from the chosen file.
+/// `None` when the owner cancels.
+#[tauri::command]
+async fn media_pick(
+    app: tauri::AppHandle,
+    core: State<'_, AppCore>,
+    message: String,
+) -> IpcResult<Option<MediaInfoView>> {
+    let (tx, rx) = std::sync::mpsc::channel();
+    app.run_on_main_thread(move || {
+        let _ = tx.send(AppCore::pick_file(&message));
+    })
+    .map_err(internal)?;
+    let picked = tauri::async_runtime::spawn_blocking(move || rx.recv())
+        .await
+        .map_err(internal)?
+        .map_err(internal)?;
+    match ipc(picked)? {
+        None => Ok(None),
+        Some(path) => ipc(core.media_info(&path).await).map(Some),
+    }
+}
+
+/// Make a GIF from a picked video into ~/Movies/HAMZA.
+#[tauri::command]
+async fn media_gif(
+    core: State<'_, AppCore>,
+    path: String,
+    request: GifRequest,
+) -> IpcResult<MediaResultView> {
+    ipc(core.media_gif(std::path::Path::new(&path), &request).await)
+}
+
+/// Even out loudness into a new m4a/mp3/wav file in ~/Movies/HAMZA.
+#[tauri::command]
+async fn media_normalize(
+    core: State<'_, AppCore>,
+    path: String,
+    format: String,
+) -> IpcResult<MediaResultView> {
+    ipc(core
+        .media_normalize(std::path::Path::new(&path), &format)
+        .await)
+}
+
+/// Show a Studio output in the Finder (only files in ~/Movies/HAMZA).
+#[tauri::command]
+fn media_reveal(core: State<'_, AppCore>, path: String) -> IpcResult<()> {
+    let p = ipc(core.media_output_path(std::path::Path::new(&path)))?;
+    let ok = std::process::Command::new("/usr/bin/open")
+        .arg("-R")
+        .arg(&p)
+        .status()
+        .map_err(|e| IpcError {
+            code: "reveal_failed".into(),
+            message: e.to_string(),
+        })?
+        .success();
+    if ok {
+        Ok(())
+    } else {
+        Err(IpcError {
+            code: "reveal_failed".into(),
+            message: "the Finder did not open".into(),
+        })
+    }
 }
 
 /// Open one fixed System Settings privacy pane (the owner changes the permission there).
@@ -520,6 +595,10 @@ pub fn run() -> tauri::Result<()> {
             voice_speak_append,
             system_metrics,
             apps_installed,
+            media_pick,
+            media_gif,
+            media_normalize,
+            media_reveal,
             app_open,
             permissions_status,
             permissions_open,

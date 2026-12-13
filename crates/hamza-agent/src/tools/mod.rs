@@ -1,6 +1,7 @@
 //! Built-in tools: Phase 4 demos (one READ_ONLY, one MODIFYING) Phase 5 Mac metrics and Phase 7 storage.
 
 mod apps;
+mod media;
 mod memory;
 mod notes;
 mod storage;
@@ -8,6 +9,7 @@ mod system_metrics;
 mod system_time;
 
 pub use apps::{AppOpenTool, AppQuitTool, AppsInstalledTool, AppsListTool, processes_json};
+pub use media::{AudioNormalizeTool, GifMakeTool, MediaInfoTool, media_dir};
 pub use memory::MemoryRememberTool;
 pub use notes::NotesCreateTool;
 pub use storage::{StorageScanTool, StorageTrashTool, storage_json};

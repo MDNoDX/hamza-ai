@@ -8,6 +8,7 @@ mod host;
 pub mod ipc;
 pub mod keychain;
 mod ledger;
+mod media;
 mod memory;
 mod providers;
 pub mod shell;
@@ -20,8 +21,9 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 use hamza_agent::ToolRegistry;
 use hamza_agent::tools::{
-    AppOpenTool, AppQuitTool, AppsInstalledTool, AppsListTool, MemoryRememberTool, NotesCreateTool,
-    StorageScanTool, StorageTrashTool, SystemMetricsTool, SystemTimeTool,
+    AppOpenTool, AppQuitTool, AppsInstalledTool, AppsListTool, AudioNormalizeTool, GifMakeTool,
+    MediaInfoTool, MemoryRememberTool, NotesCreateTool, StorageScanTool, StorageTrashTool,
+    SystemMetricsTool, SystemTimeTool,
 };
 use hamza_audit::{
     Anchor, AnchorStore, AnchorUpdate, AnchoredChainStatus, AuditDecision, AuditEntry, AuditError,
@@ -206,6 +208,9 @@ impl AppCore {
         tools.register(Arc::new(AppQuitTool::new()))?;
         tools.register(Arc::new(AppsInstalledTool::new(home)))?;
         tools.register(Arc::new(AppOpenTool::new(home)))?;
+        tools.register(Arc::new(MediaInfoTool::new()))?;
+        tools.register(Arc::new(GifMakeTool::new(home)))?;
+        tools.register(Arc::new(AudioNormalizeTool::new(home)))?;
         if let Some(reader) = &metrics {
             tools.register(Arc::new(SystemMetricsTool::new(reader.clone())))?;
         }
@@ -625,9 +630,11 @@ mod tests {
         assert_eq!(
             available,
             vec![
+                "audio.process",
                 "core.audit",
                 "mac.apps",
                 "mac.open",
+                "media.gif",
                 "memory.manage",
                 "notes.create",
                 "storage.cleanup",

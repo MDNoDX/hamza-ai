@@ -288,8 +288,27 @@ fn canonicalize_lenient(input: &Path) -> Result<PathBuf, PathError> {
     }
 }
 
+/// Canonical form of a rule root. A root that does not exist yet (e.g. `~/.ssh` created after
+/// start) still gets its existing ancestors canonicalized, so it matches canonical targets
+/// later even when an ancestor is a symlink (macOS `/var` -> `/private/var`).
 fn canonical_or_raw(path: &Path) -> PathBuf {
-    fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
+    if let Ok(c) = fs::canonicalize(path) {
+        return c;
+    }
+    let mut rest = Vec::new();
+    let mut cur = path;
+    while let Some(parent) = cur.parent() {
+        if let Some(name) = cur.file_name() {
+            rest.push(name.to_owned());
+        } else {
+            break;
+        }
+        if let Ok(c) = fs::canonicalize(parent) {
+            return rest.iter().rev().fold(c, |acc, n| acc.join(n));
+        }
+        cur = parent;
+    }
+    path.to_path_buf()
 }
 
 #[cfg(test)]
@@ -297,6 +316,16 @@ mod tests {
     use super::*;
     use std::os::unix::fs::symlink;
     use tempfile::TempDir;
+
+    #[test]
+    fn a_rule_root_that_does_not_exist_yet_still_matches_canonical_targets() {
+        let dir = tempfile::tempdir().unwrap();
+        // The raw temp path goes through the /var symlink on macOS.
+        let guard = PathGuard::new().sensitive(dir.path().join(".ssh"));
+        let root = fs::canonicalize(dir.path()).unwrap();
+        assert!(guard.is_sensitive(&root.join(".ssh/id_ed25519")));
+        assert!(!guard.is_sensitive(&root.join("ssh")));
+    }
 
     fn tmp() -> (TempDir, PathBuf) {
         let dir = tempfile::tempdir().unwrap();

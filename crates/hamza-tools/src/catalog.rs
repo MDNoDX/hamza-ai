@@ -156,11 +156,11 @@ pub fn builtin_catalog() -> Vec<Capability> {
         Capability {
             id: "media.gif".into(),
             title: "GIF Studio".into(),
-            description: "Make GIFs from video with size/fps/loop targets.".into(),
+            description: "Make GIFs from part of a video (start, length, width, fps, loop) with your installed ffmpeg; saved as a new file in ~/Movies/HAMZA.".into(),
             risk: RiskLevel::Low,
             dependencies: vec![bin("ffmpeg")],
             network: NetworkNeed::Offline,
-            implementation: Implementation::Planned { phase: 9 },
+            implementation: Implementation::Implemented,
         },
         Capability {
             id: "video.generate".into(),
@@ -224,13 +224,15 @@ pub fn builtin_catalog() -> Vec<Capability> {
             network: NetworkNeed::Offline,
             implementation: Implementation::Planned { phase: 9 },
         },
-        planned(
-            "audio.process",
-            "Audio tools",
-            "Record, denoise, normalize and speak text aloud.",
-            RiskLevel::Low,
-            9,
-        ),
+        Capability {
+            id: "audio.process".into(),
+            title: "Audio tools".into(),
+            description: "Even out loudness (-16 LUFS) and convert to m4a/mp3/wav with your installed ffmpeg; saved as a new file in ~/Movies/HAMZA.".into(),
+            risk: RiskLevel::Low,
+            dependencies: vec![bin("ffmpeg")],
+            network: NetworkNeed::Offline,
+            implementation: Implementation::Implemented,
+        },
         planned(
             "documents.office",
             "Documents",

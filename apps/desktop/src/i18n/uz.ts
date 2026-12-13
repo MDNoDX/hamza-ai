@@ -63,9 +63,9 @@ export const uz = {
     tasks: { title: "Vazifalar", summary: "Ishlayotgan va navbatdagi vazifalar: jarayon koʻrsatkichi va bekor qilish." },
     studio: { title: "Ijodiy studiya", summary: "Rasm, GIF, video, audio va hujjat ishlari uchun yagona joy." },
     image: { title: "Rasm", summary: "Xotira chegarasida mahalliy rasm yaratish va tahrirlash." },
-    gif: { title: "GIF", summary: "Videodan aniq oʻlcham, kadr tezligi va takrorlash maqsadi bilan GIF yaratish." },
+    gif: { title: "GIF", summary: "Videoning bir qismidan oʻlcham, kadr tezligi va takrorlash bilan GIF yaratish." },
     video: { title: "Video", summary: "Videolaringiz uchun transkript, boblar va subtitrlar." },
-    audio: { title: "Audio", summary: "Yozib olish, tozalash, ovoz balandligini tekislash va matnni ovozga aylantirish." },
+    audio: { title: "Audio", summary: "Ovoz balandligini bir tekis qilish va m4a, mp3 yoki wav formatiga oʻtkazish." },
     documents: { title: "Hujjatlar", summary: "PDF, Word, Excel va PowerPoint fayllari — tayyor boʻlgach tekshiriladi." },
     mac: { title: "Mac boshqaruvi", summary: "Mahalliy yordamchi orqali tizim koʻrsatkichlari va ilovalarni boshqarish." },
     storage: { title: "Disk", summary: "Disk joyini nima egallaganini koʻrish va qaytariladigan tarzda tozalash." },
@@ -170,7 +170,7 @@ export const uz = {
     media: {
       gif: {
         title: "GIF studiyasi",
-        description: "Videodan oʻlcham, kadr tezligi va takrorlash maqsadlari bilan GIF yaratish.",
+        description: "Videoning bir qismidan GIF yaratish (oʻrnatilgan ffmpeg bilan); yangi fayl Movies/HAMZA papkasiga saqlanadi.",
       },
     },
     video: {
@@ -215,7 +215,7 @@ export const uz = {
     audio: {
       process: {
         title: "Audio vositalari",
-        description: "Yozib olish, shovqinni kamaytirish, ovozni tekislash va matnni ovozda oʻqish.",
+        description: "Ovozni bir tekis balandlikka keltirish va m4a, mp3 yoki wav qilish (oʻrnatilgan ffmpeg bilan); yangi fayl Movies/HAMZA papkasiga saqlanadi.",
       },
     },
     voice: {
@@ -270,6 +270,12 @@ export const uz = {
     provider_auth: "Provayder kalitni qabul qilmadi. Sozlamalarda API kalitini tekshirib, qayta kiriting.",
     not_cleanable: "Faqat Yuklanmalar, keshlar, DerivedData yoki loglar ichidagi yuqori darajadagi elementni Savatga oʻtkazish mumkin.",
     trash_failed: "Savatga oʻtkazib boʻlmadi. Element ishlatilayotgan yoki ruxsat yoʻq boʻlishi mumkin.",
+    ffmpeg_missing: "ffmpeg topilmadi. Uni Homebrew orqali oʻrnating: brew install ffmpeg.",
+    media_invalid: "Bu fayl yoki sozlama yaroqsiz (GIF koʻpi bilan 30 soniya, 1080 piksel, 30 kadr/s).",
+    media_failed: "ffmpeg faylni ishlay olmadi. Fayl buzilgan yoki formati qoʻllanmaydi.",
+    media_exists: "Shu nomli fayl allaqachon bor; HAMZA hech qachon ustidan yozmaydi.",
+    media_timeout: "Ish juda uzoq choʻzildi va toʻxtatildi. Qisqaroq qism tanlang.",
+    reveal_failed: "Finder ochilmadi.",
     app_open_failed: "Ilova ochilmadi: u oʻrnatilganlar roʻyxatida yoʻq yoki macOS ocha olmadi.",
     app_protected: "Bu ilovani HAMZA yopmaydi (Finder, Dock yoki HAMZA oʻzi).",
     app_quit_failed: "Ilova yopilmadi: u allaqachon yopilgan yoki boshqa jarayon boʻlib qolgan.",
@@ -539,6 +545,30 @@ export const uz = {
     },
   },
 
+  studio: {
+    file: "Fayl",
+    pick: "Fayl tanlash",
+    pickOther: "Boshqa fayl",
+    pickVideo: "GIF qilinadigan videoni tanlang",
+    pickAudio: "Ovozi tekislanadigan audio yoki videoni tanlang",
+    seconds: "{n} soniya",
+    fps: "{n} kadr/s",
+    withSound: "ovozli",
+    noSound: "ovozsiz",
+    wrongKind: "Bu faylda kerakli oqim yoʻq: GIF uchun video, audio uchun ovoz kerak.",
+    make: "Yaratish",
+    working: "Ishlanmoqda…",
+    saved: "Saqlandi ({mb} MB): {path}",
+    reveal: "Finderʼda koʻrsatish",
+    gifLead: "Videoning bir qismidan GIF yasaydi. Asl video oʻzgarmaydi, natija Movies/HAMZA papkasiga yangi fayl boʻlib tushadi.",
+    audioLead: "Ovoz balandligini nutq va podkast uchun bir tekis qiladi (−16 LUFS). Asl fayl oʻzgarmaydi, natija Movies/HAMZA papkasiga tushadi.",
+    start: "Boshlanishi (soniya)",
+    length: "Davomiyligi (soniya)",
+    width: "Kengligi (piksel)",
+    fpsLabel: "Kadr tezligi",
+    loop: "Toʻxtovsiz takrorlansin",
+    format: "Fayl turi",
+  },
   appsView: {
     refresh: "Yangilash",
     loading: "Oʻqilmoqda…",

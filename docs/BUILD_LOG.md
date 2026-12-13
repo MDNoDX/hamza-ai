@@ -346,3 +346,14 @@
 - Core `installed_apps()` / `app_open()` (audited); agent tools `apps_installed`, `app_open` (LOW);
   Ilovalar page: search + Open.
 - Not tested: opening a real app (not done while the owner uses the Mac).
+
+## 2026-12-13 — Phase 9a: GIF and audio studio
+- New crate `hamza-media` (ffmpeg/ffprobe found in /opt/homebrew/bin, /usr/local/bin, /usr/bin;
+  absolute paths only, `-n` never overwrite, time limits, kill on drop) + SRT helpers.
+- Core `media_info` / `media_gif` / `media_normalize` (path guard, audited), NSOpenPanel picker on
+  the main thread, `media_reveal` (only files in ~/Movies/HAMZA).
+- Agent tools `media_info`, `gif_make`, `audio_normalize`; `mac.open` split from `mac.apps` (P-36).
+- Policy fix: a sensitive/protected rule root that did not exist at start (e.g. `~/.ssh` created
+  later) is now canonicalized through its existing ancestors, so it still matches (found by the
+  Studio test in a /var temp home).
+- Tested: real ffmpeg round trip in Rust tests; UI with mocks. Not tried: the packaged app.

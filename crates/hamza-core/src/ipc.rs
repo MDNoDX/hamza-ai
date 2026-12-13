@@ -947,3 +947,39 @@ pub struct InstalledAppView {
     pub bundle_id: String,
     pub version: Option<String>,
 }
+
+/// A video or audio file the owner picked, with what ffprobe read from it.
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct MediaInfoView {
+    pub path: String,
+    pub name: String,
+    pub duration_seconds: Option<f64>,
+    pub has_video: bool,
+    pub has_audio: bool,
+    pub width: Option<u32>,
+    pub height: Option<u32>,
+    pub fps: Option<f64>,
+}
+
+/// GIF settings from the Studio page.
+#[derive(Debug, Clone, PartialEq, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct GifRequest {
+    pub start_seconds: f64,
+    pub duration_seconds: f64,
+    pub width: u32,
+    pub fps: u32,
+    pub loop_forever: bool,
+}
+
+/// A file the Studio made.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct MediaResultView {
+    pub output: String,
+    pub bytes: u64,
+}

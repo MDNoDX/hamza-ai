@@ -55,3 +55,6 @@ export type * from "./generated/VoiceChoiceView";
 export type * from "./generated/VoiceModelView";
 export type * from "./generated/VoiceSettingsView";
 export type * from "./generated/VolumeView";
+export type * from "./generated/MediaInfoView";
+export type * from "./generated/MediaResultView";
+export type * from "./generated/GifRequest";

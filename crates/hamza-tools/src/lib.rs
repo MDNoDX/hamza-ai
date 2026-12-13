@@ -325,7 +325,7 @@ mod tests {
     fn builtin_catalog_registers_cleanly_and_is_honest() {
         let reg = CapabilityRegistry::with_builtins().unwrap();
         assert!(!reg.is_empty());
-        // Only what has code and tests is marked implemented (Phase 5: voice.mic, voice.live, system.metrics; Phase 7: storage.scan, storage.cleanup).
+        // Only what has code and tests is marked implemented (Phase 5: voice; Phase 7: Mac control; Phase 9: media.gif, audio.process).
         let mut implemented: Vec<_> = builtin_catalog()
             .into_iter()
             .filter(|c| c.implementation == Implementation::Implemented)
@@ -335,11 +335,13 @@ mod tests {
         assert_eq!(
             implemented,
             vec![
+                "audio.process",
                 "chat.cloud",
                 "chat.local",
                 "core.audit",
                 "mac.apps",
                 "mac.open",
+                "media.gif",
                 "memory.manage",
                 "notes.create",
                 "storage.cleanup",

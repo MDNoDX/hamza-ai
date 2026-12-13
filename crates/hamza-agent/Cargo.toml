@@ -16,6 +16,7 @@ async-trait.workspace = true
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 futures-util.workspace = true
 hamza-db.workspace = true
+hamza-media.workspace = true
 hamza-memory.workspace = true
 hamza-policy.workspace = true
 hamza-providers.workspace = true

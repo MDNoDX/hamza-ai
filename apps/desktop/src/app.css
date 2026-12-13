@@ -1539,3 +1539,15 @@ textarea:focus-visible,
   gap: var(--hz-space-2);
   font-weight: 600;
 }
+
+.studio__fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--hz-space-3);
+  align-items: end;
+}
+.studio__field {
+  display: grid;
+  gap: var(--hz-space-1);
+  min-width: 120px;
+}

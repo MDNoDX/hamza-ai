@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-media-gif"
+description = "Enables the media_gif command without any pre-configured scope."
+commands.allow = ["media_gif"]
+
+[[permission]]
+identifier = "deny-media-gif"
+description = "Denies the media_gif command without any pre-configured scope."
+commands.deny = ["media_gif"]

@@ -4,6 +4,8 @@
 
 pub mod installed;
 pub mod permissions;
+#[cfg(target_os = "macos")]
+pub mod picker;
 pub mod processes;
 pub mod storage;
 
