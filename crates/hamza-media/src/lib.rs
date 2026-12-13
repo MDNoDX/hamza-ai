@@ -100,16 +100,18 @@ impl Ffmpeg {
     }
 
     /// Duration, streams and picture size of a media file.
-    pub async fn probe(&self, input: &Path) -> Result<MediaInfo, MediaError> {
-        let args = vec![
+    pub async fn probe(&self, input_path: &Path) -> Result<MediaInfo, MediaError> {
+        let mut args: Vec<String> = vec![
             "-v".into(),
             "error".into(),
             "-print_format".into(),
             "json".into(),
             "-show_format".into(),
             "-show_streams".into(),
-            path_arg(input)?,
         ];
+        // ffprobe takes the input without `-i`.
+        let [p, pv, f, fv, _, path] = input(input_path)?;
+        args.extend([p, pv, f, fv, path]);
         let out = self
             .run(&self.ffprobe, &args, Duration::from_secs(30))
             .await?;
@@ -119,12 +121,12 @@ impl Ffmpeg {
     /// Make a GIF from part of a video. Two-pass palette for clean colours.
     pub async fn make_gif(
         &self,
-        input: &Path,
+        src: &Path,
         output: &Path,
         o: &GifOptions,
     ) -> Result<(), MediaError> {
         o.validate()?;
-        let info = self.probe(input).await?;
+        let info = self.probe(src).await?;
         if !info.has_video {
             return Err(MediaError::NoStream("video"));
         }
@@ -132,11 +134,9 @@ impl Ffmpeg {
         if o.start_s > 0.0 {
             args.extend(["-ss".into(), format!("{:.3}", o.start_s)]);
         }
+        args.extend(["-t".into(), format!("{:.3}", o.duration_s)]);
+        args.extend(input(src)?);
         args.extend([
-            "-t".into(),
-            format!("{:.3}", o.duration_s),
-            "-i".into(),
-            path_arg(input)?,
             "-vf".into(),
             format!(
                 "fps={},scale={}:-1:flags=lanczos,split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=sierra2_4a",
@@ -154,25 +154,23 @@ impl Ffmpeg {
     /// Loudness-normalize (EBU R128, -16 LUFS, speech/podcast level) and convert audio.
     pub async fn normalize_audio(
         &self,
-        input: &Path,
+        src: &Path,
         output: &Path,
         format: AudioFormat,
     ) -> Result<(), MediaError> {
-        let info = self.probe(input).await?;
+        let info = self.probe(src).await?;
         if !info.has_audio {
             return Err(MediaError::NoStream("audio"));
         }
-        let mut args: Vec<String> = vec![
-            "-hide_banner".into(),
-            "-n".into(),
-            "-i".into(),
-            path_arg(input)?,
+        let mut args: Vec<String> = vec!["-hide_banner".into(), "-n".into()];
+        args.extend(input(src)?);
+        args.extend([
             "-vn".into(),
             "-af".into(),
             "loudnorm=I=-16:LRA=11:TP=-1.5".into(),
             "-ar".into(),
             "48000".into(),
-        ];
+        ]);
         args.extend(format.codec_args());
         args.push(new_output(output)?);
         self.run(&self.ffmpeg, &args, Duration::from_secs(900))
@@ -183,7 +181,7 @@ impl Ffmpeg {
     /// Mono 16 kHz WAV of the soundtrack (for speech-to-text), optionally one part only.
     pub async fn extract_speech_audio(
         &self,
-        input: &Path,
+        src: &Path,
         output: &Path,
         start_s: f64,
         duration_s: Option<f64>,
@@ -195,9 +193,8 @@ impl Ffmpeg {
         if let Some(d) = duration_s {
             args.extend(["-t".into(), format!("{d:.3}")]);
         }
+        args.extend(input(src)?);
         args.extend([
-            "-i".into(),
-            path_arg(input)?,
             "-vn".into(),
             "-ac".into(),
             "1".into(),
@@ -226,13 +223,10 @@ impl Ffmpeg {
                 "language must be an ISO 639 code".into(),
             ));
         }
-        let args: Vec<String> = vec![
-            "-hide_banner".into(),
-            "-n".into(),
-            "-i".into(),
-            path_arg(video)?,
-            "-i".into(),
-            path_arg(srt)?,
+        let mut args: Vec<String> = vec!["-hide_banner".into(), "-n".into()];
+        args.extend(input(video)?);
+        args.extend(input(srt)?);
+        args.extend([
             "-map".into(),
             "0".into(),
             "-map".into(),
@@ -244,11 +238,30 @@ impl Ffmpeg {
             "-metadata:s:s:0".into(),
             format!("language={language}"),
             new_output(output)?,
-        ];
+        ]);
         self.run(&self.ffmpeg, &args, Duration::from_secs(900))
             .await
             .map(|_| ())
     }
+}
+
+/// Demuxers HAMZA lets ffmpeg use on owner files. Playlist and indirection formats (HLS,
+/// concat/ffconcat, image sequences, tee, data URIs) are left out: a crafted file of that kind
+/// could make ffmpeg read other files or fetch URLs, around the path guard.
+const FORMAT_WHITELIST: &str = "mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,avi,mp3,wav,w64,aiff,caf,\
+aac,flac,ogg,mpegts,flv,asf,mpeg,gif,srt";
+
+/// Options that must come right before every `-i` (and before an ffprobe input): local files
+/// only, no network or other protocols, and only the demuxers above.
+fn input(path: &Path) -> Result<[String; 6], MediaError> {
+    Ok([
+        "-protocol_whitelist".into(),
+        "file".into(),
+        "-format_whitelist".into(),
+        FORMAT_WHITELIST.into(),
+        "-i".into(),
+        path_arg(path)?,
+    ])
 }
 
 /// Paths are passed as separate arguments (no shell), but a name starting with `-` would be
@@ -560,6 +573,17 @@ mod tests {
             .unwrap();
         let w = ff.probe(&wav).await.unwrap();
         assert!(w.duration_s.unwrap() <= 1.05);
+        // A playlist pointing elsewhere is refused, even when named like a video.
+        let evil = d.path().join("evil.mp4");
+        std::fs::write(
+            &evil,
+            format!("ffconcat version 1.0\nfile '{}'\n", clip.display()),
+        )
+        .unwrap();
+        assert!(ff.probe(&evil).await.is_err());
+        let hls = d.path().join("evil.m3u8");
+        std::fs::write(&hls, "#EXTM3U\n#EXTINF:1,\nhttp://127.0.0.1:9/x.ts\n").unwrap();
+        assert!(ff.probe(&hls).await.is_err());
         let srt = d.path().join("a.srt");
         std::fs::write(&srt, "1\n00:00:00,000 --> 00:00:01,000\nSalom\n").unwrap();
         let subbed = d.path().join("subbed.mp4");
