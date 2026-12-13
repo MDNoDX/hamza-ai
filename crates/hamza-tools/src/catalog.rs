@@ -97,6 +97,15 @@ pub fn builtin_catalog() -> Vec<Capability> {
             implementation: Implementation::Implemented,
         },
         Capability {
+            id: "mac.open".into(),
+            title: "Open apps".into(),
+            description: "Open an installed app by its bundle id.".into(),
+            risk: RiskLevel::Low,
+            dependencies: vec![],
+            network: NetworkNeed::Offline,
+            implementation: Implementation::Implemented,
+        },
+        Capability {
             id: "system.permissions".into(),
             title: "Privacy permissions".into(),
             description: "macOS permissions HAMZA can check without asking, with links to System Settings."
@@ -178,9 +187,8 @@ pub fn builtin_catalog() -> Vec<Capability> {
         Capability {
             id: "mac.apps".into(),
             title: "Applications".into(),
-            description:
-                "Open an installed app, or ask a running app to quit (like Cmd-Q) after approval; never force-quit."
-                    .into(),
+            description: "Ask a running app to quit (like Cmd-Q) after approval; never force-quit."
+                .into(),
             risk: RiskLevel::Modifying,
             dependencies: vec![],
             network: NetworkNeed::Offline,

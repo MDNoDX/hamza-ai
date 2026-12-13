@@ -627,6 +627,7 @@ mod tests {
             vec![
                 "core.audit",
                 "mac.apps",
+                "mac.open",
                 "memory.manage",
                 "notes.create",
                 "storage.cleanup",

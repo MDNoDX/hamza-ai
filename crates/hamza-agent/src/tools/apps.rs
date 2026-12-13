@@ -336,7 +336,8 @@ impl AppOpenTool {
         Self {
             descriptor: ToolDescriptor {
                 name: "app_open".into(),
-                capability: "mac.apps".into(),
+                // Its own capability, so grants for opening and quitting never mix.
+                capability: "mac.open".into(),
                 description: "Open (or bring forward) one installed app by its bundleId from \
                               apps_installed. Needs the user's approval unless they allowed \
                               this app before."
@@ -464,6 +465,7 @@ mod tests {
         );
         let o = AppOpenTool::new(home.path());
         assert_eq!(o.descriptor().risk, RiskLevel::Low);
+        assert_eq!(o.descriptor().capability, "mac.open");
         assert_eq!(
             o.targets(&json!({"bundleId": "com.apple.calculator"}))
                 .unwrap(),

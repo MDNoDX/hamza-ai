@@ -163,7 +163,8 @@ export const en: Messages = {
       },
     },
     mac: {
-      apps: { title: "App control", description: "Open an installed app, or ask an open app to quit after approval (like ⌘Q); never force-quits." },
+      apps: { title: "Quit apps", description: "Ask an open app to quit after approval (like ⌘Q); never force-quits." },
+      open: { title: "Open apps", description: "Open an installed app by its bundle id." },
     },
     projects: {
       creative: {

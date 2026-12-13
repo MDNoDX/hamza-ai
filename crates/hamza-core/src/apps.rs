@@ -44,7 +44,7 @@ impl AppCore {
             ts: hamza_db::now_unix(),
             task_id: None,
             actor: "user".into(),
-            capability: "mac.apps".into(),
+            capability: "mac.open".into(),
             targets: vec![bundle_id.to_owned()],
             risk: RiskLevel::Low.as_str().into(),
             decision: AuditDecision::Approved,

@@ -339,6 +339,7 @@ mod tests {
                 "chat.local",
                 "core.audit",
                 "mac.apps",
+                "mac.open",
                 "memory.manage",
                 "notes.create",
                 "storage.cleanup",

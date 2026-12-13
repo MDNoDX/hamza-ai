@@ -191,7 +191,8 @@ export const uz = {
       },
     },
     mac: {
-      apps: { title: "Ilovalarni boshqarish", description: "Oʻrnatilgan ilovani ochish yoki ochiq ilovani tasdiqdan soʻng yopishni soʻrash (⌘Q kabi); majburan yopmaydi." },
+      apps: { title: "Ilovani yopish", description: "Ochiq ilovani tasdiqdan soʻng yopishni soʻrash (⌘Q kabi); majburan yopmaydi." },
+      open: { title: "Ilovani ochish", description: "Oʻrnatilgan ilovani nomi (bundle id) boʻyicha ochish." },
     },
     projects: {
       creative: {
