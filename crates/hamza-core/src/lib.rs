@@ -630,14 +630,22 @@ mod tests {
             .filter(|c| c.status == CapabilityStatusView::Available)
             .map(|c| c.id.as_str())
             .collect();
+        // The Studio needs the owner's ffmpeg: available exactly when it is installed (CI has none).
+        const NEEDS_FFMPEG: [&str; 3] = ["audio.process", "media.gif", "video.subtitles"];
+        let has_ffmpeg = SystemProbe::from_env().find_binary("ffmpeg").is_some();
+        for id in NEEDS_FFMPEG {
+            assert_eq!(available.contains(&id), has_ffmpeg, "{id}");
+        }
+        let available: Vec<_> = available
+            .into_iter()
+            .filter(|id| !NEEDS_FFMPEG.contains(id))
+            .collect();
         assert_eq!(
             available,
             vec![
-                "audio.process",
                 "core.audit",
                 "mac.apps",
                 "mac.open",
-                "media.gif",
                 "memory.manage",
                 "notes.create",
                 "storage.cleanup",
@@ -647,7 +655,6 @@ mod tests {
                 "system.processes",
                 "system.time",
                 "tasks.queue",
-                "video.subtitles",
                 "voice.live",
                 "voice.mic"
             ]
