@@ -54,6 +54,7 @@ vi.mock("./ipc", () => ({
     systemMetrics: mocks.systemMetrics,
     processesList: () => Promise.resolve({ apps: [], processes: [], totalProcesses: 0 }),
     appsInstalled: () => Promise.resolve([]),
+    activityList: () => Promise.resolve({ items: [], more: false }),
     permissionsStatus: () => Promise.resolve({ microphone: "unknown", screenRecording: "unknown", fullDiskAccess: "unknown" }),
     voiceListenStart: mocks.voiceListenStart,
     voiceListenStop: mocks.voiceListenStop,

@@ -38,6 +38,15 @@ async fn capabilities(core: State<'_, AppCore>) -> IpcResult<Vec<CapabilityView>
     Ok(core.capabilities().await)
 }
 
+/// The activity history (audited actions), filtered; read-only.
+#[tauri::command]
+fn activity_list(
+    core: State<'_, AppCore>,
+    query: hamza_core::ipc::ActivityQueryView,
+) -> IpcResult<hamza_core::ipc::ActivityView> {
+    ipc(core.activity(&query))
+}
+
 #[tauri::command]
 fn audit_summary(core: State<'_, AppCore>) -> IpcResult<AuditSummary> {
     ipc(core.audit_summary(RECENT_AUDIT_RECORDS))
@@ -588,6 +597,7 @@ pub fn run() -> tauri::Result<()> {
         .invoke_handler(tauri::generate_handler![
             app_info,
             capabilities,
+            activity_list,
             audit_summary,
             chat_send,
             chat_cancel,

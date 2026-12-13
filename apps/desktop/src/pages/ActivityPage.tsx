@@ -1,9 +1,11 @@
 import { Card, EmptyState, Skeleton, StatusBadge } from "@hamza/ui";
 import { useCore } from "../core";
+import { ActivityHistory } from "../components/ActivityHistory";
 import { AuditList } from "../components/AuditList";
 import { CapabilityPanel } from "../components/CapabilityPanel";
 import { CoreNotice } from "../components/CoreNotice";
 import { useI18n } from "../i18n";
+import { isTauri } from "../ipc";
 import { presentChain } from "../status";
 import { TasksCard } from "../settings/UsageCard";
 
@@ -32,7 +34,9 @@ export function ActivityPage() {
           </>
         )}
         <CoreNotice state={state} subject="auditLog" />
+        {audit && isTauri() && audit.recent.length > 0 && <ActivityHistory />}
         {audit &&
+          !isTauri() &&
           (audit.recent.length === 0 ? (
             <EmptyState title={t("activity.emptyTitle")}>
               <p>{t("activity.emptyBody")}</p>
@@ -40,6 +44,11 @@ export function ActivityPage() {
           ) : (
             <AuditList records={audit.recent} maxHeight={520} />
           ))}
+        {audit && isTauri() && audit.recent.length === 0 && (
+          <EmptyState title={t("activity.emptyTitle")}>
+            <p>{t("activity.emptyBody")}</p>
+          </EmptyState>
+        )}
       </Card>
       <TasksCard />
       <CapabilityPanel ids={["core.audit"]} />

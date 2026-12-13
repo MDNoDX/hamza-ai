@@ -407,6 +407,17 @@ export const uz = {
     emptyBody: "HAMZA bajargan amallar shu yerda qayd etiladi.",
   },
 
+  history: {
+    groups: "Boʻlim",
+    group: { all: "Hammasi", mac: "Mac", studio: "Studiya", voice: "Ovoz", memory: "Xotira" },
+    search: "Amal, fayl yoki natija boʻyicha qidirish",
+    period: "Davr",
+    periods: { today: "Bugun", week: "Soʻnggi 7 kun", all: "Butun tarix" },
+    empty: "Bu filtrga mos amal topilmadi.",
+    listLabel: "Faoliyat tarixi",
+    more: "Yana koʻrsatish",
+  },
+
   ask: {
     newKey: "Yangi kalit olish",
     newKeyFailed: "Sahifa ochilmadi: Sozlamalar → AI provayderlar boʻlimidan oching.",

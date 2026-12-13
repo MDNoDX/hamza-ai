@@ -81,6 +81,46 @@ pub struct AuditRecord {
     pub hash: String,
 }
 
+/// Filters for [`AuditLog::search`]; every field narrows the result.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct AuditQuery {
+    /// Only records older than this (paging: pass the last `seq` seen).
+    pub before_seq: Option<i64>,
+    /// Only records at or after this Unix time.
+    pub since_ts: Option<i64>,
+    /// Capability starts with any of these (e.g. `"media."`); empty = all.
+    pub capability_prefixes: Vec<String>,
+    /// Substring of the outcome, targets or capability (case-insensitive for ASCII).
+    pub text: Option<String>,
+    pub limit: u32,
+}
+
+/// One record with its targets, for the activity history.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct AuditRow {
+    pub seq: i64,
+    pub ts: i64,
+    pub actor: String,
+    pub capability: String,
+    pub targets: Vec<String>,
+    pub risk: String,
+    pub decision: String,
+    pub approved_by: Option<String>,
+    pub outcome: String,
+}
+
+/// Escape LIKE wildcards so user text matches literally (`\` is the escape character).
+fn like_escape(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for c in s.chars() {
+        if matches!(c, '%' | '_' | '\\') {
+            out.push('\\');
+        }
+        out.push(c);
+    }
+    out
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case", tag = "status")]
 pub enum ChainStatus {
@@ -318,6 +358,60 @@ impl<'c> AuditLog<'c> {
                 decision: r.get(5)?,
                 outcome: r.get(6)?,
                 hash: r.get(7)?,
+            })
+        })?;
+        Ok(rows.collect::<std::result::Result<_, _>>()?)
+    }
+
+    /// Records matching `q`, newest first, at most `q.limit` (1..=200). Read-only.
+    pub fn search(&self, q: &AuditQuery) -> Result<Vec<AuditRow>> {
+        let mut sql = String::from(
+            "SELECT seq, ts, actor, capability, targets, risk, decision, approved_by, outcome
+             FROM audit_log WHERE 1 = 1",
+        );
+        let mut args: Vec<rusqlite::types::Value> = Vec::new();
+        if let Some(before) = q.before_seq {
+            sql.push_str(" AND seq < ?");
+            args.push(before.into());
+        }
+        if let Some(since) = q.since_ts {
+            sql.push_str(" AND ts >= ?");
+            args.push(since.into());
+        }
+        if !q.capability_prefixes.is_empty() {
+            let ors: Vec<&str> = q
+                .capability_prefixes
+                .iter()
+                .map(|_| "capability LIKE ? ESCAPE '\\'")
+                .collect();
+            sql.push_str(&format!(" AND ({})", ors.join(" OR ")));
+            for p in &q.capability_prefixes {
+                args.push(format!("{}%", like_escape(p)).into());
+            }
+        }
+        if let Some(text) = q.text.as_deref().map(str::trim).filter(|t| !t.is_empty()) {
+            sql.push_str(
+                " AND (outcome LIKE ? ESCAPE '\\' OR targets LIKE ? ESCAPE '\\' \
+                 OR capability LIKE ? ESCAPE '\\')",
+            );
+            let pat = format!("%{}%", like_escape(text));
+            args.extend([pat.clone().into(), pat.clone().into(), pat.into()]);
+        }
+        sql.push_str(" ORDER BY seq DESC LIMIT ?");
+        args.push(i64::from(q.limit.clamp(1, 200)).into());
+        let mut stmt = self.conn.prepare(&sql)?;
+        let rows = stmt.query_map(rusqlite::params_from_iter(args), |r| {
+            let targets: String = r.get(4)?;
+            Ok(AuditRow {
+                seq: r.get(0)?,
+                ts: r.get(1)?,
+                actor: r.get(2)?,
+                capability: r.get(3)?,
+                targets: serde_json::from_str(&targets).unwrap_or_default(),
+                risk: r.get(5)?,
+                decision: r.get(6)?,
+                approved_by: r.get(7)?,
+                outcome: r.get(8)?,
             })
         })?;
         Ok(rows.collect::<std::result::Result<_, _>>()?)
@@ -674,6 +768,95 @@ mod tests {
         }
         let recent = log.recent(2).unwrap();
         assert_eq!(recent.iter().map(|r| r.seq).collect::<Vec<_>>(), vec![5, 4]);
+    }
+
+    #[test]
+    fn search_filters_pages_and_matches_text_literally() {
+        let db = Database::open_in_memory().unwrap();
+        let log = AuditLog::new(db.conn());
+        for (n, cap, outcome) in [
+            (1, "storage.scan", "ok"),
+            (2, "media.gif", "created"),
+            (3, "audio.process", "created 100%"),
+            (4, "media.gif", "not created: media_failed"),
+            (5, "voice.asr", "transcribed"),
+        ] {
+            log.append(&AuditEntry {
+                capability: cap.into(),
+                outcome: outcome.into(),
+                ..entry(n)
+            })
+            .unwrap();
+        }
+        let seqs = |q: AuditQuery| -> Vec<i64> {
+            log.search(&AuditQuery { limit: 50, ..q })
+                .unwrap()
+                .iter()
+                .map(|r| r.seq)
+                .collect()
+        };
+        assert_eq!(seqs(AuditQuery::default()), vec![5, 4, 3, 2, 1]);
+        let studio = vec!["media.".to_owned(), "audio.".to_owned()];
+        assert_eq!(
+            seqs(AuditQuery {
+                capability_prefixes: studio.clone(),
+                ..Default::default()
+            }),
+            vec![4, 3, 2]
+        );
+        assert_eq!(
+            seqs(AuditQuery {
+                capability_prefixes: studio,
+                before_seq: Some(4),
+                ..Default::default()
+            }),
+            vec![3, 2]
+        );
+        assert_eq!(
+            seqs(AuditQuery {
+                since_ts: Some(1_700_000_004),
+                ..Default::default()
+            }),
+            vec![5, 4]
+        );
+        // `%` and `_` are literal, not wildcards.
+        assert_eq!(
+            seqs(AuditQuery {
+                text: Some("100%".into()),
+                ..Default::default()
+            }),
+            vec![3]
+        );
+        assert_eq!(
+            seqs(AuditQuery {
+                text: Some("media_".into()),
+                ..Default::default()
+            }),
+            vec![4]
+        );
+        assert_eq!(
+            seqs(AuditQuery {
+                text: Some("Downloads/2".into()),
+                ..Default::default()
+            }),
+            vec![2]
+        );
+        let row = &log
+            .search(&AuditQuery {
+                limit: 1,
+                ..Default::default()
+            })
+            .unwrap()[0];
+        assert_eq!(row.targets, vec!["/Users/test/Downloads/5".to_owned()]);
+        assert_eq!(
+            log.search(&AuditQuery {
+                limit: 0,
+                ..Default::default()
+            })
+            .unwrap()
+            .len(),
+            1
+        );
     }
 
     #[test]

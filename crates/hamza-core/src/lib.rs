@@ -334,6 +334,45 @@ impl AppCore {
             .map_err(|e| CoreError::coded("metrics_unavailable", e.to_string()))
     }
 
+    /// The activity history: audited actions filtered by group, time and text. Read-only.
+    pub fn activity(&self, q: &ipc::ActivityQueryView) -> Result<ipc::ActivityView, CoreError> {
+        use ipc::ActivityGroupView as G;
+        const PAGE: u32 = 50;
+        let prefixes: &[&str] = match q.group {
+            G::All => &[],
+            G::Mac => &["mac.", "system.", "storage.", "fs."],
+            G::Studio => &["media.", "audio.", "video.", "image.", "documents."],
+            G::Voice => &["voice."],
+            G::Memory => &["memory."],
+        };
+        let db = self.db()?;
+        let rows = AuditLog::new(db.conn()).search(&hamza_audit::AuditQuery {
+            before_seq: q.before_seq,
+            since_ts: q.since_ts,
+            capability_prefixes: prefixes.iter().map(|p| (*p).to_owned()).collect(),
+            text: q.text.as_ref().map(|t| t.chars().take(200).collect()),
+            limit: PAGE + 1,
+        })?;
+        let more = rows.len() > PAGE as usize;
+        Ok(ipc::ActivityView {
+            items: rows
+                .into_iter()
+                .take(PAGE as usize)
+                .map(|r| ipc::ActivityItemView {
+                    seq: r.seq,
+                    ts: r.ts,
+                    actor: r.actor,
+                    capability: r.capability,
+                    targets: r.targets,
+                    risk: r.risk,
+                    decision: r.decision,
+                    outcome: r.outcome,
+                })
+                .collect(),
+            more,
+        })
+    }
+
     pub fn audit_summary(&self, recent: u32) -> Result<AuditSummary, CoreError> {
         let chain = self.integrity()?;
         let db = self.db()?;
@@ -607,6 +646,71 @@ mod tests {
         let audit = core.audit_summary(10).unwrap();
         assert_eq!(audit.records, 2);
         assert_eq!(audit.chain, ChainView::Valid);
+    }
+
+    #[test]
+    fn activity_history_filters_by_group_time_and_text_and_pages() {
+        use crate::ipc::{ActivityGroupView, ActivityQueryView};
+        let tmp = tempfile::tempdir().unwrap();
+        let core = open_test(&tmp.path().join("d"), tmp.path());
+        for n in 0..60 {
+            let (cap, outcome) = if n % 2 == 0 {
+                ("media.gif", "created")
+            } else {
+                ("mac.open", "opened")
+            };
+            core.record(AuditEntry {
+                ts: 1_800_000_000 + n,
+                task_id: None,
+                actor: "user".into(),
+                capability: cap.into(),
+                targets: vec![format!("/Users/me/Movies/clip-{n}.mov")],
+                risk: RiskLevel::Low.as_str().into(),
+                decision: hamza_audit::AuditDecision::Approved,
+                approved_by: Some("user".into()),
+                outcome: outcome.into(),
+                detail: None,
+            })
+            .unwrap();
+        }
+        let q = |group, since_ts, text: Option<&str>, before_seq| ActivityQueryView {
+            group,
+            since_ts,
+            text: text.map(str::to_owned),
+            before_seq,
+        };
+        let all = core
+            .activity(&q(ActivityGroupView::All, None, None, None))
+            .unwrap();
+        assert_eq!(all.items.len(), 50);
+        assert!(all.more);
+        let rest = core
+            .activity(&q(
+                ActivityGroupView::All,
+                None,
+                None,
+                Some(all.items[49].seq),
+            ))
+            .unwrap();
+        assert!(!rest.more);
+        assert!(rest.items.iter().all(|i| i.seq < all.items[49].seq));
+        let studio = core
+            .activity(&q(ActivityGroupView::Studio, None, None, None))
+            .unwrap();
+        assert_eq!(studio.items.len(), 30);
+        assert!(studio.items.iter().all(|i| i.capability == "media.gif"));
+        let mac = core
+            .activity(&q(ActivityGroupView::Mac, Some(1_800_000_050), None, None))
+            .unwrap();
+        assert_eq!(mac.items.len(), 5);
+        let hit = core
+            .activity(&q(ActivityGroupView::All, None, Some("clip-17."), None))
+            .unwrap();
+        assert_eq!(hit.items.len(), 1);
+        assert_eq!(
+            hit.items[0].targets,
+            vec!["/Users/me/Movies/clip-17.mov".to_owned()]
+        );
     }
 
     #[test]

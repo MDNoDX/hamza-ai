@@ -1011,3 +1011,53 @@ pub struct TranscriptFilesView {
     /// The first few hundred characters, to show on the page.
     pub preview: String,
 }
+
+/// Which part of HAMZA an activity entry came from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum ActivityGroupView {
+    All,
+    Mac,
+    Studio,
+    Voice,
+    Memory,
+}
+
+/// Filters for the activity history.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ActivityQueryView {
+    pub group: ActivityGroupView,
+    /// Only entries at or after this Unix time.
+    pub since_ts: Option<i64>,
+    pub text: Option<String>,
+    /// Paging: only entries older than this sequence number.
+    pub before_seq: Option<i64>,
+}
+
+/// One audited action.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ActivityItemView {
+    pub seq: i64,
+    pub ts: i64,
+    pub actor: String,
+    pub capability: String,
+    pub targets: Vec<String>,
+    pub risk: String,
+    pub decision: String,
+    pub outcome: String,
+}
+
+/// A page of the activity history, newest first.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ActivityView {
+    pub items: Vec<ActivityItemView>,
+    /// Older entries match too (ask again with `beforeSeq` = the last item's `seq`).
+    pub more: bool,
+}

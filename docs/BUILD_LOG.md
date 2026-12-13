@@ -365,3 +365,9 @@
   rate-limit retries, cancel) → SRT + TXT + optional MP4 with a subtitle track; Studio → Video page
   with progress and Stop. `video.subtitles` IMPLEMENTED.
 - Tested with real ffmpeg + fake ASR; real ASR on real speech not tried.
+
+## 2026-12-13 — Phase 7e: activity history
+- `6af7122`: capability test no longer assumes ffmpeg is installed (CI runners have none; CI had
+  failed on `bf761c2` and `fa2f7ef` for that reason only).
+- `hamza-audit::AuditLog::search` (before_seq, since_ts, capability prefixes, literal text) →
+  core `activity()` → `activity_list` command → Faollik page history with area/period/search/paging.

@@ -376,6 +376,17 @@ export const en: Messages = {
     emptyBody: "Actions HAMZA takes will be recorded here.",
   },
 
+  history: {
+    groups: "Area",
+    group: { all: "All", mac: "Mac", studio: "Studio", voice: "Voice", memory: "Memory" },
+    search: "Search actions, files or results",
+    period: "Period",
+    periods: { today: "Today", week: "Last 7 days", all: "All time" },
+    empty: "No actions match this filter.",
+    listLabel: "Activity history",
+    more: "Show more",
+  },
+
   ask: {
     newKey: "Get a new key",
     newKeyFailed: "The page did not open: open it from Settings → AI providers.",

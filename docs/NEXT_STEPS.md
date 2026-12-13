@@ -90,8 +90,7 @@ Done: Talk while hands-free is on: the listener ignores audio while Talk records
     Audio: normalize a voice memo to m4a. Studio → Video: with speech-to-text chosen in
     Settings → Ovoz, transcribe a 1–2 min Uzbek clip; check the SRT timing in QuickTime/IINA and
     the subtitled MP4 copy (subtitles menu).
-19. Next code (no owner input needed): Phase 7 activity history (timeline of audited actions)
-    and file intelligence (find large/duplicate files, read-only); Phase 11 documents (PDF text
+19. Next code (no owner input needed): Phase 7 file intelligence (find large/duplicate files, read-only); Phase 11 documents (PDF text
     via the installed `pdftotext`, summaries). Needs owner input: wake word model download
     (Phase 6), multi-device pairing (Phase 8), image/video generation models (Phase 9).
 

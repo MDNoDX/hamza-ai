@@ -32,6 +32,8 @@ import type {
   MediaInfoView,
   MediaResultView,
   GifRequest,
+  ActivityQueryView,
+  ActivityView,
   TranscribeProgressView,
   TranscriptFilesView,
   PermissionsView,
@@ -141,6 +143,8 @@ export const ipc = {
   appInfo: () => call<AppInfo>("app_info"),
   capabilities: () => call<CapabilityView[]>("capabilities"),
   auditSummary: () => call<AuditSummary>("audit_summary"),
+  /** Activity history: audited actions filtered by group, time and text, 50 per page. */
+  activityList: (query: ActivityQueryView) => call<ActivityView>("activity_list", { query }),
   chatSend,
   chatCancel: (runId: string) => call<boolean>("chat_cancel", { runId }),
   chatPause: (runId: string, paused: boolean) => call<boolean>("chat_pause", { runId, paused }),

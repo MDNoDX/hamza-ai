@@ -63,6 +63,7 @@ vi.mock("../ipc", () => ({
   ipc: {
     processesList: () => Promise.resolve({ apps: [], processes: [], totalProcesses: 0 }),
     appsInstalled: () => Promise.resolve([]),
+    activityList: () => Promise.resolve({ items: [], more: false }),
     permissionsStatus: () => Promise.resolve({ microphone: "unknown", screenRecording: "granted", fullDiskAccess: "not_granted" }),
     storageScan: () => Promise.resolve([]),
     appInfo: mocks.appInfo,

@@ -60,3 +60,7 @@ export type * from "./generated/MediaResultView";
 export type * from "./generated/GifRequest";
 export type * from "./generated/TranscribeProgressView";
 export type * from "./generated/TranscriptFilesView";
+export type * from "./generated/ActivityGroupView";
+export type * from "./generated/ActivityQueryView";
+export type * from "./generated/ActivityItemView";
+export type * from "./generated/ActivityView";
