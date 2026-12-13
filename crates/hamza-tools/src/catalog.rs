@@ -97,6 +97,16 @@ pub fn builtin_catalog() -> Vec<Capability> {
             implementation: Implementation::Implemented,
         },
         Capability {
+            id: "system.permissions".into(),
+            title: "Privacy permissions".into(),
+            description: "macOS permissions HAMZA can check without asking, with links to System Settings."
+                .into(),
+            risk: RiskLevel::ReadOnly,
+            dependencies: vec![],
+            network: NetworkNeed::Offline,
+            implementation: Implementation::Implemented,
+        },
+        Capability {
             id: "system.processes".into(),
             title: "Running apps and processes".into(),
             description: "Open apps and the busiest processes, with CPU and memory.".into(),

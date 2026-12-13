@@ -880,3 +880,60 @@ impl From<hamza_system::processes::ProcessSnapshot> for ProcessesView {
         }
     }
 }
+
+/// A macOS privacy permission as HAMZA can see it without asking.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum AccessView {
+    Granted,
+    NotGranted,
+    /// No prompt-free way to check, or not checked yet.
+    Unknown,
+}
+
+impl From<hamza_system::permissions::Access> for AccessView {
+    fn from(a: hamza_system::permissions::Access) -> Self {
+        use hamza_system::permissions::Access;
+        match a {
+            Access::Granted => Self::Granted,
+            Access::NotGranted => Self::NotGranted,
+            Access::Unknown => Self::Unknown,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct PermissionsView {
+    /// Known only after the mic was used this session (sound heard, or a refused start).
+    pub microphone: AccessView,
+    pub screen_recording: AccessView,
+    pub full_disk_access: AccessView,
+}
+
+/// A System Settings privacy pane the UI may ask to open (fixed list).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum PrivacyPaneView {
+    Microphone,
+    ScreenRecording,
+    FullDiskAccess,
+    FilesAndFolders,
+    Accessibility,
+}
+
+impl From<PrivacyPaneView> for hamza_system::permissions::Pane {
+    fn from(p: PrivacyPaneView) -> Self {
+        use hamza_system::permissions::Pane;
+        match p {
+            PrivacyPaneView::Microphone => Pane::Microphone,
+            PrivacyPaneView::ScreenRecording => Pane::ScreenRecording,
+            PrivacyPaneView::FullDiskAccess => Pane::FullDiskAccess,
+            PrivacyPaneView::FilesAndFolders => Pane::FilesAndFolders,
+            PrivacyPaneView::Accessibility => Pane::Accessibility,
+        }
+    }
+}

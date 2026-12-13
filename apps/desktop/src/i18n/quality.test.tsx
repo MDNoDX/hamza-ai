@@ -62,6 +62,7 @@ vi.mock("../ipc", () => ({
   isTauri: mocks.isTauri,
   ipc: {
     processesList: () => Promise.resolve({ apps: [], processes: [], totalProcesses: 0 }),
+    permissionsStatus: () => Promise.resolve({ microphone: "unknown", screenRecording: "granted", fullDiskAccess: "not_granted" }),
     storageScan: () => Promise.resolve([]),
     appInfo: mocks.appInfo,
     capabilities: mocks.capabilities,

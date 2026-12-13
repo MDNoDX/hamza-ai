@@ -2,6 +2,7 @@
 //! memory pressure, the data volume and the battery. Readers that can fail independently
 //! (battery, pressure) report `None` instead of a made-up value.
 
+pub mod permissions;
 pub mod processes;
 pub mod storage;
 

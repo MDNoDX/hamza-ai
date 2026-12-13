@@ -331,3 +331,11 @@
 - Tests: fake mic that drops once is reopened and the UI gets `ended` then `resumed`; resume does
   nothing when the mic is off or was stopped by the owner; the sleep-gap rule; UI mock test.
 - Not tested: a real sleep/wake cycle and a real device switch (needs the owner's Mac idle).
+
+## 2026-12-13 — Phase 7c: macOS permissions view
+- `hamza-system::permissions`: screen recording, Full Disk Access probe, fixed pane URLs.
+- Core `permissions()` (mic state from this session), `privacy_pane_url()`; desktop
+  `permissions_status`, `permissions_open` (opens only the fixed URL with /usr/bin/open).
+- Settings → "macOS ruxsatlari" card; capability `system.permissions`.
+- Measured on this Mac (ignored test, terminal process): screen recording granted, FDA not
+  granted. Not tested: the card in the packaged app (its own TCC identity), opening the panes.

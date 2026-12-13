@@ -128,6 +128,7 @@ export const en: Messages = {
     },
     system: {
       metrics: { title: "Mac metrics", description: "CPU, memory pressure, swap, disk and battery." },
+      permissions: { title: "Privacy permissions", description: "macOS permissions HAMZA can check without asking, with links to System Settings." },
       processes: { title: "Running apps and processes", description: "Open apps and the busiest processes, with CPU and memory." },
       time: { title: "Current time", description: "Current time and app info." },
     },
@@ -520,6 +521,40 @@ export const en: Messages = {
     asked: "Asked “{name}” to quit.",
     refused: "“{name}” did not accept the quit request.",
     empty: "No open apps found.",
+  },
+
+  permissions: {
+    title: "macOS permissions",
+    description: "HAMZA checks these without asking. You change them only in System Settings, yourself.",
+    open: "Open Settings",
+    refresh: "Check again",
+    state: {
+      granted: "Granted",
+      not_granted: "Not granted",
+      unknown: "Unknown",
+    },
+    items: {
+      microphone: {
+        title: "Microphone",
+        hint: "For voice chat. Known once the mic has been turned on this session.",
+      },
+      screen_recording: {
+        title: "Screen recording",
+        hint: "Not used yet; later for understanding what is on screen.",
+      },
+      full_disk_access: {
+        title: "Full Disk Access",
+        hint: "Not required. With it, the Disk page can also measure the Trash.",
+      },
+      files_and_folders: {
+        title: "Files and folders",
+        hint: "Access to Downloads is asked on the first scan.",
+      },
+      accessibility: {
+        title: "Accessibility",
+        hint: "Not needed yet; for the Mac helper in a later phase.",
+      },
+    },
   },
 
   shell: {

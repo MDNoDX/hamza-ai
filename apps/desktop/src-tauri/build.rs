@@ -32,6 +32,8 @@ const COMMANDS: &[&str] = &[
     "voice_speak_stop",
     "voice_speak_append",
     "system_metrics",
+    "permissions_status",
+    "permissions_open",
     "processes_list",
     "app_quit",
     "storage_scan",

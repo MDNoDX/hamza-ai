@@ -153,6 +153,7 @@ export const uz = {
         title: "Mac koʻrsatkichlari",
         description: "Protsessor (CPU), xotira bosimi, almashinuv xotirasi, disk va batareya.",
       },
+      permissions: { title: "Maxfiylik ruxsatlari", description: "HAMZA soʻramasdan tekshira oladigan macOS ruxsatlari va Tizim sozlamalariga havolalar." },
       processes: { title: "Ochiq ilovalar va jarayonlar", description: "Ochiq ilovalar va eng band jarayonlar: protsessor va xotira." },
       time: { title: "Joriy vaqt", description: "Joriy vaqt va ilova haqida maʼlumot." },
     },
@@ -552,6 +553,40 @@ export const uz = {
     asked: "«{name}» ga yopilish soʻrovi yuborildi.",
     refused: "«{name}» yopilish soʻrovini qabul qilmadi.",
     empty: "Ochiq ilova topilmadi.",
+  },
+
+  permissions: {
+    title: "macOS ruxsatlari",
+    description: "HAMZA bularni soʻrovsiz tekshiradi. Oʻzgartirish faqat Tizim sozlamalarida, oʻzingiz tomondan.",
+    open: "Sozlamalarni ochish",
+    refresh: "Qayta tekshirish",
+    state: {
+      granted: "Berilgan",
+      not_granted: "Berilmagan",
+      unknown: "Nomaʼlum",
+    },
+    items: {
+      microphone: {
+        title: "Mikrofon",
+        hint: "Ovozli suhbat uchun. Mikrofon shu safar yoqilgandan keyin maʼlum boʻladi.",
+      },
+      screen_recording: {
+        title: "Ekranni yozish",
+        hint: "Hozircha ishlatilmaydi; keyinchalik ekrandagi narsani tushunish uchun.",
+      },
+      full_disk_access: {
+        title: "Toʻliq diskka kirish",
+        hint: "Shart emas. Bersangiz, Disk sahifasi Savat hajmini ham oʻlchay oladi.",
+      },
+      files_and_folders: {
+        title: "Fayllar va papkalar",
+        hint: "Yuklanmalarga ruxsat birinchi skanerlashda soʻraladi.",
+      },
+      accessibility: {
+        title: "Maxsus imkoniyatlar",
+        hint: "Hozircha kerak emas; keyingi bosqichdagi Mac yordamchisi uchun.",
+      },
+    },
   },
 
   shell: {

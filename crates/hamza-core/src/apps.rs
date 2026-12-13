@@ -5,7 +5,7 @@ use hamza_audit::{AuditDecision, AuditEntry};
 use hamza_policy::RiskLevel;
 use hamza_system::processes;
 
-use crate::ipc::ProcessesView;
+use crate::ipc::{AccessView, PermissionsView, PrivacyPaneView, ProcessesView};
 use crate::{AppCore, CoreError};
 
 impl AppCore {
@@ -19,6 +19,36 @@ impl AppCore {
             .snapshot(processes::TOP_PROCESSES)
             .map(Into::into)
             .map_err(|e| CoreError::coded("metrics_unavailable", e.to_string()))
+    }
+
+    /// Privacy permissions HAMZA can check without a prompt.
+    pub fn permissions(&self) -> PermissionsView {
+        use hamza_system::permissions;
+        let microphone = if self
+            .voice
+            .mic_refused
+            .load(std::sync::atomic::Ordering::Relaxed)
+        {
+            AccessView::NotGranted
+        } else if self
+            .voice
+            .mic_heard
+            .load(std::sync::atomic::Ordering::Relaxed)
+        {
+            AccessView::Granted
+        } else {
+            AccessView::Unknown
+        };
+        PermissionsView {
+            microphone,
+            screen_recording: permissions::screen_recording().into(),
+            full_disk_access: permissions::full_disk_access(&self.home).into(),
+        }
+    }
+
+    /// The fixed System Settings URL for a privacy pane.
+    pub fn privacy_pane_url(pane: PrivacyPaneView) -> &'static str {
+        hamza_system::permissions::pane_url(pane.into())
     }
 
     /// Ask one app to quit after the owner pressed Quit and confirmed. Audited.
@@ -78,6 +108,18 @@ mod tests {
             "app_quit_failed"
         );
         assert!(core.tools.get("apps_list").is_some());
+        let p = core.permissions();
+        assert_eq!(
+            p.microphone,
+            crate::ipc::AccessView::Unknown,
+            "mic not used yet"
+        );
+        // A test home has none of the protected folders: inconclusive, never granted.
+        assert_eq!(p.full_disk_access, crate::ipc::AccessView::Unknown);
+        assert!(
+            AppCore::privacy_pane_url(crate::ipc::PrivacyPaneView::Accessibility)
+                .ends_with("Privacy_Accessibility")
+        );
         assert!(core.tools.get("app_quit").is_some());
     }
 }

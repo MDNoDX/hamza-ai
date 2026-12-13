@@ -8,9 +8,10 @@ mod shell;
 use hamza_core::ipc::{
     AppInfo, AuditSummary, CapabilityView, ChatEventView, ChatRunSummary, ChatSendRequest,
     GrantView, IpcError, ListenEventView, MacMetricsView, MemoryOverviewView, MemorySaveRequest,
-    MemoryView, MicEventView, MicInfoView, ProcessesView, ProviderTestResult, ProviderView,
-    RoutingView, ShellView, SpeakView, SpeechEventView, StorageAreaView, TaskView, TranscriptView,
-    TrayLabels, UsageRowView, VoiceChoiceView, VoiceSettingsView,
+    MemoryView, MicEventView, MicInfoView, PermissionsView, PrivacyPaneView, ProcessesView,
+    ProviderTestResult, ProviderView, RoutingView, ShellView, SpeakView, SpeechEventView,
+    StorageAreaView, TaskView, TranscriptView, TrayLabels, UsageRowView, VoiceChoiceView,
+    VoiceSettingsView,
 };
 use hamza_core::{AppCore, EventSink, ListenSink, MicSink, SpeechSink};
 use tauri::ipc::Channel;
@@ -211,6 +212,32 @@ fn memory_set_options(
 #[tauri::command]
 fn memory_export(core: State<'_, AppCore>) -> IpcResult<String> {
     ipc(core.memory_export())
+}
+
+/// macOS privacy permissions HAMZA can check without a prompt.
+#[tauri::command]
+fn permissions_status(core: State<'_, AppCore>) -> PermissionsView {
+    core.permissions()
+}
+
+/// Open one fixed System Settings privacy pane (the owner changes the permission there).
+#[tauri::command]
+fn permissions_open(pane: PrivacyPaneView) -> IpcResult<()> {
+    let status = std::process::Command::new("/usr/bin/open")
+        .arg(AppCore::privacy_pane_url(pane))
+        .status()
+        .map_err(|e| IpcError {
+            code: "open_failed".into(),
+            message: e.to_string(),
+        })?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err(IpcError {
+            code: "open_failed".into(),
+            message: "System Settings did not open".into(),
+        })
+    }
 }
 
 /// Running apps and the busiest processes; runs on a blocking thread (~0.3 s).
@@ -467,6 +494,8 @@ pub fn run() -> tauri::Result<()> {
             voice_speak_stop,
             voice_speak_append,
             system_metrics,
+            permissions_status,
+            permissions_open,
             processes_list,
             app_quit,
             storage_scan,

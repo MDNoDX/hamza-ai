@@ -630,6 +630,7 @@ mod tests {
                 "storage.cleanup",
                 "storage.scan",
                 "system.metrics",
+                "system.permissions",
                 "system.processes",
                 "system.time",
                 "tasks.queue",

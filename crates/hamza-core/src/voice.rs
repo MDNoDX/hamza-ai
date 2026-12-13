@@ -101,6 +101,10 @@ pub(crate) struct VoiceState {
     last_auto_resume: Mutex<Option<Instant>>,
     /// Wait before reopening a capture that ended by itself (device switch settles).
     resume_delay: Mutex<Duration>,
+    /// What the mic has shown about its permission this session: real sound (granted) or a
+    /// refused start (denied). macOS offers no prompt-free check.
+    pub(crate) mic_heard: AtomicBool,
+    pub(crate) mic_refused: AtomicBool,
 }
 
 /// At most one automatic reopen per this interval.
@@ -195,6 +199,8 @@ impl Default for VoiceState {
             mic_gen: AtomicU64::new(0),
             last_auto_resume: Mutex::new(None),
             resume_delay: Mutex::new(Duration::from_secs(2)),
+            mic_heard: AtomicBool::new(false),
+            mic_refused: AtomicBool::new(false),
         }
     }
 }
@@ -509,14 +515,22 @@ impl AppCore {
         let core = Arc::downgrade(&self.shared());
         let generation = self.voice.mic_gen.fetch_add(1, Ordering::SeqCst) + 1;
         let events = sink.clone();
+        let heard = Arc::downgrade(&self.shared());
         let on_event = Box::new(move |event: MicEvent| match event {
-            MicEvent::Level(l) => events(MicEventView::Level {
-                level: l.level,
-                low: l.low,
-                mid: l.mid,
-                high: l.high,
-                silent_input: l.silent_input,
-            }),
+            MicEvent::Level(l) => {
+                if !l.silent_input
+                    && let Some(inner) = heard.upgrade()
+                {
+                    inner.voice.mic_heard.store(true, Ordering::Relaxed);
+                }
+                events(MicEventView::Level {
+                    level: l.level,
+                    low: l.low,
+                    mid: l.mid,
+                    high: l.high,
+                    silent_input: l.silent_input,
+                })
+            }
             MicEvent::Ended(reason) => {
                 flag.store(true, Ordering::SeqCst);
                 events(MicEventView::Ended {
@@ -532,6 +546,9 @@ impl AppCore {
         let session = match source.start(on_event) {
             Ok(s) => s,
             Err(e) => {
+                if e.code() == "mic_denied" {
+                    self.voice.mic_refused.store(true, Ordering::Relaxed);
+                }
                 self.audit_mic("start", &format!("not started: {e}"));
                 return Err(CoreError::coded(e.code(), e.to_string()));
             }

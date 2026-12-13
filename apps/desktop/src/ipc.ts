@@ -28,6 +28,8 @@ import type {
   ShellView,
   StorageAreaView,
   ProcessesView,
+  PermissionsView,
+  PrivacyPaneView,
   TrayLabels,
   SpeakView,
   SpeechEventView,
@@ -164,6 +166,10 @@ export const ipc = {
   voiceSpeakAppend: (text: string, close: boolean) => call<boolean>("voice_speak_append", { text, close }),
   /** One live reading of CPU, memory, disk and battery (read-only). */
   systemMetrics: () => call<MacMetricsView>("system_metrics"),
+  /** macOS privacy permissions HAMZA can check without a prompt. */
+  permissionsStatus: () => call<PermissionsView>("permissions_status"),
+  /** Open one System Settings privacy pane. */
+  permissionsOpen: (pane: PrivacyPaneView) => call<null>("permissions_open", { pane }),
   /** Running apps and the busiest processes (read-only). */
   processesList: () => call<ProcessesView>("processes_list"),
   /** Politely ask one app to quit (like Cmd-Q); `true` when the app accepted the request. */
