@@ -497,6 +497,21 @@ impl Reading {
     }
 }
 
+/// A checked speech-to-text model, reused for every clip of one job.
+pub(crate) struct AsrSession {
+    choice: VoiceChoiceView,
+    provider: Arc<dyn hamza_providers::Provider>,
+    limit: Duration,
+    local_only: bool,
+}
+
+impl AsrSession {
+    /// `provider/model`, for audit lines.
+    pub(crate) fn label(&self) -> String {
+        format!("{}/{}", self.choice.provider, self.choice.model)
+    }
+}
+
 impl AppCore {
     /// Open the default microphone and stream levels to `sink`. A capture already running is
     /// replaced (the newest window owns the stream).
@@ -1310,6 +1325,57 @@ impl AppCore {
             };
             self.audit_voice(cap, choice, &format!("{task_class} failed: {}", e.code()));
         }
+    }
+
+    /// Speech-to-text checked once for many clips (a video transcript): opt-in, local-only.
+    pub(crate) fn asr_session(&self, local_only: bool) -> Result<AsrSession, CoreError> {
+        let settings = self.voice_settings()?;
+        let choice = settings
+            .asr
+            .clone()
+            .ok_or_else(|| CoreError::coded("asr_off", "speech-to-text is not set up"))?;
+        self.voice_model_ready(&choice, &settings.options, local_only, "asr_off")?;
+        let provider = self
+            .build_provider(&choice.provider)
+            .map_err(|e| CoreError::coded(e.code(), e.to_string()))?;
+        let limit = self.voice_timeout(&choice.provider, ASR_TIMEOUT);
+        Ok(AsrSession {
+            choice,
+            provider,
+            limit,
+            local_only,
+        })
+    }
+
+    /// One WAV clip through the session's model. The budget is checked again before every
+    /// clip; each call is in the usage ledger.
+    pub(crate) async fn asr_wav(&self, s: &AsrSession, wav: Vec<u8>) -> Result<String, CoreError> {
+        let options = self.voice_settings()?.options;
+        self.voice_model_ready(&s.choice, &options, s.local_only, "asr_off")?;
+        let started = Instant::now();
+        let result = tokio::time::timeout(
+            s.limit,
+            s.provider.transcribe(TranscribeRequest {
+                model: s.choice.model.clone(),
+                wav,
+                instruction: ASR_INSTRUCTION.into(),
+            }),
+        )
+        .await;
+        let result = match result {
+            Ok(r) => r.map_err(|e| CoreError::coded(e.code(), e.to_string())),
+            Err(_) => Err(CoreError::coded("timeout", "speech-to-text took too long")),
+        };
+        let usage = result.as_ref().map(|t| t.usage).unwrap_or_default();
+        let ms = started.elapsed().as_millis() as u64;
+        self.ledger_voice(
+            &s.choice,
+            "speech_to_text",
+            usage,
+            ms,
+            result.as_ref().err(),
+        );
+        Ok(result?.text)
     }
 
     fn audit_voice(&self, capability: &str, choice: &VoiceChoiceView, outcome: &str) {

@@ -134,6 +134,8 @@ pub struct Inner {
     metrics: Option<Arc<hamza_system::MetricsReader>>,
     /// `None` only if the OS refused the process list at startup.
     process_reader: Option<Arc<hamza_system::processes::ProcessReader>>,
+    /// Cancels the running video transcript, if any.
+    media_cancel: Mutex<Option<tokio_util::sync::CancellationToken>>,
 }
 
 #[derive(Debug, Clone)]
@@ -231,6 +233,7 @@ impl AppCore {
                 voice: voice::VoiceState::default(),
                 metrics,
                 process_reader,
+                media_cancel: Mutex::new(None),
             }),
         };
         let integrity = core.startup_integrity()?;
@@ -644,6 +647,7 @@ mod tests {
                 "system.processes",
                 "system.time",
                 "tasks.queue",
+                "video.subtitles",
                 "voice.live",
                 "voice.mic"
             ]

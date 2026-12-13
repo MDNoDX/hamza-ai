@@ -357,3 +357,11 @@
   later) is now canonicalized through its existing ancestors, so it still matches (found by the
   Studio test in a /var temp home).
 - Tested: real ffmpeg round trip in Rust tests; UI with mocks. Not tried: the packaged app.
+
+## 2026-12-13 — Phase 9b: transcripts and subtitles
+- `fa2f7ef`: ffmpeg inputs limited to `-protocol_whitelist file` + demuxer whitelist (security
+  review: crafted HLS/ffconcat could read other files or fetch URLs) — P-39.
+- Core `media_transcribe` (30 s WAV parts → chosen ASR model, per-part budget check, ledger,
+  rate-limit retries, cancel) → SRT + TXT + optional MP4 with a subtitle track; Studio → Video page
+  with progress and Stop. `video.subtitles` IMPLEMENTED.
+- Tested with real ffmpeg + fake ASR; real ASR on real speech not tried.

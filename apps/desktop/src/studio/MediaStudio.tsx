@@ -1,6 +1,6 @@
 import { Button, Card } from "@hamza/ui";
 import { useId, useState, type ReactNode } from "react";
-import type { MediaInfoView, MediaResultView } from "@hamza/ipc-types";
+import type { MediaInfoView, MediaResultView, TranscribeProgressView, TranscriptFilesView } from "@hamza/ipc-types";
 import { CapabilityPanel } from "../components/CapabilityPanel";
 import { errorCode } from "../core";
 import { useI18n } from "../i18n";
@@ -247,5 +247,135 @@ export function AudioPage() {
         <Choice label={t("studio.format")} value={format} options={FORMATS} onChange={setFormat} />
       </div>
     </Studio>
+  );
+}
+
+/** Transcripts and subtitles: a picked file → SRT + text (+ MP4 with a subtitle track). */
+export function VideoPage() {
+  const { t, errorMessage } = useI18n();
+  const [file, setFile] = useState<MediaInfoView | null>(null);
+  const [localOnly, setLocalOnly] = useState(false);
+  const [addTrack, setAddTrack] = useState(true);
+  const [progress, setProgress] = useState<TranscribeProgressView | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [files, setFiles] = useState<TranscriptFilesView | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const pick = () => {
+    setError(null);
+    setFiles(null);
+    void ipc
+      .mediaPick(t("studio.pickTranscript"))
+      .then((m) => {
+        if (m) setFile(m);
+      })
+      .catch((e: unknown) => setError(errorCode(e)));
+  };
+  const start = (m: MediaInfoView) => {
+    setBusy(true);
+    setError(null);
+    setFiles(null);
+    setProgress(null);
+    void ipc
+      .mediaTranscribe(m.path, localOnly, addTrack && m.hasVideo, setProgress)
+      .then(setFiles)
+      .catch((e: unknown) => setError(errorCode(e)))
+      .finally(() => setBusy(false));
+  };
+  const reveal = (path: string) => {
+    void ipc.mediaReveal(path).catch((e: unknown) => setError(errorCode(e)));
+  };
+
+  return (
+    <div className="stack">
+      <p className="page__lead">{t("studio.videoLead")}</p>
+      {isTauri() && (
+        <Card title={t("studio.file")}>
+          <div className="provider__row">
+            <Button variant={file ? "ghost" : "primary"} onClick={pick} disabled={busy}>
+              {t(file ? "studio.pickOther" : "studio.pick")}
+            </Button>
+          </div>
+          {file && (
+            <div className="provider">
+              <p className="provider__name">{file.name}</p>
+              <p className="provider__meta">
+                {[
+                  file.durationSeconds !== null && t("studio.seconds", { n: file.durationSeconds.toFixed(1) }),
+                  file.hasAudio ? t("studio.withSound") : t("studio.noSound"),
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
+              {!file.hasAudio && (
+                <p className="provider__result" role="alert">
+                  {t("studio.wrongKind")}
+                </p>
+              )}
+            </div>
+          )}
+          {file?.hasAudio && (
+            <>
+              <div className="studio__fields">
+                <label className="voice-opt">
+                  <input type="checkbox" checked={localOnly} onChange={(e) => setLocalOnly(e.target.checked)} disabled={busy} />
+                  <span className="voice-opt__title">{t("studio.localOnly")}</span>
+                  <span className="voice-opt__note">{t("studio.localOnlyNote")}</span>
+                </label>
+                {file.hasVideo && (
+                  <label className="voice-opt">
+                    <input type="checkbox" checked={addTrack} onChange={(e) => setAddTrack(e.target.checked)} disabled={busy} />
+                    <span className="voice-opt__title">{t("studio.addTrack")}</span>
+                    <span className="voice-opt__note">{t("studio.addTrackNote")}</span>
+                  </label>
+                )}
+              </div>
+              <div className="provider__row">
+                {busy ? (
+                  <Button variant="ghost" onClick={() => void ipc.mediaTranscribeCancel()}>
+                    {t("studio.stop")}
+                  </Button>
+                ) : (
+                  <Button variant="primary" onClick={() => start(file)}>
+                    {t("studio.transcribe")}
+                  </Button>
+                )}
+                {busy && progress && (
+                  <span className="provider__meta" role="status">
+                    {t("studio.parts", { done: progress.done, total: progress.total })}
+                  </span>
+                )}
+              </div>
+            </>
+          )}
+          {files && (
+            <div className="provider" role="status">
+              <p className="provider__result">{t("studio.transcribed", { cues: files.cues, characters: files.characters })}</p>
+              <p className="memory__text">{files.preview}</p>
+              <ul className="providers">
+                {[files.srt, files.text, files.video].map(
+                  (p) =>
+                    p && (
+                      <li key={p} className="provider__row">
+                        <span className="provider__meta">{p}</span>
+                        <Button variant="ghost" size="sm" onClick={() => reveal(p)}>
+                          {t("studio.reveal")}
+                        </Button>
+                      </li>
+                    ),
+                )}
+              </ul>
+              {files.videoError && <p className="provider__meta">{t("studio.trackFailed")}</p>}
+            </div>
+          )}
+          {error && (
+            <p className="provider__result" role="alert">
+              {errorMessage(error)}
+            </p>
+          )}
+        </Card>
+      )}
+      <CapabilityPanel ids={DESTINATIONS.video.capabilities} />
+    </div>
   );
 }

@@ -32,6 +32,8 @@ import type {
   MediaInfoView,
   MediaResultView,
   GifRequest,
+  TranscribeProgressView,
+  TranscriptFilesView,
   PermissionsView,
   PrivacyPaneView,
   TrayLabels,
@@ -178,6 +180,14 @@ export const ipc = {
   mediaGif: (path: string, request: GifRequest) => call<MediaResultView>("media_gif", { path, request }),
   /** Even out loudness into a new audio file in ~/Movies/HAMZA. */
   mediaNormalize: (path: string, format: string) => call<MediaResultView>("media_normalize", { path, format }),
+  /** Transcribe a picked file into SRT + text (+ subtitled MP4); progress per part. */
+  mediaTranscribe: (path: string, localOnly: boolean, addTrack: boolean, onProgress: (p: TranscribeProgressView) => void) => {
+    const channel = new Channel<TranscribeProgressView>();
+    channel.onmessage = onProgress;
+    return call<TranscriptFilesView>("media_transcribe", { path, localOnly, addTrack, onProgress: channel });
+  },
+  /** Stop the running transcript. */
+  mediaTranscribeCancel: () => call<boolean>("media_transcribe_cancel"),
   /** Show a Studio file in the Finder. */
   mediaReveal: (path: string) => call<null>("media_reveal", { path }),
   /** Open one installed app. */

@@ -983,3 +983,31 @@ pub struct MediaResultView {
     pub output: String,
     pub bytes: u64,
 }
+
+/// Progress of a video transcript: `done` of `total` parts sent to speech-to-text.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct TranscribeProgressView {
+    pub done: u32,
+    pub total: u32,
+}
+
+/// What a finished video transcript produced.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct TranscriptFilesView {
+    /// The `.srt` subtitle file.
+    pub srt: String,
+    /// The plain-text transcript.
+    pub text: String,
+    /// A copy of the video with the subtitles as a track the viewer can turn on, if asked for.
+    pub video: Option<String>,
+    /// Why that copy could not be made (the SRT and text are still saved).
+    pub video_error: Option<String>,
+    pub cues: u32,
+    pub characters: u32,
+    /// The first few hundred characters, to show on the page.
+    pub preview: String,
+}

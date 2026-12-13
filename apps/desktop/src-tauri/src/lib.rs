@@ -11,7 +11,8 @@ use hamza_core::ipc::{
     MediaInfoView, MediaResultView, MemoryOverviewView, MemorySaveRequest, MemoryView,
     MicEventView, MicInfoView, PermissionsView, PrivacyPaneView, ProcessesView, ProviderTestResult,
     ProviderView, RoutingView, ShellView, SpeakView, SpeechEventView, StorageAreaView, TaskView,
-    TranscriptView, TrayLabels, UsageRowView, VoiceChoiceView, VoiceSettingsView,
+    TranscribeProgressView, TranscriptFilesView, TranscriptView, TrayLabels, UsageRowView,
+    VoiceChoiceView, VoiceSettingsView,
 };
 use hamza_core::{AppCore, EventSink, ListenSink, MicSink, SpeechSink};
 use tauri::ipc::Channel;
@@ -295,6 +296,28 @@ async fn media_normalize(
     ipc(core
         .media_normalize(std::path::Path::new(&path), &format)
         .await)
+}
+
+/// Transcribe a picked video/audio file part by part; progress on `on_progress`.
+#[tauri::command]
+async fn media_transcribe(
+    core: State<'_, AppCore>,
+    path: String,
+    local_only: bool,
+    add_track: bool,
+    on_progress: Channel<TranscribeProgressView>,
+) -> IpcResult<TranscriptFilesView> {
+    ipc(core
+        .media_transcribe(std::path::Path::new(&path), local_only, add_track, |p| {
+            let _ = on_progress.send(p);
+        })
+        .await)
+}
+
+/// Stop the running transcript.
+#[tauri::command]
+fn media_transcribe_cancel(core: State<'_, AppCore>) -> bool {
+    core.media_transcribe_cancel()
 }
 
 /// Show a Studio output in the Finder (only files in ~/Movies/HAMZA).
@@ -599,6 +622,8 @@ pub fn run() -> tauri::Result<()> {
             media_gif,
             media_normalize,
             media_reveal,
+            media_transcribe,
+            media_transcribe_cancel,
             app_open,
             permissions_status,
             permissions_open,

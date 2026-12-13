@@ -351,6 +351,7 @@ mod tests {
                 "system.processes",
                 "system.time",
                 "tasks.queue",
+                "video.subtitles",
                 "voice.live",
                 "voice.mic"
             ]

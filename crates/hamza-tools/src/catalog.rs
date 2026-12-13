@@ -218,11 +218,11 @@ pub fn builtin_catalog() -> Vec<Capability> {
         Capability {
             id: "video.subtitles".into(),
             title: "Transcripts and subtitles".into(),
-            description: "Transcribe video, edit subtitles and export or burn them in.".into(),
+            description: "Transcribe a video or audio file with your chosen speech-to-text model into SRT subtitles, a text transcript and (optionally) an MP4 copy with a subtitle track; new files in ~/Movies/HAMZA.".into(),
             risk: RiskLevel::Low,
             dependencies: vec![bin("ffmpeg")],
             network: NetworkNeed::Offline,
-            implementation: Implementation::Planned { phase: 9 },
+            implementation: Implementation::Implemented,
         },
         Capability {
             id: "audio.process".into(),

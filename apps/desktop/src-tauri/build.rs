@@ -37,6 +37,8 @@ const COMMANDS: &[&str] = &[
     "media_gif",
     "media_normalize",
     "media_reveal",
+    "media_transcribe",
+    "media_transcribe_cancel",
     "app_open",
     "permissions_status",
     "permissions_open",

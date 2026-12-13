@@ -79,11 +79,21 @@ Done: Talk while hands-free is on: the listener ignores audio while Talk records
     and note the time to first audio. Close other heavy apps first (one model at a time, 16 GB).
 14. Owner: close the HAMZA window and check the menu bar icon (open / stop voice / quit); turn on
     Settings → Fon rejimi → start at login and log out/in once.
-16. Owner: Mac → Ilovalar: compare a few numbers with Activity Monitor; quit one unneeded app
-    with "Yopish" and check it asks to save if needed.
 15. Owner: Mac → Disk → Skanerlash; move one old item from Downloads to the Trash and put it
-    back from Finder to confirm. Next in Phase 7: running apps / processes view, permissions
-    status, sleep/wake recovery of mic and voice (Phase 6b).
+    back from Finder to confirm.
+16. Owner: Mac → Ilovalar: compare a few numbers with Activity Monitor; quit one unneeded app
+    with "Yopish" (check it asks to save if needed); search "Calculator" under installed apps and
+    press "Ochish". Settings → macOS ruxsatlari: check the statuses match System Settings.
+17. Owner: put the Mac to sleep with the mic on, wake it and check the mic comes back; switch to
+    AirPods while listening (Phase 6b).
+18. Owner: Studio → GIF: pick a short video, make a 3 s GIF, "Finderʼda koʻrsatish". Studio →
+    Audio: normalize a voice memo to m4a. Studio → Video: with speech-to-text chosen in
+    Settings → Ovoz, transcribe a 1–2 min Uzbek clip; check the SRT timing in QuickTime/IINA and
+    the subtitled MP4 copy (subtitles menu).
+19. Next code (no owner input needed): Phase 7 activity history (timeline of audited actions)
+    and file intelligence (find large/duplicate files, read-only); Phase 11 documents (PDF text
+    via the installed `pdftotext`, summaries). Needs owner input: wake word model download
+    (Phase 6), multi-device pairing (Phase 8), image/video generation models (Phase 9).
 
 ## Waiting on the owner
 1. Answer open questions: Apple Developer Program membership; commercial intent; HAMZA's own
