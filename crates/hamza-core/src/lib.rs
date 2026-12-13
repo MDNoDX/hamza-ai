@@ -3,6 +3,7 @@
 
 mod apps;
 mod chat;
+mod files;
 mod grants;
 mod host;
 pub mod ipc;
@@ -21,9 +22,9 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 use hamza_agent::ToolRegistry;
 use hamza_agent::tools::{
-    AppOpenTool, AppQuitTool, AppsInstalledTool, AppsListTool, AudioNormalizeTool, GifMakeTool,
-    MediaInfoTool, MemoryRememberTool, NotesCreateTool, StorageScanTool, StorageTrashTool,
-    SystemMetricsTool, SystemTimeTool,
+    AppOpenTool, AppQuitTool, AppsInstalledTool, AppsListTool, AudioNormalizeTool, FilesFindTool,
+    GifMakeTool, MediaInfoTool, MemoryRememberTool, NotesCreateTool, StorageScanTool,
+    StorageTrashTool, SystemMetricsTool, SystemTimeTool,
 };
 use hamza_audit::{
     Anchor, AnchorStore, AnchorUpdate, AnchoredChainStatus, AuditDecision, AuditEntry, AuditError,
@@ -210,6 +211,7 @@ impl AppCore {
         tools.register(Arc::new(AppQuitTool::new()))?;
         tools.register(Arc::new(AppsInstalledTool::new(home)))?;
         tools.register(Arc::new(AppOpenTool::new(home)))?;
+        tools.register(Arc::new(FilesFindTool::new()))?;
         tools.register(Arc::new(MediaInfoTool::new()))?;
         tools.register(Arc::new(GifMakeTool::new(home)))?;
         tools.register(Arc::new(AudioNormalizeTool::new(home)))?;
@@ -748,6 +750,8 @@ mod tests {
             available,
             vec![
                 "core.audit",
+                "files.dedupe",
+                "files.find",
                 "mac.apps",
                 "mac.open",
                 "memory.manage",

@@ -239,7 +239,7 @@ pub fn move_to_trash(home: &Path, path: &Path) -> Result<(), SystemError> {
 }
 
 #[cfg(target_os = "macos")]
-fn trash(path: &Path) -> Result<(), SystemError> {
+pub(crate) fn trash(path: &Path) -> Result<(), SystemError> {
     use objc2_foundation::{NSFileManager, NSString, NSURL};
     let url = NSURL::fileURLWithPath(&NSString::from_str(&path.display().to_string()));
     NSFileManager::defaultManager()
@@ -248,7 +248,7 @@ fn trash(path: &Path) -> Result<(), SystemError> {
 }
 
 #[cfg(not(target_os = "macos"))]
-fn trash(_path: &Path) -> Result<(), SystemError> {
+pub(crate) fn trash(_path: &Path) -> Result<(), SystemError> {
     Err(SystemError::Unavailable(
         "Trash is available on macOS only".into(),
     ))

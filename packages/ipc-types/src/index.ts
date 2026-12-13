@@ -64,3 +64,6 @@ export type * from "./generated/ActivityGroupView";
 export type * from "./generated/ActivityQueryView";
 export type * from "./generated/ActivityItemView";
 export type * from "./generated/ActivityView";
+export type * from "./generated/FileEntryView";
+export type * from "./generated/DuplicateGroupView";
+export type * from "./generated/FileReportView";

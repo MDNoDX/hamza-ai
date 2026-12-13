@@ -11,13 +11,19 @@ use objc2_foundation::NSString;
 /// called off the main thread (AppKit panels live there only).
 pub fn pick_file(message: &str) -> Result<Option<PathBuf>, &'static str> {
     let mtm = MainThreadMarker::new().ok_or("the open panel must run on the main thread")?;
-    Ok(show(mtm, message))
+    Ok(show(mtm, message, false))
 }
 
-fn show(mtm: MainThreadMarker, message: &str) -> Option<PathBuf> {
+/// Like [`pick_file`], for one folder.
+pub fn pick_folder(message: &str) -> Result<Option<PathBuf>, &'static str> {
+    let mtm = MainThreadMarker::new().ok_or("the open panel must run on the main thread")?;
+    Ok(show(mtm, message, true))
+}
+
+fn show(mtm: MainThreadMarker, message: &str, folder: bool) -> Option<PathBuf> {
     let panel = NSOpenPanel::openPanel(mtm);
-    panel.setCanChooseFiles(true);
-    panel.setCanChooseDirectories(false);
+    panel.setCanChooseFiles(!folder);
+    panel.setCanChooseDirectories(folder);
     panel.setAllowsMultipleSelection(false);
     panel.setResolvesAliases(true);
     panel.setMessage(Some(&NSString::from_str(message)));

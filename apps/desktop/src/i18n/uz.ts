@@ -138,6 +138,10 @@ export const uz = {
   },
 
   capabilities: {
+    files: {
+      find: { title: "Katta va takror fayllar", description: "Siz tanlagan papkadagi eng katta fayllar va aynan bir xil nusxalar (faqat oʻqiydi)." },
+      dedupe: { title: "Takror nusxalarni olib tashlash", description: "Tasdiqdan soʻng bitta takror nusxani Savatga oʻtkazish; bir xil nusxa doim qoladi." },
+    },
     core: {
       audit: {
         title: "Audit jurnali",
@@ -276,6 +280,7 @@ export const uz = {
     media_exists: "Shu nomli fayl allaqachon bor; HAMZA hech qachon ustidan yozmaydi.",
     media_timeout: "Ish juda uzoq choʻzildi va toʻxtatildi. Qisqaroq qism tanlang.",
     reveal_failed: "Finder ochilmadi.",
+    dedupe_refused: "Olib tashlanmadi: nusxalar endi bir xil emas yoki bu oddiy fayl emas. Qayta skanerlang.",
     app_open_failed: "Ilova ochilmadi: u oʻrnatilganlar roʻyxatida yoʻq yoki macOS ocha olmadi.",
     app_protected: "Bu ilovani HAMZA yopmaydi (Finder, Dock yoki HAMZA oʻzi).",
     app_quit_failed: "Ilova yopilmadi: u allaqachon yopilgan yoki boshqa jarayon boʻlib qolgan.",

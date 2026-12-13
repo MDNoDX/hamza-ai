@@ -371,3 +371,8 @@
   failed on `bf761c2` and `fa2f7ef` for that reason only).
 - `hamza-audit::AuditLog::search` (before_seq, since_ts, capability prefixes, literal text) →
   core `activity()` → `activity_list` command → Faollik page history with area/period/search/paging.
+
+## 2026-12-14 — Phase 7f (backend): file intelligence
+- Scanner, duplicate check, safe duplicate → Trash, folder picker, commands, agent `files_find`.
+- Rust tests only. The Fayllar page UI is the next step (ipc.ts wrappers `filesPick`,
+  `filesScan`, `filesTrashDuplicate` exist; error code `dedupe_refused` needs uz/en strings).

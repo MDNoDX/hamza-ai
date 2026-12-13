@@ -1061,3 +1061,68 @@ pub struct ActivityView {
     /// Older entries match too (ask again with `beforeSeq` = the last item's `seq`).
     pub more: bool,
 }
+
+/// One file in a folder report.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct FileEntryView {
+    pub path: String,
+    pub bytes: u64,
+    /// Last change, Unix seconds.
+    pub modified: i64,
+}
+
+/// Files with exactly the same content (SHA-256), oldest first.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct DuplicateGroupView {
+    pub hash: String,
+    pub bytes: u64,
+    pub files: Vec<FileEntryView>,
+}
+
+/// The biggest files and exact duplicates under one folder.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct FileReportView {
+    pub root: String,
+    pub files: u64,
+    pub bytes: u64,
+    pub largest: Vec<FileEntryView>,
+    pub duplicates: Vec<DuplicateGroupView>,
+    pub partial: bool,
+}
+
+impl From<hamza_system::files::FileEntry> for FileEntryView {
+    fn from(f: hamza_system::files::FileEntry) -> Self {
+        Self {
+            path: f.path.display().to_string(),
+            bytes: f.bytes,
+            modified: f.modified,
+        }
+    }
+}
+
+impl From<hamza_system::files::FileReport> for FileReportView {
+    fn from(r: hamza_system::files::FileReport) -> Self {
+        Self {
+            root: r.root.display().to_string(),
+            files: r.files,
+            bytes: r.bytes,
+            largest: r.largest.into_iter().map(Into::into).collect(),
+            duplicates: r
+                .duplicates
+                .into_iter()
+                .map(|g| DuplicateGroupView {
+                    hash: g.hash,
+                    bytes: g.bytes,
+                    files: g.files.into_iter().map(Into::into).collect(),
+                })
+                .collect(),
+            partial: r.partial,
+        }
+    }
+}

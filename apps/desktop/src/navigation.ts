@@ -71,7 +71,7 @@ const list: readonly Destination[] = [
   { id: "documents", section: "studio", capabilities: ["documents.office"] },
   { id: "mac", section: "mac", capabilities: ["system.metrics", "mac.apps"] },
   { id: "storage", section: "mac", capabilities: ["storage.scan", "storage.cleanup"] },
-  { id: "files", section: "mac", capabilities: ["storage.scan"] },
+  { id: "files", section: "mac", capabilities: ["files.find", "files.dedupe", "storage.scan"] },
   { id: "apps", section: "mac", capabilities: ["system.processes", "mac.apps", "mac.open"] },
   { id: "browser", section: "mac", capabilities: ["browser.research"] },
   { id: "projects", section: "projects", capabilities: ["projects.creative"] },

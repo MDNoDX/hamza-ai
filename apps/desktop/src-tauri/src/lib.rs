@@ -285,6 +285,67 @@ async fn media_pick(
     }
 }
 
+/// The macOS folder panel (main thread), then the folder report (blocking thread).
+#[tauri::command]
+async fn files_pick(
+    app: tauri::AppHandle,
+    core: State<'_, AppCore>,
+    message: String,
+) -> IpcResult<Option<hamza_core::ipc::FileReportView>> {
+    let (tx, rx) = std::sync::mpsc::channel();
+    app.run_on_main_thread(move || {
+        let _ = tx.send(AppCore::pick_folder(&message));
+    })
+    .map_err(internal)?;
+    let picked = tauri::async_runtime::spawn_blocking(move || rx.recv())
+        .await
+        .map_err(internal)?
+        .map_err(internal)?;
+    let Some(path) = ipc(picked)? else {
+        return Ok(None);
+    };
+    let core = core.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || core.files_scan(&path))
+        .await
+        .map_err(internal)
+        .and_then(ipc)
+        .map(Some)
+}
+
+/// Scan a folder again (after a removal).
+#[tauri::command]
+async fn files_scan(
+    core: State<'_, AppCore>,
+    path: String,
+) -> IpcResult<hamza_core::ipc::FileReportView> {
+    let core = core.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || core.files_scan(std::path::Path::new(&path)))
+        .await
+        .map_err(internal)
+        .and_then(ipc)
+}
+
+/// Move one duplicate copy to the Trash after the owner confirmed (an identical copy stays).
+#[tauri::command]
+async fn files_trash_duplicate(
+    core: State<'_, AppCore>,
+    remove: String,
+    keep: String,
+    hash: String,
+) -> IpcResult<()> {
+    let core = core.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        core.files_trash_duplicate(
+            std::path::Path::new(&remove),
+            std::path::Path::new(&keep),
+            &hash,
+        )
+    })
+    .await
+    .map_err(internal)
+    .and_then(ipc)
+}
+
 /// Make a GIF from a picked video into ~/Movies/HAMZA.
 #[tauri::command]
 async fn media_gif(
@@ -628,6 +689,9 @@ pub fn run() -> tauri::Result<()> {
             voice_speak_append,
             system_metrics,
             apps_installed,
+            files_pick,
+            files_scan,
+            files_trash_duplicate,
             media_pick,
             media_gif,
             media_normalize,

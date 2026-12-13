@@ -1644,6 +1644,7 @@ dependencies = [
  "objc2-foundation",
  "plist",
  "serde",
+ "sha2",
  "sysinfo",
  "tempfile",
  "thiserror 2.0.21",

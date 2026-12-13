@@ -339,6 +339,8 @@ mod tests {
                 "chat.cloud",
                 "chat.local",
                 "core.audit",
+                "files.dedupe",
+                "files.find",
                 "mac.apps",
                 "mac.open",
                 "media.gif",

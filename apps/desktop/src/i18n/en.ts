@@ -116,6 +116,10 @@ export const en: Messages = {
   },
 
   capabilities: {
+    files: {
+      find: { title: "Big and duplicate files", description: "The biggest files and exact duplicates in a folder you pick (read-only)." },
+      dedupe: { title: "Remove duplicate copies", description: "Move one duplicate copy to the Trash after you confirm; an identical copy always stays." },
+    },
     core: {
       audit: {
         title: "Audit log",
@@ -245,6 +249,7 @@ export const en: Messages = {
     media_exists: "A file with that name already exists; HAMZA never overwrites.",
     media_timeout: "The job took too long and was stopped. Choose a shorter part.",
     reveal_failed: "The Finder did not open.",
+    dedupe_refused: "Not removed: the copies are no longer identical, or this is not a regular file. Scan again.",
     app_open_failed: "The app did not open: it is not in the installed list, or macOS could not open it.",
     app_protected: "HAMZA does not quit this app (Finder, Dock or HAMZA itself).",
     app_quit_failed: "The app was not asked to quit: it already closed or the process changed.",

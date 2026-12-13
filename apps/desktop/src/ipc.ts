@@ -33,6 +33,7 @@ import type {
   MediaResultView,
   GifRequest,
   ActivityQueryView,
+  FileReportView,
   ActivityView,
   TranscribeProgressView,
   TranscriptFilesView,
@@ -178,6 +179,13 @@ export const ipc = {
   systemMetrics: () => call<MacMetricsView>("system_metrics"),
   /** Apps in the Applications folders, sorted by name. */
   appsInstalled: () => call<InstalledAppView[]>("apps_installed"),
+  /** macOS folder panel, then the biggest files and exact duplicates there; null on cancel. */
+  filesPick: (message: string) => call<FileReportView | null>("files_pick", { message }),
+  /** Scan a folder again. */
+  filesScan: (path: string) => call<FileReportView>("files_scan", { path }),
+  /** Move one duplicate copy to the Trash (an identical copy stays). */
+  filesTrashDuplicate: (remove: string, keep: string, hash: string) =>
+    call<null>("files_trash_duplicate", { remove, keep, hash }),
   /** macOS open panel, then the chosen file's media details; null when cancelled. */
   mediaPick: (message: string) => call<MediaInfoView | null>("media_pick", { message }),
   /** Make a GIF from part of a video into ~/Movies/HAMZA. */
