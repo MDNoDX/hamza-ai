@@ -317,6 +317,14 @@ describe("Home", () => {
     await level(false);
     expect(screen.queryByRole("alert")).toBeNull();
 
+    // The device dropped (sleep), then the native side reopened it on another device.
+    await act(async () => emit({ event: "ended", data: { code: "mic_failed" } }));
+    expect(screen.getByRole("alert")).toBeTruthy();
+    await act(async () => emit({ event: "resumed", data: { device: "AirPods" } }));
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByText("AirPods")).toBeTruthy();
+    expect(screen.getByText(uz.orb.state.listening)).toBeTruthy();
+
     fireEvent.click(screen.getByRole("button", { name: uz.mic.stop }));
     expect(await screen.findByText(uz.orb.state.idle)).toBeTruthy();
     expect(mocks.micStop).toHaveBeenCalled();

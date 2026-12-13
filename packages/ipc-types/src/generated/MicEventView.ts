@@ -8,4 +8,4 @@ export type MicEventView = { "event": "level", "data": { level: number, low: num
 /**
  * Only exact zeros so far: on macOS that usually means mic permission is off.
  */
-silentInput: boolean, } } | { "event": "ended", "data": { code: string, } };
+silentInput: boolean, } } | { "event": "ended", "data": { code: string, } } | { "event": "resumed", "data": { device: string, } };

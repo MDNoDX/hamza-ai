@@ -58,7 +58,41 @@ fn bundled(exe: &Path) -> bool {
         && !exe.to_string_lossy().contains("/target/")
 }
 
+/// How often the sleep watcher looks at the clocks.
+const POWER_TICK: std::time::Duration = std::time::Duration::from_secs(5);
+/// Wall-clock time that passed beyond the awake (monotonic) time and counts as a sleep.
+const SLEEP_GAP: std::time::Duration = std::time::Duration::from_secs(15);
+
+/// True when the wall clock moved `SLEEP_GAP` further than the awake clock, i.e. the Mac slept
+/// in between (on macOS `Instant` does not advance during sleep).
+pub fn slept(wall: std::time::Duration, awake: std::time::Duration) -> bool {
+    wall.saturating_sub(awake) > SLEEP_GAP
+}
+
 impl AppCore {
+    /// Watch for the Mac waking from sleep and reopen the microphone (and hands-free) the owner
+    /// left on. Runs for the life of the app on its own thread.
+    pub fn watch_power(&self) {
+        let core = std::sync::Arc::downgrade(&self.shared());
+        let _ = std::thread::Builder::new()
+            .name("hamza-power".into())
+            .spawn(move || {
+                loop {
+                    let wall = std::time::SystemTime::now();
+                    let awake = std::time::Instant::now();
+                    std::thread::sleep(POWER_TICK);
+                    let Some(inner) = core.upgrade() else { return };
+                    let wall = wall.elapsed().unwrap_or_default();
+                    if slept(wall, awake.elapsed()) {
+                        let core = AppCore { inner };
+                        if let Err(e) = core.voice_resume("the Mac woke from sleep") {
+                            eprintln!("hamza: mic not reopened after wake: {e}");
+                        }
+                    }
+                }
+            });
+    }
+
     pub fn shell_options(&self) -> Result<ShellView, CoreError> {
         let background = self.db()?.get_setting(BACKGROUND_KEY)?.as_deref() != Some("false");
         Ok(ShellView {
@@ -108,6 +142,21 @@ impl AppCore {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_wall_clock_jump_beyond_the_awake_time_is_a_sleep() {
+        use std::time::Duration;
+        assert!(!slept(Duration::from_secs(5), Duration::from_secs(5)));
+        assert!(
+            !slept(Duration::from_secs(12), Duration::from_secs(5)),
+            "busy, not asleep"
+        );
+        assert!(slept(Duration::from_secs(600), Duration::from_secs(5)));
+        assert!(
+            !slept(Duration::from_secs(0), Duration::from_secs(5)),
+            "clock set back"
+        );
+    }
     use crate::keychain::MemorySecretStore;
     use std::sync::Arc;
 

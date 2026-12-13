@@ -35,6 +35,9 @@ export function MicProvider({ children }: { children: ReactNode }) {
       const { level, low, mid, high, silentInput } = event.data;
       orbAudio.current = { level, low, mid, high };
       setStatus((s) => (s.kind === "on" && s.silentInput !== silentInput ? { ...s, silentInput } : s));
+    } else if (event.event === "resumed") {
+      // Reopened by the native side after sleep or a device change.
+      setStatus({ kind: "on", device: event.data.device, silentInput: false });
     } else {
       orbAudio.current = { ...SILENT };
       setStatus({ kind: "error", code: event.data.code });

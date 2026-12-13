@@ -58,6 +58,9 @@ const MIC_CAPABILITY: &str = "voice.mic";
 struct Running {
     session: Box<dyn MicSession>,
     ended: Arc<AtomicBool>,
+    /// Where this capture's events go; kept so the capture can be reopened after sleep or a
+    /// device change without the UI asking again.
+    sink: MicSink,
 }
 
 /// One hands-free session. `cancelled` is set when it stops, so turns still queued for
@@ -66,6 +69,10 @@ struct Running {
 struct ListenSession {
     listener: Listener,
     cancelled: Arc<AtomicBool>,
+    /// Kept to restart listening with the same privacy rule after the mic is reopened.
+    local_only: bool,
+    sink: ListenSink,
+    runtime: tokio::runtime::Handle,
 }
 
 pub(crate) struct VoiceState {
@@ -86,7 +93,18 @@ pub(crate) struct VoiceState {
     /// Text still to read for the current reading (more may come while a reply streams).
     queue: Mutex<Option<Arc<ReadQueue>>>,
     detector: Mutex<DetectorFactory>,
+    /// Changes on every mic start/stop; a pending automatic reopen of an older capture is
+    /// dropped.
+    mic_gen: AtomicU64,
+    /// Last automatic reopen after a capture ended, so a device that keeps failing is not
+    /// reopened in a loop.
+    last_auto_resume: Mutex<Option<Instant>>,
+    /// Wait before reopening a capture that ended by itself (device switch settles).
+    resume_delay: Mutex<Duration>,
 }
+
+/// At most one automatic reopen per this interval.
+const AUTO_RESUME_EVERY: Duration = Duration::from_secs(30);
 
 /// How long an open reading waits for more text before it ends by itself.
 const QUEUE_IDLE: Duration = Duration::from_secs(60);
@@ -174,6 +192,9 @@ impl Default for VoiceState {
                     .map(|v| Box::new(v) as Box<dyn SpeechDetector>)
                     .map_err(|e| e.to_string())
             })),
+            mic_gen: AtomicU64::new(0),
+            last_auto_resume: Mutex::new(None),
+            resume_delay: Mutex::new(Duration::from_secs(2)),
         }
     }
 }
@@ -486,8 +507,10 @@ impl AppCore {
         let ended = Arc::new(AtomicBool::new(false));
         let flag = ended.clone();
         let core = Arc::downgrade(&self.shared());
+        let generation = self.voice.mic_gen.fetch_add(1, Ordering::SeqCst) + 1;
+        let events = sink.clone();
         let on_event = Box::new(move |event: MicEvent| match event {
-            MicEvent::Level(l) => sink(MicEventView::Level {
+            MicEvent::Level(l) => events(MicEventView::Level {
                 level: l.level,
                 low: l.low,
                 mid: l.mid,
@@ -496,11 +519,13 @@ impl AppCore {
             }),
             MicEvent::Ended(reason) => {
                 flag.store(true, Ordering::SeqCst);
-                sink(MicEventView::Ended {
+                events(MicEventView::Ended {
                     code: "mic_failed".into(),
                 });
                 if let Some(inner) = core.upgrade() {
-                    AppCore { inner }.audit_mic("ended", &format!("capture ended: {reason}"));
+                    let core = AppCore { inner };
+                    core.audit_mic("ended", &format!("capture ended: {reason}"));
+                    core.schedule_auto_resume(generation);
                 }
             }
         });
@@ -519,7 +544,11 @@ impl AppCore {
                 info.device, info.sample_rate, info.channels
             ),
         );
-        *self.voice_mic()? = Some(Running { session, ended });
+        *self.voice_mic()? = Some(Running {
+            session,
+            ended,
+            sink,
+        });
         Ok(MicInfoView {
             device: info.device,
             sample_rate: info.sample_rate,
@@ -529,6 +558,7 @@ impl AppCore {
 
     /// Close the microphone. Returns whether it was open.
     pub fn mic_stop(&self) -> bool {
+        self.voice.mic_gen.fetch_add(1, Ordering::SeqCst);
         self.voice_listen_stop();
         self.release_ptt_pause();
         let running = match self.voice_mic() {
@@ -922,14 +952,23 @@ impl AppCore {
     /// text with the chosen speech-to-text model. Needs the mic open and speech-to-text set up.
     /// Must run inside the async runtime (transcription runs on a task).
     pub fn voice_listen_start(&self, local_only: bool, sink: ListenSink) -> Result<(), CoreError> {
+        let runtime = tokio::runtime::Handle::try_current()
+            .map_err(|_| CoreError::coded("internal", "no async runtime"))?;
+        self.listen_start_on(runtime, local_only, sink)
+    }
+
+    fn listen_start_on(
+        &self,
+        runtime: tokio::runtime::Handle,
+        local_only: bool,
+        sink: ListenSink,
+    ) -> Result<(), CoreError> {
         let settings = self.voice_settings()?;
         let choice = settings
             .asr
             .clone()
             .ok_or_else(|| CoreError::coded("asr_off", "speech-to-text is not set up"))?;
         self.voice_model_ready(&choice, &settings.options, local_only, "asr_off")?;
-        let runtime = tokio::runtime::Handle::try_current()
-            .map_err(|_| CoreError::coded("internal", "no async runtime"))?;
         self.voice_listen_stop();
         let (tap, rate) = {
             let mic = self.voice_mic()?;
@@ -972,6 +1011,7 @@ impl AppCore {
         let cancelled = Arc::new(AtomicBool::new(false));
         let core = self.clone();
         let stopped = cancelled.clone();
+        let kept = sink.clone();
         runtime.spawn(async move {
             while let Some(clip) = rx.recv().await {
                 if stopped.load(Ordering::SeqCst) {
@@ -997,12 +1037,93 @@ impl AppCore {
             Some(ListenSession {
                 listener,
                 cancelled,
+                local_only,
+                sink: kept,
+                runtime,
             });
         self.audit_mic(
             "listen",
             "hands-free on: speech end detected on this Mac; each turn goes to speech-to-text",
         );
         Ok(())
+    }
+
+    /// Reopen the microphone the owner left on (and hands-free listening, with the same privacy
+    /// rule), e.g. after the Mac woke from sleep or the input device changed. Returns whether
+    /// anything was reopened. Does nothing when the mic is off.
+    pub fn voice_resume(&self, why: &str) -> Result<bool, CoreError> {
+        let sink = match self.voice_mic()?.as_ref() {
+            Some(r) => r.sink.clone(),
+            None => return Ok(false),
+        };
+        let listen = self.voice.listener.lock().ok().and_then(|l| {
+            l.as_ref()
+                .map(|s| (s.local_only, s.sink.clone(), s.runtime.clone()))
+        });
+        let info = self.mic_start(sink.clone())?;
+        if !self.mic_active() {
+            // The new capture ended at once; its Ended event already went out.
+            return Ok(false);
+        }
+        sink(MicEventView::Resumed {
+            device: info.device.clone(),
+        });
+        let mut outcome = format!("microphone reopened after {why} on {}", info.device);
+        if let Some((local_only, listen_sink, runtime)) = listen {
+            match self.listen_start_on(runtime, local_only, listen_sink.clone()) {
+                Ok(()) => outcome.push_str("; hands-free resumed"),
+                Err(e) => {
+                    listen_sink(ListenEventView::Failed {
+                        code: e.code().into(),
+                    });
+                    outcome.push_str("; hands-free not resumed");
+                }
+            }
+        }
+        self.audit_mic("resume", &outcome);
+        Ok(true)
+    }
+
+    /// After a capture ended by itself, try once to reopen it (rate-limited), unless the owner
+    /// stopped or restarted the mic meanwhile.
+    fn schedule_auto_resume(&self, generation: u64) {
+        let delay = self
+            .voice
+            .resume_delay
+            .lock()
+            .map(|d| *d)
+            .unwrap_or(Duration::from_secs(2));
+        let core = Arc::downgrade(&self.shared());
+        let _ = std::thread::Builder::new()
+            .name("hamza-mic-resume".into())
+            .spawn(move || {
+                std::thread::sleep(delay);
+                let Some(inner) = core.upgrade() else { return };
+                let core = AppCore { inner };
+                if core.voice.mic_gen.load(Ordering::SeqCst) != generation {
+                    return;
+                }
+                {
+                    let Ok(mut last) = core.voice.last_auto_resume.lock() else {
+                        return;
+                    };
+                    if last.is_some_and(|t| t.elapsed() < AUTO_RESUME_EVERY) {
+                        return;
+                    }
+                    *last = Some(Instant::now());
+                }
+                if let Err(e) = core.voice_resume("the input device stopped") {
+                    core.audit_mic("resume", &format!("not reopened: {e}"));
+                }
+            });
+    }
+
+    /// Tests only: how long to wait before reopening a capture that ended by itself.
+    #[doc(hidden)]
+    pub fn set_mic_resume_delay(&self, delay: Duration) {
+        if let Ok(mut d) = self.voice.resume_delay.lock() {
+            *d = delay;
+        }
     }
 
     /// Stop hands-free listening. Returns whether it was on.
@@ -1285,6 +1406,90 @@ mod tests {
         let seen = Arc::new(StdMutex::new(Vec::new()));
         let s = seen.clone();
         (Arc::new(move |e| s.lock().unwrap().push(e)), seen)
+    }
+
+    /// Ends by itself on the first start only (a device that dropped once, e.g. after sleep).
+    struct FlakyMic(std::sync::atomic::AtomicUsize);
+
+    impl MicSource for FlakyMic {
+        fn start(
+            &self,
+            on_event: Box<dyn FnMut(MicEvent) + Send>,
+        ) -> Result<Box<dyn MicSession>, VoiceError> {
+            let first = self.0.fetch_add(1, Ordering::SeqCst) == 0;
+            FakeMic {
+                end: first,
+                fail: false,
+                clip: None,
+            }
+            .start(on_event)
+        }
+    }
+
+    #[test]
+    fn a_capture_that_ends_by_itself_is_reopened_once_and_the_ui_is_told() {
+        let (_dir, core) = open_core();
+        core.set_mic_resume_delay(Duration::from_millis(10));
+        core.set_mic_source(Arc::new(FlakyMic(Default::default())));
+        let (sink, seen) = collect();
+        core.mic_start(sink).unwrap();
+        assert!(!core.mic_active());
+        let deadline = Instant::now() + Duration::from_secs(3);
+        while !core.mic_active() && Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        assert!(core.mic_active(), "reopened by itself");
+        // Wait for the Resumed event (sent right after the reopen).
+        while Instant::now() < deadline
+            && !seen
+                .lock()
+                .unwrap()
+                .iter()
+                .any(|e| matches!(e, MicEventView::Resumed { .. }))
+        {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        let events = seen.lock().unwrap().clone();
+        let ended = events
+            .iter()
+            .position(|e| matches!(e, MicEventView::Ended { .. }))
+            .unwrap();
+        let resumed = events
+            .iter()
+            .position(|e| matches!(e, MicEventView::Resumed { device } if device == "Test Mic"))
+            .unwrap();
+        assert!(ended < resumed);
+        assert!(
+            mic_outcomes(&core)
+                .iter()
+                .any(|o| o.contains("reopened after"))
+        );
+    }
+
+    #[test]
+    fn resume_after_wake_reopens_only_a_mic_the_owner_left_on() {
+        let (_dir, core) = open_core();
+        core.set_mic_source(Arc::new(FakeMic {
+            end: false,
+            fail: false,
+            clip: None,
+        }));
+        assert!(
+            !core.voice_resume("wake").unwrap(),
+            "mic off: nothing to do"
+        );
+        let (sink, seen) = collect();
+        core.mic_start(sink).unwrap();
+        assert!(core.voice_resume("wake").unwrap());
+        assert!(core.mic_active());
+        assert!(
+            seen.lock()
+                .unwrap()
+                .iter()
+                .any(|e| matches!(e, MicEventView::Resumed { .. }))
+        );
+        assert!(core.mic_stop());
+        assert!(!core.voice_resume("wake").unwrap(), "stopped by the owner");
     }
 
     fn mic_outcomes(core: &AppCore) -> Vec<String> {

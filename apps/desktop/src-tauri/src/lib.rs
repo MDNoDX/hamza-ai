@@ -401,6 +401,8 @@ pub fn run() -> tauri::Result<()> {
         .setup(|app| {
             let paths = app.path();
             let core = AppCore::open(&paths.app_data_dir()?, &paths.home_dir()?)?;
+            // Reopen a mic the owner left on after the Mac wakes from sleep.
+            core.watch_power();
             app.manage(core);
             // Started by the login item: stay in the menu bar until opened.
             if std::env::args().any(|a| a == hamza_core::shell::BACKGROUND_ARG) {

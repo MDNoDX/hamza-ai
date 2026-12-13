@@ -321,3 +321,13 @@
   protected bundles and a pid that is not the named app are refused; UI with mocks.
 - Not tested: quitting a real app (not done while the owner is using the Mac), numbers compared
   with Activity Monitor, the page in the packaged app.
+
+## 2026-12-13 — Phase 6b: mic recovery after sleep and device changes
+- Core keeps each capture's event sink and the hands-free session's privacy rule and runtime;
+  `voice_resume(why)` reopens both; new mic event `resumed {device}` (UI back to "on").
+- `watch_power()` (desktop setup): wall vs awake clock every 5 s → reopen after a sleep.
+- A capture that ended by itself is reopened once after 2 s (rate limit 30 s, cancelled if the
+  owner stops/restarts the mic); audited.
+- Tests: fake mic that drops once is reopened and the UI gets `ended` then `resumed`; resume does
+  nothing when the mic is off or was stopped by the owner; the sleep-gap rule; UI mock test.
+- Not tested: a real sleep/wake cycle and a real device switch (needs the owner's Mac idle).

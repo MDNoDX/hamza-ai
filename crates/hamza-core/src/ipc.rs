@@ -508,6 +508,8 @@ pub enum MicEventView {
     },
     /// Capture stopped on its own (device removed, …).
     Ended { code: String },
+    /// The capture was reopened by itself (after sleep or a device change); levels follow.
+    Resumed { device: String },
 }
 
 /// The owner's choice of a voice model (speech-to-text or text-to-speech).
