@@ -1,6 +1,6 @@
 [package]
 name = "hamza-system"
-description = "HAMZA system intelligence: Mac metrics (CPU, memory, swap, disk, battery)"
+description = "HAMZA system intelligence: Mac metrics, storage, processes and running apps"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -11,11 +11,13 @@ publish.workspace = true
 # MIT. Only CPU/memory and disk readers are compiled in.
 sysinfo = { version = "0.40", default-features = false, features = ["system", "disk"] }
 serde.workspace = true
+thiserror.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
 # MIT/Apache-2.0 (already in the tree via Tauri). Only NSFileManager trash is used.
-objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSFileManager", "NSURL", "NSString", "NSError"] }
-thiserror.workspace = true
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSFileManager", "NSURL", "NSString", "NSError", "NSArray"] }
+# MIT/Apache-2.0 (already in the tree via Tauri). Only the running-apps list and polite quit.
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "libc", "NSRunningApplication", "NSWorkspace"] }
 
 [dev-dependencies]
 tempfile.workspace = true

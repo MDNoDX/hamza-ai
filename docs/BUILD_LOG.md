@@ -306,3 +306,18 @@
   (no Full Disk Access for the terminal).
 - Not tested: a real move to the Trash on this Mac, Finder "Put Back", the page in the
   packaged app (first scan will show macOS's Downloads access prompt).
+
+## 2026-12-13 — Phase 7b: running apps and processes
+- `hamza-system::processes`: `ProcessReader` (sysinfo; two samples when stale), running apps via
+  `objc2-app-kit` NSWorkspace, `request_quit(pid, bundle_id)` via NSRunningApplication terminate.
+- Core `processes()` / `app_quit()` (audited as the owner's action); agent tools `apps_list`
+  (READ_ONLY, External) and `app_quit` (MODIFYING, target = bundle id); catalog: new
+  `system.processes`, `mac.apps` implemented as MODIFYING.
+- UI: Mac → Ilovalar page (`apps/AppsPage.tsx`), Quit with a confirm step; errors
+  `app_protected`, `app_quit_failed`.
+- Also: `thiserror` was by mistake under the macOS-only dependency table of `hamza-system`; moved
+  back.
+- Tests: real process snapshot on this Mac (own process listed with memory, sorted by CPU),
+  protected bundles and a pid that is not the named app are refused; UI with mocks.
+- Not tested: quitting a real app (not done while the owner is using the Mac), numbers compared
+  with Activity Monitor, the page in the packaged app.

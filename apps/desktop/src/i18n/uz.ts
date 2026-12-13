@@ -70,7 +70,7 @@ export const uz = {
     mac: { title: "Mac boshqaruvi", summary: "Mahalliy yordamchi orqali tizim koʻrsatkichlari va ilovalarni boshqarish." },
     storage: { title: "Disk", summary: "Disk joyini nima egallaganini koʻrish va qaytariladigan tarzda tozalash." },
     files: { title: "Fayllar", summary: "Fayllarni indamay oʻchirmasdan topish va tartiblash." },
-    apps: { title: "Ilovalar", summary: "Oʻrnatilgan ilovalarni ochish, yopish va koʻrish." },
+    apps: { title: "Ilovalar", summary: "Ochiq ilovalar va jarayonlarni koʻrish, keraksizini tasdiq bilan yopish." },
     browser: { title: "Brauzer", summary: "Har bir sahifani ishonchsiz maʼlumot deb biladigan avtomatik brauzer." },
     projects: { title: "Loyihalar", summary: "Ijodiy loyihalaringiz — asl fayllaringizga tegmaydi." },
     settings: { title: "Sozlamalar", summary: "Ushbu versiya, uning maʼlumotlar jildi va interfeys sozlamalari." },
@@ -153,6 +153,7 @@ export const uz = {
         title: "Mac koʻrsatkichlari",
         description: "Protsessor (CPU), xotira bosimi, almashinuv xotirasi, disk va batareya.",
       },
+      processes: { title: "Ochiq ilovalar va jarayonlar", description: "Ochiq ilovalar va eng band jarayonlar: protsessor va xotira." },
       time: { title: "Joriy vaqt", description: "Joriy vaqt va ilova haqida maʼlumot." },
     },
     storage: {
@@ -189,7 +190,7 @@ export const uz = {
       },
     },
     mac: {
-      apps: { title: "Ilovalar", description: "Ilovalar roʻyxati, ularni ochish va yopish — mahalliy yordamchi orqali." },
+      apps: { title: "Ilovani yopish", description: "Ochiq ilovani tasdiqdan soʻng yopishni soʻrash (⌘Q kabi); majburan yopmaydi." },
     },
     projects: {
       creative: {
@@ -267,6 +268,8 @@ export const uz = {
     provider_auth: "Provayder kalitni qabul qilmadi. Sozlamalarda API kalitini tekshirib, qayta kiriting.",
     not_cleanable: "Faqat Yuklanmalar, keshlar, DerivedData yoki loglar ichidagi yuqori darajadagi elementni Savatga oʻtkazish mumkin.",
     trash_failed: "Savatga oʻtkazib boʻlmadi. Element ishlatilayotgan yoki ruxsat yoʻq boʻlishi mumkin.",
+    app_protected: "Bu ilovani HAMZA yopmaydi (Finder, Dock yoki HAMZA oʻzi).",
+    app_quit_failed: "Ilova yopilmadi: u allaqachon yopilgan yoki boshqa jarayon boʻlib qolgan.",
     not_bundled: "Bu faqat oʻrnatilgan HAMZA.app uchun ishlaydi (Ilovalar papkasidagi), ishlab chiqish nusxasi uchun emas.",
     provider_billing: "Bu provayder hisobida mablagʻ yoʻq yoki pullik tarif kerak. HAMZA boshqa provayderga oʻtadi.",
     rate_limited: "Provayder soʻrovlarni vaqtincha cheklab qoʻydi. Birozdan soʻng qayta urinib koʻring.",
@@ -483,6 +486,8 @@ export const uz = {
     plan_submit: "Reja tuzish",
     storage_scan: "Disk joyini oʻlchash",
     storage_trash: "Savatga oʻtkazish",
+    apps_list: "Ochiq ilovalarni koʻrish",
+    app_quit: "Ilovani yopish",
   },
 
   notices: {
@@ -527,6 +532,26 @@ export const uz = {
       logs: "Ilova loglari; odatda xavfsiz.",
       trash: "Joyni boʻshatish uchun Savatni Finderda oʻzingiz boʻshating.",
     },
+  },
+
+  appsView: {
+    refresh: "Yangilash",
+    loading: "Oʻqilmoqda…",
+    appsTitle: "Ochiq ilovalar",
+    appsDescription: "Xotira boʻyicha saralangan. «Yopish» ⌘Q kabi ishlaydi: ilova saqlashni soʻrashi yoki rad etishi mumkin.",
+    processesTitle: "Eng band jarayonlar",
+    processesDescription: "Jami {count} ta jarayon. Protsessor — bitta yadroga nisbatan foiz, macOS tizim monitoridagidek.",
+    cpu: "Protsessor {value}%",
+    memory: "{value} MB",
+    active: "faol",
+    hidden: "yashirin",
+    system: "tizim",
+    quit: "Yopish",
+    confirm: "Ha, yopilsin",
+    cancel: "Bekor qilish",
+    asked: "«{name}» ga yopilish soʻrovi yuborildi.",
+    refused: "«{name}» yopilish soʻrovini qabul qilmadi.",
+    empty: "Ochiq ilova topilmadi.",
   },
 
   shell: {

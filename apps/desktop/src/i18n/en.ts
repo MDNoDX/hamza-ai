@@ -48,7 +48,7 @@ export const en: Messages = {
     mac: { title: "Mac Control", summary: "Live system metrics and app control through the native helper." },
     storage: { title: "Storage", summary: "See what uses disk space and clean up reversibly." },
     files: { title: "Files", summary: "Find and organise files without silent deletes." },
-    apps: { title: "Applications", summary: "Open, quit and inspect installed apps." },
+    apps: { title: "Applications", summary: "See open apps and processes, and quit one after you confirm." },
     browser: { title: "Browser", summary: "An automated browser that treats every page as untrusted data." },
     projects: { title: "Projects", summary: "Your creative projects, kept non-destructive." },
     settings: { title: "Settings", summary: "This build, its data folder and your interface preferences." },
@@ -128,13 +128,14 @@ export const en: Messages = {
     },
     system: {
       metrics: { title: "Mac metrics", description: "CPU, memory pressure, swap, disk and battery." },
+      processes: { title: "Running apps and processes", description: "Open apps and the busiest processes, with CPU and memory." },
       time: { title: "Current time", description: "Current time and app info." },
     },
     storage: {
       scan: { title: "Storage scan", description: "Find what uses disk space." },
       cleanup: {
         title: "Storage cleanup",
-        description: "Move approved items to Trash or quarantine, with restore.",
+        description: "Move approved items to the Trash (Finder can put them back).",
       },
     },
     browser: {
@@ -161,7 +162,7 @@ export const en: Messages = {
       },
     },
     mac: {
-      apps: { title: "Applications", description: "List, open and quit apps through the native helper." },
+      apps: { title: "Quit apps", description: "Ask an open app to quit after approval (like ⌘Q); never force-quits." },
     },
     projects: {
       creative: {
@@ -236,6 +237,8 @@ export const en: Messages = {
     provider_auth: "The provider rejected the key. Check your API key in Settings and enter it again.",
     not_cleanable: "Only a top-level item of Downloads, caches, DerivedData or logs can go to the Trash.",
     trash_failed: "Could not move it to the Trash. It may be in use, or access was refused.",
+    app_protected: "HAMZA does not quit this app (Finder, Dock or HAMZA itself).",
+    app_quit_failed: "The app was not asked to quit: it already closed or the process changed.",
     not_bundled: "This works only for the installed HAMZA.app (in Applications), not for a development build.",
     provider_billing: "This provider account has no credit or needs a paid plan. HAMZA moves to another provider.",
     rate_limited: "The provider is temporarily limiting requests. Wait a moment and try again.",
@@ -452,6 +455,8 @@ export const en: Messages = {
     plan_submit: "Make a plan",
     storage_scan: "Measure disk space",
     storage_trash: "Move to the Trash",
+    apps_list: "See open apps",
+    app_quit: "Quit an app",
   },
 
   notices: {
@@ -495,6 +500,26 @@ export const en: Messages = {
       logs: "App logs; usually safe.",
       trash: "Empty the Trash yourself in Finder to free the space.",
     },
+  },
+
+  appsView: {
+    refresh: "Refresh",
+    loading: "Reading…",
+    appsTitle: "Open apps",
+    appsDescription: "Sorted by memory. Quit works like ⌘Q: the app may ask to save, or refuse.",
+    processesTitle: "Busiest processes",
+    processesDescription: "{count} processes in all. CPU is percent of one core (as in Activity Monitor).",
+    cpu: "CPU {value}%",
+    memory: "{value} MB",
+    active: "active",
+    hidden: "hidden",
+    system: "system",
+    quit: "Quit",
+    confirm: "Yes, quit",
+    cancel: "Cancel",
+    asked: "Asked “{name}” to quit.",
+    refused: "“{name}” did not accept the quit request.",
+    empty: "No open apps found.",
   },
 
   shell: {

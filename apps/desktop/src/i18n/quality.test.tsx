@@ -61,6 +61,8 @@ const TASKS = [
 vi.mock("../ipc", () => ({
   isTauri: mocks.isTauri,
   ipc: {
+    processesList: () => Promise.resolve({ apps: [], processes: [], totalProcesses: 0 }),
+    storageScan: () => Promise.resolve([]),
     appInfo: mocks.appInfo,
     capabilities: mocks.capabilities,
     auditSummary: mocks.auditSummary,
@@ -152,7 +154,7 @@ const ALLOW = [
   "RAM", "GPU", "SQLite", "WAL", "FTS5",
   // Added for this UI: international words, key names, native language names, Intl zone labels.
   "AI", "Video", "Audio", "PDF", "DOCX", "XLSX", "PPTX", "Word", "Excel", "PowerPoint", "GB", "Enter", "Shift",
-  "English", "Language", "Oʻzbekcha", "GMT", "UTC", "Disk", "ms",
+  "English", "Language", "Oʻzbekcha", "GMT", "UTC", "Disk", "ms", "MB",
 ];
 const ALLOWED = new Set(ALLOW.map((w) => w.toLowerCase()));
 
@@ -208,7 +210,7 @@ describe("catalog integrity", () => {
       "provider_auth", "provider_billing", "rate_limited", "network", "timeout", "cancelled", "invalid_request", "model_not_found",
       "provider_unavailable", "bad_response", "policy_denied", "approval_denied", "tool_failed", "tool_timeout",
       "invalid_plan", "budget_exceeded", "no_eligible_model", "keychain", "internal", "unknown", "busy",
-      "test_unsupported", "open_failed", "mic_unavailable", "mic_denied", "mic_failed", "mic_off", "no_speech", "asr_off", "asr_cloud_blocked", "tts_off", "tts_cloud_blocked", "speaker_unavailable", "speaker_failed", "metrics_unavailable", "vad_failed", "memory_sensitive", "export_failed", "not_found", "not_bundled", "not_cleanable", "trash_failed",
+      "test_unsupported", "open_failed", "mic_unavailable", "mic_denied", "mic_failed", "mic_off", "no_speech", "asr_off", "asr_cloud_blocked", "tts_off", "tts_cloud_blocked", "speaker_unavailable", "speaker_failed", "metrics_unavailable", "vad_failed", "memory_sensitive", "export_failed", "not_found", "not_bundled", "not_cleanable", "trash_failed", "app_protected", "app_quit_failed",
     ];
     for (const code of codes) {
       expect(UZ[`errors.${code}`], code).toBeTruthy();

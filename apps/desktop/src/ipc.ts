@@ -27,6 +27,7 @@ import type {
   RoutingView,
   ShellView,
   StorageAreaView,
+  ProcessesView,
   TrayLabels,
   SpeakView,
   SpeechEventView,
@@ -163,6 +164,10 @@ export const ipc = {
   voiceSpeakAppend: (text: string, close: boolean) => call<boolean>("voice_speak_append", { text, close }),
   /** One live reading of CPU, memory, disk and battery (read-only). */
   systemMetrics: () => call<MacMetricsView>("system_metrics"),
+  /** Running apps and the busiest processes (read-only). */
+  processesList: () => call<ProcessesView>("processes_list"),
+  /** Politely ask one app to quit (like Cmd-Q); `true` when the app accepted the request. */
+  appQuit: (pid: number, bundleId: string) => call<boolean>("app_quit", { pid, bundleId }),
   /** Measure Downloads, caches, logs and the Trash (read-only, a few seconds). */
   storageScan: () => call<StorageAreaView[]>("storage_scan"),
   /** Move one top-level item of a cleanable area to the Trash (Finder can put it back). */

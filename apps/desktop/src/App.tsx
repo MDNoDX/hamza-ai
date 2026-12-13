@@ -9,6 +9,7 @@ import { DestinationPage } from "./pages/DestinationPage";
 import { HomePage } from "./pages/HomePage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { StoragePage } from "./storage/StoragePage";
+import { AppsPage } from "./apps/AppsPage";
 import { useRoute } from "./router";
 import { MicProvider } from "./voice/mic";
 import { SpeechProvider } from "./voice/speech";
@@ -26,6 +27,8 @@ function Page({ route }: { route: DestinationId }) {
       return <SettingsPage />;
     case "storage":
       return <StoragePage />;
+    case "apps":
+      return <AppsPage />;
     default:
       return <DestinationPage destination={DESTINATIONS[route]} />;
   }

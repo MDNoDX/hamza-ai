@@ -8,9 +8,9 @@ mod shell;
 use hamza_core::ipc::{
     AppInfo, AuditSummary, CapabilityView, ChatEventView, ChatRunSummary, ChatSendRequest,
     GrantView, IpcError, ListenEventView, MacMetricsView, MemoryOverviewView, MemorySaveRequest,
-    MemoryView, MicEventView, MicInfoView, ProviderTestResult, ProviderView, RoutingView,
-    ShellView, SpeakView, SpeechEventView, StorageAreaView, TaskView, TranscriptView, TrayLabels,
-    UsageRowView, VoiceChoiceView, VoiceSettingsView,
+    MemoryView, MicEventView, MicInfoView, ProcessesView, ProviderTestResult, ProviderView,
+    RoutingView, ShellView, SpeakView, SpeechEventView, StorageAreaView, TaskView, TranscriptView,
+    TrayLabels, UsageRowView, VoiceChoiceView, VoiceSettingsView,
 };
 use hamza_core::{AppCore, EventSink, ListenSink, MicSink, SpeechSink};
 use tauri::ipc::Channel;
@@ -211,6 +211,25 @@ fn memory_set_options(
 #[tauri::command]
 fn memory_export(core: State<'_, AppCore>) -> IpcResult<String> {
     ipc(core.memory_export())
+}
+
+/// Running apps and the busiest processes; runs on a blocking thread (~0.3 s).
+#[tauri::command]
+async fn processes_list(core: State<'_, AppCore>) -> IpcResult<ProcessesView> {
+    let core = core.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || core.processes())
+        .await
+        .map_err(|e| IpcError {
+            code: "internal".into(),
+            message: e.to_string(),
+        })
+        .and_then(ipc)
+}
+
+/// Politely ask one app to quit (like Cmd-Q) after the owner confirmed it in the UI.
+#[tauri::command]
+fn app_quit(core: State<'_, AppCore>, pid: u32, bundle_id: String) -> IpcResult<bool> {
+    ipc(core.app_quit(pid, &bundle_id))
 }
 
 /// Sizes of Downloads, caches, logs and the Trash; runs on a blocking thread (a few seconds).
@@ -446,6 +465,8 @@ pub fn run() -> tauri::Result<()> {
             voice_speak_stop,
             voice_speak_append,
             system_metrics,
+            processes_list,
+            app_quit,
             storage_scan,
             storage_trash,
             voice_listen_start,

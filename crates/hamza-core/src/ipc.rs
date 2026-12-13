@@ -806,3 +806,75 @@ impl From<hamza_system::storage::StorageArea> for StorageAreaView {
         }
     }
 }
+
+/// A running app (one with a Dock icon).
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct RunningAppView {
+    pub pid: u32,
+    pub name: String,
+    pub bundle_id: Option<String>,
+    pub active: bool,
+    pub hidden: bool,
+    /// Percent of one core; can exceed 100.
+    pub cpu_percent: Option<f32>,
+    pub memory_bytes: Option<u64>,
+    /// HAMZA may ask it to quit (not Finder, Dock or HAMZA itself).
+    pub can_quit: bool,
+}
+
+/// One process.
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ProcessView {
+    pub pid: u32,
+    pub name: String,
+    pub cpu_percent: f32,
+    pub memory_bytes: u64,
+    /// Runs as the same user as HAMZA.
+    pub mine: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ProcessesView {
+    pub apps: Vec<RunningAppView>,
+    pub processes: Vec<ProcessView>,
+    pub total_processes: u32,
+}
+
+impl From<hamza_system::processes::ProcessSnapshot> for ProcessesView {
+    fn from(s: hamza_system::processes::ProcessSnapshot) -> Self {
+        Self {
+            apps: s
+                .apps
+                .into_iter()
+                .map(|a| RunningAppView {
+                    pid: a.pid,
+                    name: a.name,
+                    bundle_id: a.bundle_id,
+                    active: a.active,
+                    hidden: a.hidden,
+                    cpu_percent: a.cpu_percent,
+                    memory_bytes: a.memory_bytes,
+                    can_quit: a.can_quit,
+                })
+                .collect(),
+            processes: s
+                .processes
+                .into_iter()
+                .map(|p| ProcessView {
+                    pid: p.pid,
+                    name: p.name,
+                    cpu_percent: p.cpu_percent,
+                    memory_bytes: p.memory_bytes,
+                    mine: p.mine,
+                })
+                .collect(),
+            total_processes: u32::try_from(s.total_processes).unwrap_or(u32::MAX),
+        }
+    }
+}

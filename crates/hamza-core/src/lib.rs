@@ -1,6 +1,7 @@
 //! HAMZA core: owns the database, capability registry, policy engine, audit log, provider
 //! service and agent runs. The Tauri shell is a thin wrapper around [`AppCore`].
 
+mod apps;
 mod chat;
 mod grants;
 mod host;
@@ -19,8 +20,8 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 use hamza_agent::ToolRegistry;
 use hamza_agent::tools::{
-    MemoryRememberTool, NotesCreateTool, StorageScanTool, StorageTrashTool, SystemMetricsTool,
-    SystemTimeTool,
+    AppQuitTool, AppsListTool, MemoryRememberTool, NotesCreateTool, StorageScanTool,
+    StorageTrashTool, SystemMetricsTool, SystemTimeTool,
 };
 use hamza_audit::{
     Anchor, AnchorStore, AnchorUpdate, AnchoredChainStatus, AuditDecision, AuditEntry, AuditError,
@@ -129,6 +130,8 @@ pub struct Inner {
     voice: voice::VoiceState,
     /// `None` only if the OS refused system readings at startup.
     metrics: Option<Arc<hamza_system::MetricsReader>>,
+    /// `None` only if the OS refused the process list at startup.
+    process_reader: Option<Arc<hamza_system::processes::ProcessReader>>,
 }
 
 #[derive(Debug, Clone)]
@@ -194,6 +197,13 @@ impl AppCore {
         tools.register(Arc::new(StorageScanTool::new(home)))?;
         tools.register(Arc::new(StorageTrashTool::new(home)))?;
         let metrics = hamza_system::MetricsReader::new().ok().map(Arc::new);
+        let process_reader = hamza_system::processes::ProcessReader::new()
+            .ok()
+            .map(Arc::new);
+        if let Some(reader) = &process_reader {
+            tools.register(Arc::new(AppsListTool::new(reader.clone())))?;
+        }
+        tools.register(Arc::new(AppQuitTool::new()))?;
         if let Some(reader) = &metrics {
             tools.register(Arc::new(SystemMetricsTool::new(reader.clone())))?;
         }
@@ -213,6 +223,7 @@ impl AppCore {
                 integrity_cache: Mutex::new(None),
                 voice: voice::VoiceState::default(),
                 metrics,
+                process_reader,
             }),
         };
         let integrity = core.startup_integrity()?;
@@ -613,11 +624,13 @@ mod tests {
             available,
             vec![
                 "core.audit",
+                "mac.apps",
                 "memory.manage",
                 "notes.create",
                 "storage.cleanup",
                 "storage.scan",
                 "system.metrics",
+                "system.processes",
                 "system.time",
                 "tasks.queue",
                 "voice.live",
