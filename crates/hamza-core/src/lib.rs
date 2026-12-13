@@ -20,8 +20,8 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 use hamza_agent::ToolRegistry;
 use hamza_agent::tools::{
-    AppQuitTool, AppsListTool, MemoryRememberTool, NotesCreateTool, StorageScanTool,
-    StorageTrashTool, SystemMetricsTool, SystemTimeTool,
+    AppOpenTool, AppQuitTool, AppsInstalledTool, AppsListTool, MemoryRememberTool, NotesCreateTool,
+    StorageScanTool, StorageTrashTool, SystemMetricsTool, SystemTimeTool,
 };
 use hamza_audit::{
     Anchor, AnchorStore, AnchorUpdate, AnchoredChainStatus, AuditDecision, AuditEntry, AuditError,
@@ -204,6 +204,8 @@ impl AppCore {
             tools.register(Arc::new(AppsListTool::new(reader.clone())))?;
         }
         tools.register(Arc::new(AppQuitTool::new()))?;
+        tools.register(Arc::new(AppsInstalledTool::new(home)))?;
+        tools.register(Arc::new(AppOpenTool::new(home)))?;
         if let Some(reader) = &metrics {
             tools.register(Arc::new(SystemMetricsTool::new(reader.clone())))?;
         }

@@ -191,7 +191,7 @@ export const uz = {
       },
     },
     mac: {
-      apps: { title: "Ilovani yopish", description: "Ochiq ilovani tasdiqdan soʻng yopishni soʻrash (⌘Q kabi); majburan yopmaydi." },
+      apps: { title: "Ilovalarni boshqarish", description: "Oʻrnatilgan ilovani ochish yoki ochiq ilovani tasdiqdan soʻng yopishni soʻrash (⌘Q kabi); majburan yopmaydi." },
     },
     projects: {
       creative: {
@@ -269,6 +269,7 @@ export const uz = {
     provider_auth: "Provayder kalitni qabul qilmadi. Sozlamalarda API kalitini tekshirib, qayta kiriting.",
     not_cleanable: "Faqat Yuklanmalar, keshlar, DerivedData yoki loglar ichidagi yuqori darajadagi elementni Savatga oʻtkazish mumkin.",
     trash_failed: "Savatga oʻtkazib boʻlmadi. Element ishlatilayotgan yoki ruxsat yoʻq boʻlishi mumkin.",
+    app_open_failed: "Ilova ochilmadi: u oʻrnatilganlar roʻyxatida yoʻq yoki macOS ocha olmadi.",
     app_protected: "Bu ilovani HAMZA yopmaydi (Finder, Dock yoki HAMZA oʻzi).",
     app_quit_failed: "Ilova yopilmadi: u allaqachon yopilgan yoki boshqa jarayon boʻlib qolgan.",
     not_bundled: "Bu faqat oʻrnatilgan HAMZA.app uchun ishlaydi (Ilovalar papkasidagi), ishlab chiqish nusxasi uchun emas.",
@@ -488,6 +489,8 @@ export const uz = {
     storage_scan: "Disk joyini oʻlchash",
     storage_trash: "Savatga oʻtkazish",
     apps_list: "Ochiq ilovalarni koʻrish",
+    apps_installed: "Oʻrnatilgan ilovalarni koʻrish",
+    app_open: "Ilovani ochish",
     app_quit: "Ilovani yopish",
   },
 
@@ -553,6 +556,12 @@ export const uz = {
     asked: "«{name}» ga yopilish soʻrovi yuborildi.",
     refused: "«{name}» yopilish soʻrovini qabul qilmadi.",
     empty: "Ochiq ilova topilmadi.",
+    installedTitle: "Oʻrnatilgan ilovalar",
+    installedDescription: "{count} ta ilova. Nomini yozib qidiring.",
+    search: "Ilova qidirish",
+    open: "Ochish",
+    opened: "«{name}» ochildi.",
+    more: "Yana {count} ta — qidiruvni aniqlashtiring.",
   },
 
   permissions: {

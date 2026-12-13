@@ -1,9 +1,11 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   processesList: vi.fn(),
   appQuit: vi.fn(),
+  appsInstalled: vi.fn(),
+  appOpen: vi.fn(),
 }));
 vi.mock("../ipc", () => ({ isTauri: () => true, ipc: mocks }));
 vi.mock("../components/CapabilityPanel", () => ({ CapabilityPanel: () => null }));
@@ -23,7 +25,32 @@ const view = {
   totalProcesses: 412,
 };
 
+const installed = [
+  { name: "Calculator", bundleId: "com.apple.calculator", version: "11.0" },
+  { name: "Zed", bundleId: "dev.zed.Zed", version: null },
+];
+
+beforeEach(() => {
+  mocks.appsInstalled.mockResolvedValue(installed);
+  mocks.appOpen.mockResolvedValue(null);
+});
+
 describe("AppsPage", () => {
+  it("searches installed apps and opens one", async () => {
+    mocks.processesList.mockResolvedValue({ apps: [], processes: [], totalProcesses: 1 });
+    render(
+      <I18nProvider>
+        <AppsPage />
+      </I18nProvider>,
+    );
+    expect(await screen.findByText("Calculator")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText(uz.appsView.search), { target: { value: "zed" } });
+    expect(screen.queryByText("Calculator")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: uz.appsView.open }));
+    expect(mocks.appOpen).toHaveBeenCalledWith("dev.zed.Zed");
+    expect(await screen.findByText(t("appsView.opened", { name: "Zed" }))).toBeTruthy();
+  });
+
   it("lists apps and processes and asks before quitting; protected apps have no button", async () => {
     mocks.processesList.mockResolvedValue(view);
     mocks.appQuit.mockResolvedValue(true);

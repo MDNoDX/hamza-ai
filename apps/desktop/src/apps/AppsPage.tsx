@@ -1,6 +1,6 @@
 import { Button, Card } from "@hamza/ui";
-import { useCallback, useEffect, useState } from "react";
-import type { ProcessesView, RunningAppView } from "@hamza/ipc-types";
+import { useCallback, useEffect, useId, useMemo, useState } from "react";
+import type { InstalledAppView, ProcessesView, RunningAppView } from "@hamza/ipc-types";
 import { CapabilityPanel } from "../components/CapabilityPanel";
 import { errorCode } from "../core";
 import { useI18n } from "../i18n";
@@ -106,8 +106,88 @@ export function AppsPage() {
           </Card>
         </>
       )}
+      {isTauri() && <InstalledApps />}
       <CapabilityPanel ids={DESTINATIONS.apps.capabilities} />
     </div>
+  );
+}
+
+/** Rows shown before the owner narrows the search. */
+const SHOWN = 20;
+
+function InstalledApps() {
+  const { t, errorMessage } = useI18n();
+  const searchId = useId();
+  const [apps, setApps] = useState<InstalledAppView[] | null>(null);
+  const [query, setQuery] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [opened, setOpened] = useState<string | null>(null);
+  useEffect(() => {
+    void ipc
+      .appsInstalled()
+      .then(setApps)
+      .catch((e: unknown) => setError(errorCode(e)));
+  }, []);
+  const matching = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return (apps ?? []).filter((a) => !q || a.name.toLowerCase().includes(q) || a.bundleId.toLowerCase().includes(q));
+  }, [apps, query]);
+  const open = (a: InstalledAppView) => {
+    setError(null);
+    setOpened(null);
+    void ipc
+      .appOpen(a.bundleId)
+      .then(() => setOpened(a.name))
+      .catch((e: unknown) => setError(errorCode(e)));
+  };
+  if (!apps && !error) return null;
+  return (
+    <Card title={t("appsView.installedTitle")} description={t("appsView.installedDescription", { count: apps?.length ?? 0 })}>
+      <div className="provider__row">
+        <label className="sr-only" htmlFor={searchId}>
+          {t("appsView.search")}
+        </label>
+        <input
+          id={searchId}
+          type="search"
+          className="memory__input"
+          placeholder={t("appsView.search")}
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+      </div>
+      {opened && (
+        <p className="provider__result" role="status">
+          {t("appsView.opened", { name: opened })}
+        </p>
+      )}
+      {error && (
+        <p className="provider__result" role="alert">
+          {errorMessage(error)}
+        </p>
+      )}
+      <ul className="providers" aria-label={t("appsView.installedTitle")}>
+        {matching.slice(0, SHOWN).map((a) => (
+          <li key={a.bundleId} className="provider">
+            <div className="provider__head">
+              <div>
+                <p className="provider__name">{a.name}</p>
+                <p className="provider__meta">
+                  {a.bundleId}
+                  {a.version && ` · ${a.version}`}
+                </p>
+              </div>
+              <div className="provider__row">
+                <Button variant="ghost" size="sm" onClick={() => open(a)}>
+                  {t("appsView.open")}
+                </Button>
+              </div>
+            </div>
+          </li>
+        ))}
+      </ul>
+      {matching.length > SHOWN && <p className="provider__meta">{t("appsView.more", { count: matching.length - SHOWN })}</p>}
+    </Card>
   );
 }
 

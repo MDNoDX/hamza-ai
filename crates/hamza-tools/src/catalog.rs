@@ -178,8 +178,9 @@ pub fn builtin_catalog() -> Vec<Capability> {
         Capability {
             id: "mac.apps".into(),
             title: "Applications".into(),
-            description: "Ask a running app to quit (like Cmd-Q) after approval; never force-quit."
-                .into(),
+            description:
+                "Open an installed app, or ask a running app to quit (like Cmd-Q) after approval; never force-quit."
+                    .into(),
             risk: RiskLevel::Modifying,
             dependencies: vec![],
             network: NetworkNeed::Offline,

@@ -5,7 +5,7 @@ use hamza_audit::{AuditDecision, AuditEntry};
 use hamza_policy::RiskLevel;
 use hamza_system::processes;
 
-use crate::ipc::{AccessView, PermissionsView, PrivacyPaneView, ProcessesView};
+use crate::ipc::{AccessView, InstalledAppView, PermissionsView, PrivacyPaneView, ProcessesView};
 use crate::{AppCore, CoreError};
 
 impl AppCore {
@@ -19,6 +19,43 @@ impl AppCore {
             .snapshot(processes::TOP_PROCESSES)
             .map(Into::into)
             .map_err(|e| CoreError::coded("metrics_unavailable", e.to_string()))
+    }
+
+    /// Apps in the Applications folders, sorted by name. Reads ~200 small files: call it off the
+    /// UI thread.
+    pub fn installed_apps(&self) -> Vec<InstalledAppView> {
+        use hamza_system::installed;
+        installed::installed_apps(&installed::app_roots(&self.home))
+            .into_iter()
+            .map(|a| InstalledAppView {
+                name: a.name,
+                bundle_id: a.bundle_id,
+                version: a.version,
+            })
+            .collect()
+    }
+
+    /// Open an installed app the owner clicked. Audited.
+    pub fn app_open(&self, bundle_id: &str) -> Result<(), CoreError> {
+        use hamza_system::installed;
+        let apps = installed::installed_apps(&installed::app_roots(&self.home));
+        let result = installed::open_app(bundle_id, &apps);
+        self.record(AuditEntry {
+            ts: hamza_db::now_unix(),
+            task_id: None,
+            actor: "user".into(),
+            capability: "mac.apps".into(),
+            targets: vec![bundle_id.to_owned()],
+            risk: RiskLevel::Low.as_str().into(),
+            decision: AuditDecision::Approved,
+            approved_by: Some("user".into()),
+            outcome: match &result {
+                Ok(()) => "opened".to_owned(),
+                Err(e) => format!("not opened: {e}"),
+            },
+            detail: None,
+        })?;
+        result.map_err(|e| CoreError::coded("app_open_failed", e.to_string()))
     }
 
     /// Privacy permissions HAMZA can check without a prompt.
@@ -108,6 +145,19 @@ mod tests {
             "app_quit_failed"
         );
         assert!(core.tools.get("apps_list").is_some());
+        assert!(core.tools.get("apps_installed").is_some());
+        assert!(core.tools.get("app_open").is_some());
+        assert!(
+            core.installed_apps()
+                .iter()
+                .any(|a| a.bundle_id.eq_ignore_ascii_case("com.apple.calculator"))
+        );
+        assert_eq!(
+            core.app_open("com.example.not-installed")
+                .unwrap_err()
+                .code(),
+            "app_open_failed"
+        );
         let p = core.permissions();
         assert_eq!(
             p.microphone,

@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main",
-  "description": "Main window: HAMZA core commands only (queries, chat runs, approvals, provider settings). No fs, shell, http or opener access; provider_open_key_page opens only a built-in registry https URL; mic_start streams mic levels only (no audio); push-to-talk clips go only to the speech-to-text model the owner chose; voice_speak / voice_speak_append send reply text only to the read-aloud model the owner chose; system_metrics reads CPU, memory, disk and battery levels (read-only); permissions_status checks screen recording and Full Disk Access without a prompt (read-only); permissions_open opens one fixed System Settings privacy pane; processes_list lists running apps and busy processes (read-only); app_quit politely asks one app (never Finder, Dock or HAMZA) to quit like Cmd-Q after the owner confirms, never force-quits; storage_scan measures Downloads, caches, logs and the Trash (read-only); storage_trash moves one top-level item of Downloads, caches, DerivedData or logs to the Trash after the owner confirms (never a permanent delete); voice_listen_start detects the end of speech on the Mac and sends each turn only to the chosen speech-to-text model; memory_* view, edit, delete and export what the owner asked HAMZA to remember (export writes one new JSON file to ~/Downloads); routing_* reads and sets whether automatic routing uses free models only; shell_* sets the menu bar icon labels, background mode and a per-user login item (LaunchAgent plist for the installed app only).",
+  "description": "Main window: HAMZA core commands only (queries, chat runs, approvals, provider settings). No fs, shell, http or opener access; provider_open_key_page opens only a built-in registry https URL; mic_start streams mic levels only (no audio); push-to-talk clips go only to the speech-to-text model the owner chose; voice_speak / voice_speak_append send reply text only to the read-aloud model the owner chose; system_metrics reads CPU, memory, disk and battery levels (read-only); apps_installed lists apps in the Applications folders (read-only); app_open opens one of those apps by bundle id with /usr/bin/open -b; permissions_status checks screen recording and Full Disk Access without a prompt (read-only); permissions_open opens one fixed System Settings privacy pane; processes_list lists running apps and busy processes (read-only); app_quit politely asks one app (never Finder, Dock or HAMZA) to quit like Cmd-Q after the owner confirms, never force-quits; storage_scan measures Downloads, caches, logs and the Trash (read-only); storage_trash moves one top-level item of Downloads, caches, DerivedData or logs to the Trash after the owner confirms (never a permanent delete); voice_listen_start detects the end of speech on the Mac and sends each turn only to the chosen speech-to-text model; memory_* view, edit, delete and export what the owner asked HAMZA to remember (export writes one new JSON file to ~/Downloads); routing_* reads and sets whether automatic routing uses free models only; shell_* sets the menu bar icon labels, background mode and a per-user login item (LaunchAgent plist for the installed app only).",
   "windows": [
     "main"
   ],
@@ -37,6 +37,8 @@
     "allow-voice-speak-stop",
     "allow-voice-speak-append",
     "allow-system-metrics",
+    "allow-apps-installed",
+    "allow-app-open",
     "allow-permissions-status",
     "allow-permissions-open",
     "allow-processes-list",

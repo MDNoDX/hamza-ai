@@ -163,7 +163,7 @@ export const en: Messages = {
       },
     },
     mac: {
-      apps: { title: "Quit apps", description: "Ask an open app to quit after approval (like ⌘Q); never force-quits." },
+      apps: { title: "App control", description: "Open an installed app, or ask an open app to quit after approval (like ⌘Q); never force-quits." },
     },
     projects: {
       creative: {
@@ -238,6 +238,7 @@ export const en: Messages = {
     provider_auth: "The provider rejected the key. Check your API key in Settings and enter it again.",
     not_cleanable: "Only a top-level item of Downloads, caches, DerivedData or logs can go to the Trash.",
     trash_failed: "Could not move it to the Trash. It may be in use, or access was refused.",
+    app_open_failed: "The app did not open: it is not in the installed list, or macOS could not open it.",
     app_protected: "HAMZA does not quit this app (Finder, Dock or HAMZA itself).",
     app_quit_failed: "The app was not asked to quit: it already closed or the process changed.",
     not_bundled: "This works only for the installed HAMZA.app (in Applications), not for a development build.",
@@ -457,6 +458,8 @@ export const en: Messages = {
     storage_scan: "Measure disk space",
     storage_trash: "Move to the Trash",
     apps_list: "See open apps",
+    apps_installed: "See installed apps",
+    app_open: "Open an app",
     app_quit: "Quit an app",
   },
 
@@ -521,6 +524,12 @@ export const en: Messages = {
     asked: "Asked “{name}” to quit.",
     refused: "“{name}” did not accept the quit request.",
     empty: "No open apps found.",
+    installedTitle: "Installed apps",
+    installedDescription: "{count} apps. Type a name to search.",
+    search: "Search apps",
+    open: "Open",
+    opened: "Opened “{name}”.",
+    more: "{count} more — narrow the search.",
   },
 
   permissions: {

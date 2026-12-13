@@ -937,3 +937,13 @@ impl From<PrivacyPaneView> for hamza_system::permissions::Pane {
         }
     }
 }
+
+/// An app in the Applications folders.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct InstalledAppView {
+    pub name: String,
+    pub bundle_id: String,
+    pub version: Option<String>,
+}

@@ -7,11 +7,11 @@ mod shell;
 
 use hamza_core::ipc::{
     AppInfo, AuditSummary, CapabilityView, ChatEventView, ChatRunSummary, ChatSendRequest,
-    GrantView, IpcError, ListenEventView, MacMetricsView, MemoryOverviewView, MemorySaveRequest,
-    MemoryView, MicEventView, MicInfoView, PermissionsView, PrivacyPaneView, ProcessesView,
-    ProviderTestResult, ProviderView, RoutingView, ShellView, SpeakView, SpeechEventView,
-    StorageAreaView, TaskView, TranscriptView, TrayLabels, UsageRowView, VoiceChoiceView,
-    VoiceSettingsView,
+    GrantView, InstalledAppView, IpcError, ListenEventView, MacMetricsView, MemoryOverviewView,
+    MemorySaveRequest, MemoryView, MicEventView, MicInfoView, PermissionsView, PrivacyPaneView,
+    ProcessesView, ProviderTestResult, ProviderView, RoutingView, ShellView, SpeakView,
+    SpeechEventView, StorageAreaView, TaskView, TranscriptView, TrayLabels, UsageRowView,
+    VoiceChoiceView, VoiceSettingsView,
 };
 use hamza_core::{AppCore, EventSink, ListenSink, MicSink, SpeechSink};
 use tauri::ipc::Channel;
@@ -212,6 +212,31 @@ fn memory_set_options(
 #[tauri::command]
 fn memory_export(core: State<'_, AppCore>) -> IpcResult<String> {
     ipc(core.memory_export())
+}
+
+/// Apps in the Applications folders; runs on a blocking thread.
+#[tauri::command]
+async fn apps_installed(core: State<'_, AppCore>) -> IpcResult<Vec<InstalledAppView>> {
+    let core = core.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || core.installed_apps())
+        .await
+        .map_err(|e| IpcError {
+            code: "internal".into(),
+            message: e.to_string(),
+        })
+}
+
+/// Open one installed app the owner clicked (macOS's own `open -b`).
+#[tauri::command]
+async fn app_open(core: State<'_, AppCore>, bundle_id: String) -> IpcResult<()> {
+    let core = core.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || core.app_open(&bundle_id))
+        .await
+        .map_err(|e| IpcError {
+            code: "internal".into(),
+            message: e.to_string(),
+        })
+        .and_then(ipc)
 }
 
 /// macOS privacy permissions HAMZA can check without a prompt.
@@ -494,6 +519,8 @@ pub fn run() -> tauri::Result<()> {
             voice_speak_stop,
             voice_speak_append,
             system_metrics,
+            apps_installed,
+            app_open,
             permissions_status,
             permissions_open,
             processes_list,

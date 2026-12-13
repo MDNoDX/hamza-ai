@@ -34,6 +34,7 @@ export type * from "./generated/RoutingView";
 export type * from "./generated/RiskLevelView";
 export type * from "./generated/ShellView";
 export type * from "./generated/ProcessesView";
+export type * from "./generated/InstalledAppView";
 export type * from "./generated/AccessView";
 export type * from "./generated/PermissionsView";
 export type * from "./generated/PrivacyPaneView";

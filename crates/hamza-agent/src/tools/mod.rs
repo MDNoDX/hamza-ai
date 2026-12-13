@@ -7,7 +7,7 @@ mod storage;
 mod system_metrics;
 mod system_time;
 
-pub use apps::{AppQuitTool, AppsListTool, processes_json};
+pub use apps::{AppOpenTool, AppQuitTool, AppsInstalledTool, AppsListTool, processes_json};
 pub use memory::MemoryRememberTool;
 pub use notes::NotesCreateTool;
 pub use storage::{StorageScanTool, StorageTrashTool, storage_json};

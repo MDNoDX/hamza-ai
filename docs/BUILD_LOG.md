@@ -339,3 +339,10 @@
 - Settings → "macOS ruxsatlari" card; capability `system.permissions`.
 - Measured on this Mac (ignored test, terminal process): screen recording granted, FDA not
   granted. Not tested: the card in the packaged app (its own TCC identity), opening the panes.
+
+## 2026-12-13 — Phase 7d: installed apps and open
+- `hamza-system::installed`: bundles in /Applications(+Utilities), /System/Applications(+Utilities),
+  ~/Applications; name/bundle id/version from Info.plist; `open_app` only for listed bundle ids.
+- Core `installed_apps()` / `app_open()` (audited); agent tools `apps_installed`, `app_open` (LOW);
+  Ilovalar page: search + Open.
+- Not tested: opening a real app (not done while the owner uses the Mac).
