@@ -2,6 +2,20 @@
 
 > Phase order: `UPDATED_MASTER_ROADMAP.md`. Phase 4 leftovers: `PHASE_04_NEXT_STEPS.md`.
 
+## Ideas from the OpenUltron review (2026-12-15)
+Full review: `research/07-openultron-review.md`. Decision P-41: keep HAMZA's architecture and port
+only small ideas, each through `hamza-policy` and audit, never as a bypass.
+PLANNED, in order of value/effort:
+- P1 instant local commands (Uzbek + English: time, date, volume, media, open app) answered with no
+  model call;
+- P2 intent gating: privacy tools need the user's own words; opening a URL needs approval unless its
+  host is in the user's words;
+- P3 echo suppression for hands-free mode with speakers;
+- P4 secret redactor (key formats, OTP, Luhn cards, labelled passwords) before any cloud call;
+- P9 follow-up window after a reply (with the Phase 6 wake word).
+Later: P5 voice readback built from tool args, P6 prefetch, P7 speaker verification (fail closed),
+P8 local-only screen answers.
+
 ## Phase 5 checkpoint (2026-12-08, branch `main`)
 Done: orb (`apps/desktop/src/orb/`: `orbState.ts` derives idle/thinking/speaking/executing/error/sleep
 from real Ask run state; `OrbScene.tsx` lazy R3F scene, calm states at 20/8 fps, stops when the
