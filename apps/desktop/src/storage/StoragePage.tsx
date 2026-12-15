@@ -84,7 +84,7 @@ export function StoragePage() {
   );
 }
 
-function useSize() {
+export function useSize() {
   const { formatNumber } = useI18n();
   return (bytes: number) =>
     bytes >= 1e9

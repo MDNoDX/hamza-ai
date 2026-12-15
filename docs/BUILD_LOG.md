@@ -390,3 +390,12 @@
   words and external content already forces approval; P-43 records the rule for future
   screen/clipboard/URL tools.
 
+## 2026-12-15 — Phase 7f UI: Mac → Fayllar page
+- `apps/desktop/src/files/FilesPage.tsx` on the existing `filesPick` / `filesScan` /
+  `filesTrashDuplicate` commands: folder summary, partial warning, biggest files (read-only),
+  duplicate groups (oldest copy kept by default, owner can pick another), one copy per click to
+  the Trash after confirming, list updated in place, rescan of the same folder.
+- `useSize` shared from the storage page; uz/en `files.*` strings; `.files-group` style.
+- The "planned destination" App test now uses the Mac overview (Fayllar is a real page now).
+- Tests: 4 page tests with mocked IPC; web suite 135 passed. Not tried in the packaged app.
+
