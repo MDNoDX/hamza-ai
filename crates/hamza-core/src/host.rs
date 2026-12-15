@@ -47,9 +47,23 @@ pub(crate) fn redact_request_for_cloud(req: &mut ChatRequest) {
             match part {
                 ContentPart::Text { text } => clean(text),
                 ContentPart::ToolResult { content, .. } => clean(content),
-                ContentPart::ToolCall(_) | ContentPart::ProviderBlock { .. } => {}
+                // Arguments may repeat a value from an earlier (local) tool result.
+                ContentPart::ToolCall(call) => clean_json(&mut call.arguments, &clean),
+                // Signed provider blocks (thinking) go back only to the provider that made them;
+                // changing them would break the signature.
+                ContentPart::ProviderBlock { .. } => {}
             }
         }
+    }
+}
+
+/// Apply `clean` to every string (keys stay) inside a JSON value.
+fn clean_json(v: &mut serde_json::Value, clean: &impl Fn(&mut String)) {
+    match v {
+        serde_json::Value::String(s) => clean(s),
+        serde_json::Value::Array(items) => items.iter_mut().for_each(|i| clean_json(i, clean)),
+        serde_json::Value::Object(map) => map.values_mut().for_each(|i| clean_json(i, clean)),
+        _ => {}
     }
 }
 
@@ -578,11 +592,21 @@ mod tests {
                 },
             ],
         );
+        req.messages.push(Message {
+            role: Role::Assistant,
+            content: vec![ContentPart::ToolCall(hamza_providers::ToolCall {
+                id: "c2".into(),
+                name: "notes_create".into(),
+                arguments: serde_json::json!({"title": "SMS", "body": ["kod: 731904"]}),
+            })],
+        });
         req.system = Some("Remembered: wifi password: Qwerty!2026".into());
         redact_request_for_cloud(&mut req);
         let sent = serde_json::to_string(&req).unwrap();
         assert!(!sent.contains("482913"), "{sent}");
         assert!(!sent.contains("Qwerty!2026"), "{sent}");
+        assert!(!sent.contains("731904"), "tool-call arguments: {sent}");
+        assert!(sent.contains("notes_create") && sent.contains("\"c2\""));
         assert!(sent.contains("kept-as-typed"), "{sent}");
     }
 
