@@ -5,11 +5,11 @@
 ## Ideas from the OpenUltron review (2026-12-15)
 Full review: `research/07-openultron-review.md`. Decision P-41: keep HAMZA's architecture and port
 only small ideas, each through `hamza-policy` and audit, never as a bypass.
+Done (P-42/P-43): P1 instant commands for time, date and opening an app; P2 already covered.
+Owner check: say or type "Soat necha?" and "Safariʼni och" in the packaged app; allow once
+with "doim ruxsat" and check the second time answers at once. Volume/media keys need a new
+LOW capability first (not built).
 PLANNED, in order of value/effort:
-- P1 instant local commands (Uzbek + English: time, date, volume, media, open app) answered with no
-  model call;
-- P2 intent gating: privacy tools need the user's own words; opening a URL needs approval unless its
-  host is in the user's words;
 - P3 echo suppression for hands-free mode with speakers;
 - P4 secret redactor (key formats, OTP, Luhn cards, labelled passwords) before any cloud call;
 - P9 follow-up window after a reply (with the Phase 6 wake word).

@@ -415,6 +415,7 @@ export const en: Messages = {
     modelLabel: "Choose model",
     modelAuto: "Automatic",
     servedLocal: "Local · {model}",
+    servedInstant: "Instant answer · no model",
     servedCloud: "Cloud · {model}",
     pause: "Pause",
     resume: "Resume",

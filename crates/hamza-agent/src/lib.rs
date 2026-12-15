@@ -13,6 +13,7 @@ mod error;
 mod event;
 mod gate;
 mod host;
+mod instant;
 mod planner;
 mod prompt;
 mod schema;
@@ -29,6 +30,7 @@ pub use host::{
     AgentAuditEvent, AgentHost, ApprovalDecision, ApprovalRequest, AuditDecisionKind,
     GrantProposal, HostError, StepUpdate, UsageOutcome, UsageRecord,
 };
+pub use instant::{InstantCommand, parse as parse_instant};
 pub use planner::{MAX_PLAN_STEPS, ValidatedPlan, plan_tool_spec, validate_plan};
 pub use prompt::{SystemPromptBuilder, UiLocale};
 pub use schema::validate as validate_schema;

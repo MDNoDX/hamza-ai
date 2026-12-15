@@ -245,7 +245,9 @@ function ChatToolbar({ ask, enabled, providers, localOnly, onLocalOnly, model, o
         </label>
         {shown && (
           <span className="chat-toolbar__model" aria-live="polite">
-            {t(shown.local ? "ask.servedLocal" : "ask.servedCloud", { model: shown.model })}
+            {shown.provider === "hamza" && shown.model === "instant"
+              ? t("ask.servedInstant")
+              : t(shown.local ? "ask.servedLocal" : "ask.servedCloud", { model: shown.model })}
           </span>
         )}
       </div>

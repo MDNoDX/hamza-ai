@@ -376,3 +376,17 @@
 - Scanner, duplicate check, safe duplicate → Trash, folder picker, commands, agent `files_find`.
 - Rust tests only. The Fayllar page UI is the next step (ipc.ts wrappers `filesPick`,
   `filesScan`, `filesTrashDuplicate` exist; error code `dedupe_refused` needs uz/en strings).
+
+## 2026-12-15 — OpenUltron review + instant commands (research 07, P-41 to P-43)
+- `dff19aa`: review of OpenUltron (`research/07-openultron-review.md`); not adopted as a base.
+- `hamza-agent::instant`: strict parser for a few fixed phrases (time, date, open an app; Uzbek
+  and English, fillers and "Hamza" stripped, accusative "-ni" required for Uzbek "och").
+- `hamza-core::instant`: `chat_send` answers them without a model in automatic mode; the tool
+  (`system_time` / `app_open`) runs through `PolicyGate` (approval card, audit, taint rule); the
+  app name must match one installed app (exact, unique prefix or unique word) or the message
+  goes to the model. `CoreHost::without_model`; run/task helpers extracted from `chat_send`.
+- UI: "Tezkor javob · modelsiz" label. Two older chat tests now use a non-instant phrase.
+- P2 (intent gating) needed no new code: HIGH_IMPACT targets must already appear in the user's
+  words and external content already forces approval; P-43 records the rule for future
+  screen/clipboard/URL tools.
+

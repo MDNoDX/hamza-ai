@@ -252,7 +252,8 @@ impl Provider for RoutedProvider {
 pub(crate) struct CoreHost {
     inner: Arc<Inner>,
     sink: EventSink,
-    routed: Arc<RoutedProvider>,
+    /// `None` for a run answered without a model (instant commands).
+    routed: Option<Arc<RoutedProvider>>,
     run_id: String,
 }
 
@@ -266,7 +267,17 @@ impl CoreHost {
         Self {
             inner,
             sink,
-            routed,
+            routed: Some(routed),
+            run_id,
+        }
+    }
+
+    /// Host of a run that uses tools but no model (instant commands).
+    pub fn without_model(inner: Arc<Inner>, sink: EventSink, run_id: String) -> Self {
+        Self {
+            inner,
+            sink,
+            routed: None,
             run_id,
         }
     }
@@ -419,7 +430,7 @@ impl AgentHost for CoreHost {
     }
 
     fn record_usage(&self, record: UsageRecord) {
-        let served = self.routed.take_last();
+        let served = self.routed.as_ref().and_then(|r| r.take_last());
         let (provider, model) = match served.as_ref().and_then(|s| s.served_by.clone()) {
             Some(m) => (m.provider, m.model),
             None => {

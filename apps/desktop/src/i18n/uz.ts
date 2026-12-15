@@ -446,6 +446,7 @@ export const uz = {
     modelLabel: "Modelni tanlash",
     modelAuto: "Avtomatik tanlov",
     servedLocal: "Mahalliy · {model}",
+    servedInstant: "Tezkor javob · modelsiz",
     servedCloud: "Bulut · {model}",
     pause: "Pauza",
     resume: "Davom ettirish",

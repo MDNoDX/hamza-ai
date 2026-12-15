@@ -106,12 +106,12 @@ impl ChatState {
 }
 
 /// Removes the run from the active set however the run future ends (including being dropped).
-struct RunGuard {
+pub(crate) struct RunGuard {
     inner: Arc<Inner>,
     run_id: String,
     /// The run's task; marked `cancelled` if the run future is dropped before it finishes.
-    task_id: Option<i64>,
-    finished: bool,
+    pub(crate) task_id: Option<i64>,
+    pub(crate) finished: bool,
 }
 
 impl Drop for RunGuard {
@@ -404,7 +404,12 @@ impl Inner {
         }
     }
 
-    fn set_task_status(&self, id: i64, status: TaskStatus, error: Option<TaskErrorInfo>) {
+    pub(crate) fn set_task_status(
+        &self,
+        id: i64,
+        status: TaskStatus,
+        error: Option<TaskErrorInfo>,
+    ) {
         let result = self.db().and_then(|db| {
             TaskStore::new(db.conn())
                 .set_status(id, status, error.as_ref())
@@ -417,6 +422,71 @@ impl Inner {
 }
 
 impl AppCore {
+    /// Register a run: one run per conversation at a time. The guard removes it again.
+    pub(crate) fn register_run(
+        &self,
+        req: &ChatSendRequest,
+    ) -> Result<(RunControl, tokio_util::sync::CancellationToken, RunGuard), CoreError> {
+        let (control, controller) = RunControl::channel();
+        let cancel = controller.cancel.clone();
+        {
+            let mut runs = self.chat.runs.lock().map_err(|_| CoreError::Poisoned)?;
+            let busy = runs.contains_key(&req.run_id)
+                || runs
+                    .values()
+                    .any(|r| r.conversation_id == req.conversation_id);
+            if busy {
+                return Err(CoreError::coded("busy", "a run is already active"));
+            }
+            runs.insert(
+                req.run_id.clone(),
+                ActiveRun {
+                    conversation_id: req.conversation_id.clone(),
+                    controller,
+                },
+            );
+        }
+        let guard = RunGuard {
+            inner: self.shared(),
+            run_id: req.run_id.clone(),
+            task_id: None,
+            finished: false,
+        };
+        Ok((control, cancel, guard))
+    }
+
+    /// A `chat` task for one run, already `running`.
+    pub(crate) fn create_chat_task(&self, text: &str) -> Result<i64, CoreError> {
+        let title: String = redact_secrets(text).chars().take(TITLE_CHARS).collect();
+        let db = self.db()?;
+        let store = TaskStore::new(db.conn());
+        let id = store
+            .create(&NewTask::new("chat", title))
+            .map_err(|e| CoreError::coded("internal", e.to_string()))?;
+        store
+            .set_status(id, TaskStatus::Running, None)
+            .map_err(|e| CoreError::coded("internal", e.to_string()))?;
+        Ok(id)
+    }
+
+    /// Conversation history (empty for a new conversation).
+    pub(crate) fn conversation(&self, id: &str) -> Result<Vec<Message>, CoreError> {
+        Ok(self
+            .chat
+            .conversations
+            .lock()
+            .map_err(|_| CoreError::Poisoned)?
+            .get(id)
+            .cloned()
+            .unwrap_or_default())
+    }
+
+    pub(crate) fn save_conversation(&self, id: &str, messages: Vec<Message>) {
+        if let Ok(mut c) = self.chat.conversations.lock() {
+            c.insert(id.to_owned(), messages);
+        }
+    }
+
     /// Run one chat turn. Events stream to `sink`; the last one is always `done`. Returns when
     /// the run ends (finished, failed or cancelled).
     pub async fn chat_send(
@@ -427,6 +497,15 @@ impl AppCore {
         check_id(&req.run_id)?;
         check_id(&req.conversation_id)?;
         let text = check_text(&req.text)?.to_owned();
+
+        // A few fixed phrases (time, date, open an app) are answered without a model, through
+        // the same policy gate (P-42). Only in automatic mode: a chosen model gets the message.
+        if req.model.is_none()
+            && let Some(cmd) = hamza_agent::parse_instant(&text)
+            && let Some(summary) = self.chat_instant(&req, &text, cmd, &sink).await?
+        {
+            return Ok(summary);
+        }
 
         self.providers.refresh_local().await;
         let settings = self.provider_settings()?;
@@ -447,32 +526,7 @@ impl AppCore {
             backup,
         } = self.route_chat(&req, &settings, &skipped)?;
 
-        // Register the run (one run per conversation at a time).
-        let (control, controller) = RunControl::channel();
-        let cancel = controller.cancel.clone();
-        {
-            let mut runs = self.chat.runs.lock().map_err(|_| CoreError::Poisoned)?;
-            let busy = runs.contains_key(&req.run_id)
-                || runs
-                    .values()
-                    .any(|r| r.conversation_id == req.conversation_id);
-            if busy {
-                return Err(CoreError::coded("busy", "a run is already active"));
-            }
-            runs.insert(
-                req.run_id.clone(),
-                ActiveRun {
-                    conversation_id: req.conversation_id.clone(),
-                    controller,
-                },
-            );
-        }
-        let mut guard = RunGuard {
-            inner: self.shared(),
-            run_id: req.run_id.clone(),
-            task_id: None,
-            finished: false,
-        };
+        let (control, cancel, mut guard) = self.register_run(&req)?;
 
         let notice = |code: &str, provider: Option<&str>| {
             sink(ChatEventView::Notice {
@@ -497,18 +551,7 @@ impl AppCore {
             notice("tools_unavailable", Some(&plan.primary.provider));
         }
 
-        let title: String = redact_secrets(&text).chars().take(TITLE_CHARS).collect();
-        let task_id = {
-            let db = self.db()?;
-            let store = TaskStore::new(db.conn());
-            let id = store
-                .create(&NewTask::new("chat", title))
-                .map_err(|e| CoreError::coded("internal", e.to_string()))?;
-            store
-                .set_status(id, TaskStatus::Running, None)
-                .map_err(|e| CoreError::coded("internal", e.to_string()))?;
-            id
-        };
+        let task_id = self.create_chat_task(&text)?;
         guard.task_id = Some(task_id);
         let local = self
             .providers
@@ -1170,7 +1213,7 @@ mod tests {
 
         let s = fx
             .core
-            .chat_send(request("run-1", "Soat necha?", true), sink)
+            .chat_send(request("run-1", "Vaqtni tekshirib ber", true), sink)
             .await
             .unwrap();
         assert_eq!(s.outcome, "ok");
@@ -1204,7 +1247,7 @@ mod tests {
         mock.push_events(text_turn("Soat 12."));
         let (events, sink) = answering(&fx.core, true, true);
         fx.core
-            .chat_send(request("run-1", "Soat necha?", true), sink)
+            .chat_send(request("run-1", "Vaqtni tekshirib ber", true), sink)
             .await
             .unwrap();
         let ev = snapshot(&events);
@@ -1304,7 +1347,7 @@ mod tests {
         mock.push_events(text_turn("Bajarib boʻlmadi."));
         let (events, sink) = answering(&fx.core, true, true);
         fx.core
-            .chat_send(request("run-1", "Soat necha?", true), sink)
+            .chat_send(request("run-1", "Vaqtni tekshirib ber", true), sink)
             .await
             .unwrap();
         let ev = snapshot(&events);
@@ -1965,6 +2008,100 @@ mod tests {
         // Gemini models carry no verified price; the free OpenRouter router is priced at 0.
         assert!(ex.contains(&ModelRef::new("gemini", "gemini-3.8-flash")));
         assert!(ex.iter().all(|m| m.provider == "gemini"));
+    }
+
+    #[tokio::test]
+    async fn instant_time_needs_no_model_and_still_goes_through_policy_and_audit() {
+        // No provider installed at all: the answer comes from the local tool.
+        let fx = fixture();
+        let (events, sink) = answering(&fx.core, true, false);
+        let s = fx
+            .core
+            .chat_send(request("run-1", "Hamza, soat necha?", false), sink)
+            .await
+            .unwrap();
+        assert_eq!(s.outcome, "ok");
+        let ev = snapshot(&events);
+        assert!(ev.iter().any(|e| matches!(
+            e,
+            E::RunStarted { provider, model, local: true, .. }
+                if provider == "hamza" && model == "instant"
+        )));
+        assert!(ev.iter().any(
+            |e| matches!(e, E::ApprovalRequested { capability, .. } if capability == "system.time")
+        ));
+        let reply: String = ev
+            .iter()
+            .filter_map(|e| match e {
+                E::TextDelta { text } => Some(text.clone()),
+                _ => None,
+            })
+            .collect();
+        assert!(
+            reply.starts_with("Soat ") && reply.ends_with('.'),
+            "{reply}"
+        );
+        assert!(matches!(ev.last(), Some(E::Done { stop_reason }) if stop_reason == "end_turn"));
+        let audit = fx.core.audit_summary(20).unwrap();
+        assert!(audit.recent.iter().any(|r| r.capability == "system.time"));
+        assert!(audit.chain == ChainView::Valid);
+        assert!(
+            fx.core.usage_recent(10).unwrap().is_empty(),
+            "no model, no ledger row"
+        );
+        // The exchange is kept for the next model turn.
+        let conv = fx.core.conversation("conv-1").unwrap();
+        assert_eq!(conv.len(), 2);
+    }
+
+    #[tokio::test]
+    async fn instant_denial_runs_nothing_and_says_so() {
+        let fx = fixture();
+        let (events, sink) = answering(&fx.core, false, false);
+        let mut req = request("run-1", "What's the date?", false);
+        req.locale = "en".into();
+        fx.core.chat_send(req, sink).await.unwrap();
+        let ev = snapshot(&events);
+        assert!(!ev.iter().any(|e| matches!(e, E::ToolStarted { .. })));
+        assert!(
+            ev.iter()
+                .any(|e| matches!(e, E::TextDelta { text } if text == "OK, I didn't do that."))
+        );
+        let audit = fx.core.audit_summary(20).unwrap();
+        assert!(
+            audit
+                .recent
+                .iter()
+                .any(|r| r.capability == "system.time" && r.decision == "denied")
+        );
+    }
+
+    #[tokio::test]
+    async fn unknown_app_or_chosen_model_goes_to_the_model() {
+        let fx = fixture();
+        let mock = with_local(&fx, MockProvider::new(LOCAL));
+        mock.push_events(text_turn("Bunday ilova topilmadi."));
+        mock.push_events(text_turn("Model javobi."));
+        let (events, sink) = collector();
+        fx.core
+            .chat_send(request("run-1", "Qwertyzzni och", true), sink.clone())
+            .await
+            .unwrap();
+        let mut req = request("run-2", "Soat necha?", true);
+        req.model = Some(crate::ipc::ModelRefView {
+            provider: LOCAL.into(),
+            model: LOCAL_MODEL.into(),
+        });
+        fx.core.chat_send(req, sink).await.unwrap();
+        let ev = snapshot(&events);
+        assert!(
+            !ev.iter()
+                .any(|e| matches!(e, E::RunStarted { provider, .. } if provider == "hamza"))
+        );
+        assert!(
+            ev.iter()
+                .any(|e| matches!(e, E::TextDelta { text } if text == "Model javobi."))
+        );
     }
 
     #[test]

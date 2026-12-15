@@ -498,6 +498,46 @@ describe("Ask HAMZA with a connected model", () => {
     expect(screen.getByText(uz.orb.state.idle)).toBeTruthy();
   });
 
+  it("instant answer: labelled as answered without a model and read aloud like any reply", async () => {
+    connected();
+    mocks.capabilities.mockResolvedValue(ready);
+    window.localStorage.setItem("hamza.autoRead", "1");
+    mocks.voiceSettings.mockResolvedValue({
+      asr: null,
+      options: [],
+      tts: { provider: "gemini", model: "gemini-3.8-flash-tts" },
+      ttsOptions: [],
+    });
+    let emitChat: (e: unknown) => void = () => undefined;
+    let finish: (v: unknown) => void = () => undefined;
+    mocks.chatSend.mockImplementation((req: { runId: string }, onEvent: (e: unknown) => void) => {
+      emitChat = onEvent;
+      return new Promise((resolve) => {
+        finish = () => resolve({ runId: req.runId, outcome: "ok", errorCode: null });
+      });
+    });
+    mocks.voiceSpeak.mockImplementation(() => {
+      return Promise.resolve({ provider: "gemini", model: "gemini-3.8-flash-tts", audioMs: 2000, ttsMs: 800, truncated: false });
+    });
+    render(<App />);
+    await go("#/ask");
+    expect(await screen.findByLabelText(uz.readAloud.auto)).toBeTruthy();
+    const input = screen.getByLabelText(uz.composer.inputLabel);
+    fireEvent.change(input, { target: { value: "Salom" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    const runId = (mocks.chatSend.mock.calls[0]?.[0] as { runId: string }).runId;
+    await act(async () => {
+      emitChat({ event: "run_started", data: { runId, provider: "hamza", model: "instant", local: true, taskId: 1 } });
+      emitChat({ event: "text_delta", data: { text: "Soat 14:05." } });
+      emitChat({ event: "done", data: { stopReason: "end_turn" } });
+      finish(null);
+    });
+    expect(await screen.findByText(uz.ask.servedInstant)).toBeTruthy();
+    expect(screen.queryByText(/instant/)).toBeNull();
+    await screen.findByRole("button", { name: uz.readAloud.stop });
+    expect(mocks.voiceSpeak).toHaveBeenCalledWith("Soat 14:05.", false, expect.any(Function));
+  });
+
   it("voice round trip: auto-send, auto-read, Talk stops the reading, stage times in Settings", async () => {
     connected();
     mocks.capabilities.mockResolvedValue(ready);

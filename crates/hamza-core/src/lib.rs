@@ -6,6 +6,7 @@ mod chat;
 mod files;
 mod grants;
 mod host;
+mod instant;
 pub mod ipc;
 pub mod keychain;
 mod ledger;
