@@ -11,6 +11,7 @@ import { SettingsPage } from "./pages/SettingsPage";
 import { StoragePage } from "./storage/StoragePage";
 import { AppsPage } from "./apps/AppsPage";
 import { FilesPage } from "./files/FilesPage";
+import { DocumentsPage } from "./documents/DocumentsPage";
 import { AudioPage, GifPage, VideoPage } from "./studio/MediaStudio";
 import { useRoute } from "./router";
 import { MicProvider } from "./voice/mic";
@@ -33,6 +34,8 @@ function Page({ route }: { route: DestinationId }) {
       return <AppsPage />;
     case "files":
       return <FilesPage />;
+    case "documents":
+      return <DocumentsPage />;
     case "gif":
       return <GifPage />;
     case "audio":

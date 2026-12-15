@@ -38,6 +38,8 @@ const COMMANDS: &[&str] = &[
     "files_scan",
     "files_trash_duplicate",
     "media_pick",
+    "document_pick",
+    "document_open",
     "media_gif",
     "media_normalize",
     "media_reveal",

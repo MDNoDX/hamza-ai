@@ -1558,3 +1558,19 @@ textarea:focus-visible,
   padding: 0;
   min-width: 0;
 }
+
+/* Documents page: the extracted text, scrollable, wrapped, in the UI font. */
+.doc-text {
+  margin: 0;
+  max-height: 60vh;
+  overflow: auto;
+  padding: var(--hz-space-3);
+  border: 1px solid var(--hz-color-border-subtle);
+  border-radius: var(--hz-radius-md);
+  background: var(--hz-color-bg-elevated);
+  color: var(--hz-color-text);
+  font: inherit;
+  font-size: var(--hz-text-sm);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

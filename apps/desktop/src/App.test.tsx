@@ -65,6 +65,7 @@ vi.mock("./ipc", () => ({
 import { App } from "./App";
 import { createI18n, en, uz } from "./i18n";
 import { voiceTrace } from "./voice/trace";
+import { setAskDraft, takeAskDraft } from "./ask/handoff";
 
 const { t } = createI18n("uz");
 const plannedP = (n: number) => t("status.planned", { phase: n });
@@ -639,6 +640,18 @@ describe("Ask HAMZA with a connected model", () => {
     fireEvent.click(screen.getByRole("button", { name: uz.handsFree.toggle }));
     expect(mocks.voiceListenStop).toHaveBeenCalled();
     expect(screen.queryByText(uz.handsFree.listening)).toBeNull();
+  });
+
+  it("text handed over by another page lands in the Ask field once and is not sent", async () => {
+    connected();
+    mocks.capabilities.mockResolvedValue(ready);
+    setAskDraft("«a.pdf» hujjatini qisqacha xulosa qilib ber: /Users/me/a.pdf");
+    render(<App />);
+    await go("#/ask");
+    const input = (await screen.findByLabelText(uz.composer.inputLabel)) as HTMLTextAreaElement;
+    await waitFor(() => expect(input.value).toBe("«a.pdf» hujjatini qisqacha xulosa qilib ber: /Users/me/a.pdf"));
+    expect(mocks.chatSend).not.toHaveBeenCalled();
+    expect(takeAskDraft()).toBeNull();
   });
 
   it("hands-free is not offered when the registry does not list it as available", async () => {

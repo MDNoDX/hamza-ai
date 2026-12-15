@@ -1,0 +1,20 @@
+[package]
+name = "hamza-docs"
+description = "HAMZA documents: text from PDF (owner's installed pdftotext), Word/RTF/ODT/HTML (macOS textutil) and plain text files"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["process", "time", "io-util", "fs"] }
+
+[dev-dependencies]
+tempfile.workspace = true
+tokio = { workspace = true, features = ["process", "time", "io-util", "fs", "macros", "rt-multi-thread"] }
+
+[lints]
+workspace = true

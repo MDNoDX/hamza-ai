@@ -3,6 +3,7 @@
 
 mod apps;
 mod chat;
+mod documents;
 mod files;
 mod grants;
 mod host;
@@ -23,9 +24,9 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 use hamza_agent::ToolRegistry;
 use hamza_agent::tools::{
-    AppOpenTool, AppQuitTool, AppsInstalledTool, AppsListTool, AudioNormalizeTool, FilesFindTool,
-    GifMakeTool, MediaInfoTool, MemoryRememberTool, NotesCreateTool, StorageScanTool,
-    StorageTrashTool, SystemMetricsTool, SystemTimeTool,
+    AppOpenTool, AppQuitTool, AppsInstalledTool, AppsListTool, AudioNormalizeTool,
+    DocumentReadTool, FilesFindTool, GifMakeTool, MediaInfoTool, MemoryRememberTool,
+    NotesCreateTool, StorageScanTool, StorageTrashTool, SystemMetricsTool, SystemTimeTool,
 };
 use hamza_audit::{
     Anchor, AnchorStore, AnchorUpdate, AnchoredChainStatus, AuditDecision, AuditEntry, AuditError,
@@ -213,6 +214,7 @@ impl AppCore {
         tools.register(Arc::new(AppsInstalledTool::new(home)))?;
         tools.register(Arc::new(AppOpenTool::new(home)))?;
         tools.register(Arc::new(FilesFindTool::new()))?;
+        tools.register(Arc::new(DocumentReadTool::new()))?;
         tools.register(Arc::new(MediaInfoTool::new()))?;
         tools.register(Arc::new(GifMakeTool::new(home)))?;
         tools.register(Arc::new(AudioNormalizeTool::new(home)))?;
@@ -743,14 +745,18 @@ mod tests {
         for id in NEEDS_FFMPEG {
             assert_eq!(available.contains(&id), has_ffmpeg, "{id}");
         }
+        // PDFs need the owner's Poppler pdftotext.
+        let has_pdftotext = SystemProbe::from_env().find_binary("pdftotext").is_some();
+        assert_eq!(available.contains(&"documents.pdf"), has_pdftotext);
         let available: Vec<_> = available
             .into_iter()
-            .filter(|id| !NEEDS_FFMPEG.contains(id))
+            .filter(|id| !NEEDS_FFMPEG.contains(id) && *id != "documents.pdf")
             .collect();
         assert_eq!(
             available,
             vec![
                 "core.audit",
+                "documents.read",
                 "files.dedupe",
                 "files.find",
                 "mac.apps",

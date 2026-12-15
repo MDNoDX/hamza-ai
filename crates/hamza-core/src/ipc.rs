@@ -948,6 +948,23 @@ pub struct InstalledAppView {
     pub version: Option<String>,
 }
 
+/// A document the owner opened on the Documents page, with its text (for reading on screen).
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct DocumentView {
+    pub path: String,
+    pub name: String,
+    /// "pdf", "rich" (Word/RTF/ODT/HTML) or "text".
+    pub kind: String,
+    pub pages: Option<u32>,
+    /// Characters in the whole text.
+    pub chars: u32,
+    /// The text shown is only the start of the document.
+    pub truncated: bool,
+    pub text: String,
+}
+
 /// A video or audio file the owner picked, with what ffprobe read from it.
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]

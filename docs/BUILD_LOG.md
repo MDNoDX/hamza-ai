@@ -410,3 +410,16 @@
   (audited without text); uz/en message in the Ask page.
 - Tests: redactor cases incl. numbers that must stay, cloud vs local chat requests, echo
   positives/negatives, hands-free loop with a fake mic. Not tried with real speakers.
+
+## 2026-12-16 — Phase 11a: document reading (P-46)
+- New crate `hamza-docs`: PDF via the owner's Poppler (`pdfinfo` pages, `pdftotext -l 300`),
+  DOCX/DOC/RTF/ODT/HTML via `textutil -noload`, plain text read directly; size limits, 60 s
+  limit, kill on drop, text tidied and cut; coded errors.
+- Agent tool `document_read` (READ_ONLY, `documents.read`, External output, `offset` paging).
+- Capabilities `documents.read` (always) and `documents.pdf` (needs `pdftotext`);
+  `documents.office` stays planned for XLSX/PPTX and output.
+- Tauri `document_pick` / `document_open`; Studio → Hujjatlar page (text view, «HAMZAʼdan
+  soʻrash» puts a summary request into the Ask field, not sent).
+- Tests: real pdftotext on a generated PDF, real textutil on RTF and DOCX, refusals; chat test
+  where the agent reads a document after approval and the model gets it wrapped as external
+  data; page tests with mocks. Not tried in the packaged app.

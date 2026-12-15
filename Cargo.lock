@@ -1509,6 +1509,7 @@ dependencies = [
  "chrono",
  "futures-util",
  "hamza-db",
+ "hamza-docs",
  "hamza-media",
  "hamza-memory",
  "hamza-policy",
@@ -1546,6 +1547,7 @@ dependencies = [
  "hamza-agent",
  "hamza-audit",
  "hamza-db",
+ "hamza-docs",
  "hamza-media",
  "hamza-memory",
  "hamza-policy",
@@ -1583,6 +1585,16 @@ dependencies = [
  "hamza-core",
  "tauri",
  "tauri-build",
+]
+
+[[package]]
+name = "hamza-docs"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
 ]
 
 [[package]]

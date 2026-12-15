@@ -68,7 +68,7 @@ const list: readonly Destination[] = [
   { id: "gif", section: "studio", capabilities: ["media.gif"] },
   { id: "video", section: "studio", capabilities: ["video.subtitles", "video.generate"] },
   { id: "audio", section: "studio", capabilities: ["audio.process"] },
-  { id: "documents", section: "studio", capabilities: ["documents.office"] },
+  { id: "documents", section: "studio", capabilities: ["documents.read", "documents.pdf", "documents.office"] },
   { id: "mac", section: "mac", capabilities: ["system.metrics", "mac.apps"] },
   { id: "storage", section: "mac", capabilities: ["storage.scan", "storage.cleanup"] },
   { id: "files", section: "mac", capabilities: ["files.find", "files.dedupe", "storage.scan"] },

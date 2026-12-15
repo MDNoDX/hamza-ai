@@ -1,0 +1,82 @@
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({
+  documentPick: vi.fn(),
+  documentOpen: vi.fn(),
+}));
+vi.mock("../ipc", () => ({ isTauri: () => true, ipc: mocks }));
+vi.mock("../components/CapabilityPanel", () => ({ CapabilityPanel: () => null }));
+
+import { takeAskDraft } from "../ask/handoff";
+import { createI18n, I18nProvider, uz } from "../i18n";
+import { DocumentsPage } from "./DocumentsPage";
+
+afterEach(cleanup);
+beforeEach(() => {
+  vi.resetAllMocks();
+  takeAskDraft();
+  window.location.hash = "#/documents";
+});
+
+const { t, formatNumber } = createI18n("uz");
+const pdf = {
+  path: "/Users/me/Documents/shartnoma.pdf",
+  name: "shartnoma.pdf",
+  kind: "pdf",
+  pages: 12,
+  chars: 64_000,
+  truncated: true,
+  text: "Shartnoma №7\n\n1. Tomonlar",
+};
+
+function renderPage() {
+  render(
+    <I18nProvider>
+      <DocumentsPage />
+    </I18nProvider>,
+  );
+}
+
+describe("DocumentsPage", () => {
+  it("opens a document, shows its text and hands a summary request to Ask without sending it", async () => {
+    mocks.documentPick.mockResolvedValue(pdf);
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: uz.documents.pick }));
+    expect(mocks.documentPick).toHaveBeenCalledWith(uz.documents.pickMessage);
+    const text = await screen.findByLabelText(uz.documents.textLabel);
+    expect(text.textContent).toBe(pdf.text);
+    // Number formatting uses a narrow no-break space; compare with spaces normalized.
+    const norm = (s: string) => s.replace(/\s+/g, " ");
+    const summary = norm(
+      t("documents.summaryPages", { kind: uz.documents.kind.pdf, pages: formatNumber(12), chars: formatNumber(64_000) }),
+    );
+    expect(screen.getByText((_, el) => el?.tagName === "P" && norm(el.textContent ?? "") === summary)).toBeTruthy();
+    expect(screen.getByText(uz.documents.truncated)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: uz.documents.ask }));
+    expect(window.location.hash).toBe("#/ask");
+    expect(takeAskDraft()).toBe(t("documents.askText", { name: pdf.name, path: pdf.path }));
+    expect(takeAskDraft()).toBeNull();
+  });
+
+  it("says so when a document has no text and explains refusals", async () => {
+    mocks.documentPick.mockResolvedValueOnce({ ...pdf, text: "", chars: 0, truncated: false });
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: uz.documents.pick }));
+    expect(await screen.findByText(uz.documents.empty)).toBeTruthy();
+
+    mocks.documentPick.mockRejectedValueOnce(Object.assign(new Error("no"), { code: "pdftotext_missing" }));
+    fireEvent.click(screen.getByRole("button", { name: uz.documents.pickOther }));
+    expect((await screen.findByRole("alert")).textContent).toBe(uz.errors.pdftotext_missing);
+  });
+
+  it("a cancelled panel changes nothing", async () => {
+    mocks.documentPick.mockResolvedValue(null);
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: uz.documents.pick }));
+    expect(await screen.findByRole("button", { name: uz.documents.pick })).toBeTruthy();
+    expect(screen.queryByLabelText(uz.documents.textLabel)).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+});

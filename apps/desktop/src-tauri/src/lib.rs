@@ -285,6 +285,37 @@ async fn media_pick(
     }
 }
 
+/// The macOS open panel (main thread), then the chosen document's text.
+#[tauri::command]
+async fn document_pick(
+    app: tauri::AppHandle,
+    core: State<'_, AppCore>,
+    message: String,
+) -> IpcResult<Option<hamza_core::ipc::DocumentView>> {
+    let (tx, rx) = std::sync::mpsc::channel();
+    app.run_on_main_thread(move || {
+        let _ = tx.send(AppCore::pick_file(&message));
+    })
+    .map_err(internal)?;
+    let picked = tauri::async_runtime::spawn_blocking(move || rx.recv())
+        .await
+        .map_err(internal)?
+        .map_err(internal)?;
+    match ipc(picked)? {
+        None => Ok(None),
+        Some(path) => ipc(core.document_open(&path).await).map(Some),
+    }
+}
+
+/// Read a document again (e.g. after it changed on disk).
+#[tauri::command]
+async fn document_open(
+    core: State<'_, AppCore>,
+    path: String,
+) -> IpcResult<hamza_core::ipc::DocumentView> {
+    ipc(core.document_open(std::path::Path::new(&path)).await)
+}
+
 /// The macOS folder panel (main thread), then the folder report (blocking thread).
 #[tauri::command]
 async fn files_pick(
@@ -693,6 +724,8 @@ pub fn run() -> tauri::Result<()> {
             files_scan,
             files_trash_duplicate,
             media_pick,
+            document_pick,
+            document_open,
             media_gif,
             media_normalize,
             media_reveal,

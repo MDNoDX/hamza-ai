@@ -4,6 +4,7 @@ import type { ModelRefView, ProviderView } from "@hamza/ipc-types";
 import { ApprovalCard } from "../ask/ApprovalCard";
 import { KEY_NOTICES, NewKeyButton } from "../ask/NewKeyButton";
 import { Composer } from "../ask/Composer";
+import { takeAskDraft } from "../ask/handoff";
 import { HandsFree } from "../voice/HandsFree";
 import { TalkButton } from "../voice/TalkButton";
 import { useMic } from "../voice/mic";
@@ -59,7 +60,11 @@ export function AskPage() {
   const mic = useMic();
   const speech = useSpeech();
   const speaking = speech.status.kind === "playing";
-  const [dictated, setDictated] = useState<{ seq: number; text: string } | null>(null);
+  // Text handed over by another page (e.g. Documents → "Ask HAMZA") goes into the field once.
+  const [dictated, setDictated] = useState<{ seq: number; text: string } | null>(() => {
+    const draft = takeAskDraft();
+    return draft ? { seq: 1, text: draft } : null;
+  });
   const handsFreeReady =
     state.kind === "ready" &&
     pickCapabilities(state.capabilities, ["voice.live"]).found.some((c) => c.status.status === "available");

@@ -29,6 +29,8 @@ model/weights license in the shipped catalog.
 | whisper.cpp, DeepFilterNet, PySceneDetect, pysubs2, rembg, BiRefNet, pypdf, pypdfium2/PDFium, python-docx, openpyxl, PptxGenJS, docx (npm), Playwright, Playwright MCP, mflux, diffusers | MIT / Apache-2.0 / BSD | Bundle or install on demand |
 | libass | ISC | Bundle (via LGPL ffmpeg build) |
 | FFmpeg | LGPL-2.1+ (default) / GPL if built with `--enable-gpl`, x264, x265 | Bundle **only** a self-built LGPL build; the Homebrew build on this Mac is GPL → dev use only |
+| Poppler (`pdftotext`, `pdfinfo`) | GPL-2.0/3.0 | External process only: the owner's Homebrew install is run, never bundled (P-46) |
+| macOS `textutil` | Apple system tool | Called as a process; ships with macOS |
 | LibreOffice | MPL-2.0 | Optional external app; not bundled (size) |
 | TDLib | Boost | Allowed, but Telegram ToS restrictions apply (see below) |
 | ComfyUI | GPL-3.0 | External process only |

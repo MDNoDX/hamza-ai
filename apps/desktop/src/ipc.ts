@@ -30,6 +30,7 @@ import type {
   ProcessesView,
   InstalledAppView,
   MediaInfoView,
+  DocumentView,
   MediaResultView,
   GifRequest,
   ActivityQueryView,
@@ -188,6 +189,10 @@ export const ipc = {
     call<null>("files_trash_duplicate", { remove, keep, hash }),
   /** macOS open panel, then the chosen file's media details; null when cancelled. */
   mediaPick: (message: string) => call<MediaInfoView | null>("media_pick", { message }),
+  /** macOS open panel, then the chosen document's text; null when cancelled. */
+  documentPick: (message: string) => call<DocumentView | null>("document_pick", { message }),
+  /** Read a document's text again. */
+  documentOpen: (path: string) => call<DocumentView>("document_open", { path }),
   /** Make a GIF from part of a video into ~/Movies/HAMZA. */
   mediaGif: (path: string, request: GifRequest) => call<MediaResultView>("media_gif", { path, request }),
   /** Even out loudness into a new audio file in ~/Movies/HAMZA. */
