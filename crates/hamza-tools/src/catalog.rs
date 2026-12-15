@@ -254,7 +254,7 @@ pub fn builtin_catalog() -> Vec<Capability> {
         Capability {
             id: "documents.read".into(),
             title: "Read documents".into(),
-            description: "Text of Word (DOCX/DOC), RTF, ODT, HTML and plain text files with macOS's own textutil; read-only, linked resources are never loaded.".into(),
+            description: "Text of Word (DOCX/DOC), RTF, ODT and HTML files with macOS's own textutil (linked resources are never loaded), Excel (XLSX) sheets and PowerPoint (PPTX) slides with notes, and plain text files; read-only.".into(),
             risk: RiskLevel::ReadOnly,
             dependencies: vec![],
             network: NetworkNeed::Offline,
@@ -272,7 +272,7 @@ pub fn builtin_catalog() -> Vec<Capability> {
         planned(
             "documents.office",
             "Office files",
-            "Produce DOCX, XLSX and PPTX files and read spreadsheets and decks.",
+            "Produce DOCX, XLSX and PPTX files.",
             RiskLevel::Low,
             11,
         ),

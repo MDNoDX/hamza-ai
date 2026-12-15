@@ -955,8 +955,9 @@ pub struct InstalledAppView {
 pub struct DocumentView {
     pub path: String,
     pub name: String,
-    /// "pdf", "rich" (Word/RTF/ODT/HTML) or "text".
+    /// "pdf", "rich" (Word/RTF/ODT/HTML), "sheet" (XLSX), "slides" (PPTX) or "text".
     pub kind: String,
+    /// Pages (PDF), sheets (XLSX) or slides (PPTX).
     pub pages: Option<u32>,
     /// Characters in the whole text.
     pub chars: u32,

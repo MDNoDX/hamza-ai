@@ -9,11 +9,11 @@ import { ipc, isTauri } from "../ipc";
 import { DESTINATIONS } from "../navigation";
 import { hrefFor } from "../router";
 
-const KINDS = ["pdf", "rich", "text"] as const;
+const KINDS = ["pdf", "rich", "sheet", "slides", "text"] as const;
 type Kind = (typeof KINDS)[number];
 const isKind = (k: string): k is Kind => (KINDS as readonly string[]).includes(k);
 
-/** Studio → Documents: open a PDF, Word/RTF/ODT/HTML or text file, read its text, and hand a
+/** Studio → Documents: open a PDF, Word/RTF/ODT/HTML, Excel, PowerPoint or text file, read its text, and hand a
  * "summarize this" request to Ask (the owner sends it; the agent reads the file through the
  * policy gate with `document_read`). */
 export function DocumentsPage() {
@@ -71,7 +71,14 @@ export function DocumentsPage() {
           title={doc.name}
           description={
             doc.pages !== null
-              ? t("documents.summaryPages", { kind, pages: formatNumber(doc.pages), chars: formatNumber(doc.chars) })
+              ? t(
+                  doc.kind === "sheet"
+                    ? "documents.summarySheets"
+                    : doc.kind === "slides"
+                      ? "documents.summarySlides"
+                      : "documents.summaryPages",
+                  { kind, pages: formatNumber(doc.pages), chars: formatNumber(doc.chars) },
+                )
               : t("documents.summary", { kind, chars: formatNumber(doc.chars) })
           }
         >

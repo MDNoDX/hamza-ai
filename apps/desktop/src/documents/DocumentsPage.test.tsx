@@ -71,6 +71,24 @@ describe("DocumentsPage", () => {
     expect((await screen.findByRole("alert")).textContent).toBe(uz.errors.pdftotext_missing);
   });
 
+  it("names sheets and slides for spreadsheets and decks", async () => {
+    mocks.documentPick.mockResolvedValueOnce({ ...pdf, name: "b.xlsx", kind: "sheet", pages: 3, truncated: false });
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: uz.documents.pick }));
+    const norm = (s: string) => s.replace(/\s+/g, " ");
+    const sheets = norm(
+      t("documents.summarySheets", { kind: uz.documents.kind.sheet, pages: formatNumber(3), chars: formatNumber(64_000) }),
+    );
+    expect(await screen.findByText((_, el) => el?.tagName === "P" && norm(el.textContent ?? "") === sheets)).toBeTruthy();
+
+    mocks.documentPick.mockResolvedValueOnce({ ...pdf, name: "d.pptx", kind: "slides", pages: 9, truncated: false });
+    fireEvent.click(screen.getByRole("button", { name: uz.documents.pickOther }));
+    const slides = norm(
+      t("documents.summarySlides", { kind: uz.documents.kind.slides, pages: formatNumber(9), chars: formatNumber(64_000) }),
+    );
+    expect(await screen.findByText((_, el) => el?.tagName === "P" && norm(el.textContent ?? "") === slides)).toBeTruthy();
+  });
+
   it("a cancelled panel changes nothing", async () => {
     mocks.documentPick.mockResolvedValue(null);
     renderPage();

@@ -48,6 +48,8 @@ impl AppCore {
             kind: match doc.kind {
                 DocKind::Pdf => "pdf",
                 DocKind::Rich => "rich",
+                DocKind::Sheet => "sheet",
+                DocKind::Slides => "slides",
                 DocKind::Text => "text",
             }
             .into(),
@@ -96,7 +98,7 @@ mod tests {
             "policy_denied"
         );
 
-        let sheet = tmp.path().join("a.xlsx");
+        let sheet = tmp.path().join("a.numbers");
         std::fs::write(&sheet, "x").unwrap();
         assert_eq!(
             core.document_open(&sheet).await.unwrap_err().code(),

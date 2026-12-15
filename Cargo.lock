@@ -1591,6 +1591,8 @@ dependencies = [
 name = "hamza-docs"
 version = "0.1.0"
 dependencies = [
+ "flate2",
+ "quick-xml",
  "serde",
  "tempfile",
  "thiserror 2.0.21",

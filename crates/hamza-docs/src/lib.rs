@@ -4,6 +4,8 @@
 //!   processes and never bundled, so their license stays theirs (like ffmpeg, P-37).
 //! - Word, RTF, ODT, HTML: macOS's own `/usr/bin/textutil` with `-noload`, so a document cannot
 //!   make it fetch linked resources.
+//! - Spreadsheets (XLSX) and decks (PPTX): read in-process from the archive (own small ZIP
+//!   reader on `flate2`, XML with `quick-xml`), with size limits; nothing is extracted to disk.
 //! - Plain text files are read directly.
 //!
 //! Read-only: nothing is written next to the document. Every run has a time limit and is
@@ -16,6 +18,9 @@ use std::time::Duration;
 use serde::Serialize;
 use thiserror::Error;
 use tokio::process::Command;
+
+mod office;
+mod zip;
 
 /// The biggest PDF / Word file read (bigger ones are refused, not cut).
 pub const MAX_FILE_BYTES: u64 = 200 * 1024 * 1024;
@@ -39,6 +44,8 @@ pub enum DocError {
     TooLarge(u64),
     #[error("not a readable file")]
     NotAFile,
+    #[error("the document is password-protected")]
+    Locked,
     #[error("reading the document failed: {0}")]
     Failed(String),
     #[error("reading took longer than {0} s and was stopped")]
@@ -52,6 +59,7 @@ impl DocError {
             Self::MissingPdfTools => "pdftotext_missing",
             Self::TooLarge(_) => "document_too_large",
             Self::NotAFile => "not_found",
+            Self::Locked => "document_locked",
             Self::Failed(_) => "document_failed",
             Self::Timeout(_) => "document_timeout",
         }
@@ -64,6 +72,10 @@ pub enum DocKind {
     Pdf,
     /// Word, RTF, ODT or HTML (through textutil).
     Rich,
+    /// XLSX (rows as tab-separated text, one block per sheet).
+    Sheet,
+    /// PPTX (text per slide, speaker notes as `> ` lines).
+    Slides,
     Text,
 }
 
@@ -73,6 +85,8 @@ pub fn kind_of(path: &Path) -> Option<DocKind> {
     match ext.as_str() {
         "pdf" => Some(DocKind::Pdf),
         "docx" | "doc" | "rtf" | "odt" | "wordml" | "html" | "htm" => Some(DocKind::Rich),
+        "xlsx" | "xlsm" => Some(DocKind::Sheet),
+        "pptx" => Some(DocKind::Slides),
         "txt" | "md" | "markdown" | "csv" | "tsv" | "json" | "log" | "srt" | "vtt" | "xml"
         | "yaml" | "yml" | "toml" => Some(DocKind::Text),
         _ => None,
@@ -84,7 +98,7 @@ pub fn kind_of(path: &Path) -> Option<DocKind> {
 #[serde(rename_all = "camelCase")]
 pub struct DocText {
     pub kind: DocKind,
-    /// Page count (PDF only).
+    /// Pages (PDF), sheets (XLSX) or slides (PPTX).
     pub pages: Option<u32>,
     /// The text, cut to the requested length.
     pub text: String,
@@ -187,6 +201,25 @@ impl DocReader {
                 let out = run(&self.textutil, &args).await?;
                 (String::from_utf8_lossy(&out).into_owned(), None, false)
             }
+            DocKind::Sheet | DocKind::Slides => {
+                let bytes = tokio::fs::read(path)
+                    .await
+                    .map_err(|e| DocError::Failed(e.kind().to_string()))?;
+                // Parsing is CPU work: off the async threads. Stop collecting a little past the
+                // requested length (bytes >= chars).
+                let budget = max_chars.saturating_mul(4).saturating_add(1024);
+                let (text, count) = tokio::task::spawn_blocking(move || {
+                    let z = zip::Zip::open(bytes)?;
+                    if kind == DocKind::Sheet {
+                        office::xlsx_text(&z, budget)
+                    } else {
+                        office::pptx_text(&z, budget)
+                    }
+                })
+                .await
+                .map_err(|e| DocError::Failed(e.to_string()))??;
+                (text, Some(count), false)
+            }
             DocKind::Text => {
                 let bytes = tokio::fs::read(path)
                     .await
@@ -224,6 +257,9 @@ async fn run(exe: &Path, args: &[String]) -> Result<Vec<u8>, DocError> {
         Ok(out.stdout)
     } else {
         let err = String::from_utf8_lossy(&out.stderr);
+        if err.contains("Incorrect password") {
+            return Err(DocError::Locked);
+        }
         let last = err
             .lines()
             .rev()
@@ -275,7 +311,9 @@ mod tests {
         assert_eq!(kind_of(Path::new("/a/b.PDF")), Some(DocKind::Pdf));
         assert_eq!(kind_of(Path::new("/a/b.docx")), Some(DocKind::Rich));
         assert_eq!(kind_of(Path::new("/a/notes.md")), Some(DocKind::Text));
-        assert_eq!(kind_of(Path::new("/a/sheet.xlsx")), None);
+        assert_eq!(kind_of(Path::new("/a/sheet.xlsx")), Some(DocKind::Sheet));
+        assert_eq!(kind_of(Path::new("/a/deck.pptx")), Some(DocKind::Slides));
+        assert_eq!(kind_of(Path::new("/a/deck.key")), None);
         assert_eq!(kind_of(Path::new("/a/noext")), None);
     }
 
@@ -319,11 +357,17 @@ mod tests {
             r.read(&pdf, 10).await.unwrap_err().code(),
             "pdftotext_missing"
         );
-        let xlsx = dir.path().join("a.xlsx");
-        std::fs::write(&xlsx, b"x").unwrap();
+        let numbers = dir.path().join("a.numbers");
+        std::fs::write(&numbers, b"x").unwrap();
         assert_eq!(
-            r.read(&xlsx, 10).await.unwrap_err().code(),
+            r.read(&numbers, 10).await.unwrap_err().code(),
             "document_unsupported"
+        );
+        let broken = dir.path().join("broken.xlsx");
+        std::fs::write(&broken, b"not a zip").unwrap();
+        assert_eq!(
+            r.read(&broken, 10).await.unwrap_err().code(),
+            "document_failed"
         );
         assert_eq!(
             r.read(&dir.path().join("missing.txt"), 10)
@@ -387,6 +431,22 @@ mod tests {
         assert_eq!(t.kind, DocKind::Pdf);
         assert_eq!(t.pages, Some(1));
         assert!(t.text.contains("Hello HAMZA"), "{t:?}");
+    }
+
+    /// Manual check against a real file: `HAMZA_DOC_SAMPLE=/path/x.xlsx cargo test -p hamza-docs
+    /// -- --ignored real_sample --nocapture`.
+    #[tokio::test]
+    #[ignore = "needs HAMZA_DOC_SAMPLE"]
+    async fn real_sample() {
+        let Ok(p) = std::env::var("HAMZA_DOC_SAMPLE") else {
+            return;
+        };
+        let t = DocReader::locate().read(Path::new(&p), 400).await.unwrap();
+        println!(
+            "{:?} count={:?} chars={} truncated={}\n{}",
+            t.kind, t.pages, t.chars, t.truncated, t.text
+        );
+        assert!(t.chars > 0);
     }
 
     fn minimal_pdf(text: &str) -> Vec<u8> {

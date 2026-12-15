@@ -423,3 +423,14 @@
 - Tests: real pdftotext on a generated PDF, real textutil on RTF and DOCX, refusals; chat test
   where the agent reads a document after approval and the model gets it wrapped as external
   data; page tests with mocks. Not tried in the packaged app.
+
+## 2026-12-16 — Phase 11b: Excel and PowerPoint reading (P-47)
+- `hamza-docs::zip`: read-only ZIP reader (stored/deflate, size checked while inflating,
+  ZIP64/encrypted refused); `hamza-docs::office`: XLSX (shared strings, inline strings,
+  booleans, formulas without saved values, workbook order via rels) and PPTX (presentation
+  order, paragraphs and line breaks, notes via slide rels, slide-number fields skipped).
+- `document_read` / Documents page / capability text cover XLSX and PPTX; sheet and slide
+  counts shown; `document_locked` for password-protected PDFs.
+- Tests: hand-built XLSX/PPTX archives (both stored and deflated), a zip bomb with a lying size
+  header, real files made by openpyxl/python-pptx and a real fixture (manual `real_sample`
+  test, ignored by default). Not tried in the packaged app.

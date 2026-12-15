@@ -5,9 +5,13 @@
  */
 export type DocumentView = { path: string, name: string, 
 /**
- * "pdf", "rich" (Word/RTF/ODT/HTML) or "text".
+ * "pdf", "rich" (Word/RTF/ODT/HTML), "sheet" (XLSX), "slides" (PPTX) or "text".
  */
-kind: string, pages: number | null, 
+kind: string, 
+/**
+ * Pages (PDF), sheets (XLSX) or slides (PPTX).
+ */
+pages: number | null, 
 /**
  * Characters in the whole text.
  */

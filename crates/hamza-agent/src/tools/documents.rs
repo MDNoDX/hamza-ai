@@ -52,9 +52,11 @@ impl DocumentReadTool {
             descriptor: ToolDescriptor {
                 name: "document_read".into(),
                 capability: "documents.read".into(),
-                description: "Read the text of a document: PDF, DOCX/DOC, RTF, ODT, HTML or a \
-                              plain text file (txt, md, csv, json, srt...). Read-only. Path must \
-                              be absolute. Returns up to maxChars characters starting at offset \
+                description: "Read the text of a document: PDF, DOCX/DOC, RTF, ODT, HTML, \
+                              XLSX (each sheet under `# name`, rows tab-separated, unsaved \
+                              formulas as `=...`), PPTX (each slide under `# n`, speaker notes as \
+                              `> ` lines) or a plain text file (txt, md, csv, json, srt...). \
+                              Read-only. Path must be absolute. Returns up to maxChars characters starting at offset \
                               (default 0); `truncated` and `chars` tell whether to read the next \
                               part. Scanned PDFs without a text layer return empty text."
                     .into(),
@@ -133,7 +135,14 @@ impl Tool for DocumentReadTool {
                 "{name}: {} characters{}{}",
                 doc.chars,
                 doc.pages
-                    .map(|p| format!(", {p} pages"))
+                    .map(|p| format!(
+                        ", {p} {}",
+                        match doc.kind {
+                            hamza_docs::DocKind::Sheet => "sheets",
+                            hamza_docs::DocKind::Slides => "slides",
+                            _ => "pages",
+                        }
+                    ))
                     .unwrap_or_default(),
                 if more { " (more remains)" } else { "" }
             ),

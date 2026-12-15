@@ -8,9 +8,13 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+# Already in the tree (MIT/Apache-2.0): raw deflate for reading XLSX/PPTX zip entries.
+flate2 = "1.1"
+# Already in the tree (MIT): streaming XML for the Office Open XML parts.
+quick-xml = "0.42"
 serde.workspace = true
 thiserror.workspace = true
-tokio = { workspace = true, features = ["process", "time", "io-util", "fs"] }
+tokio = { workspace = true, features = ["process", "time", "io-util", "fs", "rt"] }
 
 [dev-dependencies]
 tempfile.workspace = true
