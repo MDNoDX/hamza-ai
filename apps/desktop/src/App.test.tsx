@@ -631,6 +631,11 @@ describe("Ask HAMZA with a connected model", () => {
     await act(async () => emit({ event: "failed", data: { code: "no_speech" } }));
     expect(screen.getByRole("alert").textContent).toBe(uz.errors.no_speech);
     expect(screen.getByText(uz.handsFree.listening)).toBeTruthy();
+    // HAMZA heard its own reading: explained, nothing sent, still listening.
+    await act(async () => emit({ event: "failed", data: { code: "echo_ignored" } }));
+    expect(screen.getByRole("alert").textContent).toBe(uz.errors.echo_ignored);
+    expect(mocks.chatSend).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(uz.handsFree.listening)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: uz.handsFree.toggle }));
     expect(mocks.voiceListenStop).toHaveBeenCalled();
     expect(screen.queryByText(uz.handsFree.listening)).toBeNull();

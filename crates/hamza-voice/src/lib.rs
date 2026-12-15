@@ -3,6 +3,7 @@
 //! touches the microphone (VOICE_AND_ORB_DESIGN §A1). No audio is stored or sent anywhere.
 
 mod audio;
+mod echo;
 mod endpoint;
 mod level;
 mod listen;
@@ -17,6 +18,7 @@ use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{FromSample, SampleFormat, SizedSample};
 
 pub use audio::{ASR_RATE, MAX_CLIP_SECONDS, Utterance, encode_wav, resample, resample_to_asr};
+pub use echo::{ECHO_WINDOW, is_echo};
 pub use endpoint::{Chunker, EndpointConfig, EndpointEvent, Endpointer, SpeechDetector};
 pub use level::{LEVELS_PER_SECOND, Level, LevelMeter};
 pub use listen::{ECHO_TAIL, ListenEvent, ListenPause, Listener, Tap};

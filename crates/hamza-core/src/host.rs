@@ -10,10 +10,13 @@ use hamza_agent::{
     GrantProposal, HostError, StepUpdate, UsageRecord,
 };
 use hamza_audit::{AuditDecision, AuditEntry};
-use hamza_policy::{Grant, GrantOrigin, redact_secrets};
+use hamza_policy::{
+    Grant, GrantOrigin, redact_for_cloud, redact_secrets, redact_values, sensitive_env_values,
+};
 use hamza_providers::{
-    Attempt, ChatRequest, ChatStream, FallbackPolicy, Locality, ModelRef, Provider, ProviderError,
-    ProviderErrorKind, RoutePlan, ToolChoice, estimate_cost, run_with_fallback,
+    Attempt, ChatRequest, ChatStream, ContentPart, FallbackPolicy, Locality, ModelRef, Provider,
+    ProviderError, ProviderErrorKind, Role, RoutePlan, ToolChoice, estimate_cost,
+    run_with_fallback,
 };
 use hamza_tasks::{NewStep, NewTask, TaskErrorInfo, TaskStatus, TaskStore};
 use tokio::sync::oneshot;
@@ -23,6 +26,32 @@ use crate::chat::EventSink;
 use crate::ipc::{ChainView, ChatEventView};
 use crate::ledger::{self, LedgerEntry};
 use crate::{CoreError, Inner, grants};
+
+/// Strip secrets from everything in `req` that did not come from the user's own words (the
+/// system prompt with memory, tool results, earlier assistant replies) before a cloud model
+/// sees it (research 07 P4). The user's own messages are sent as typed: they chose to send them.
+pub(crate) fn redact_request_for_cloud(req: &mut ChatRequest) {
+    let env = sensitive_env_values();
+    let clean = |s: &mut String| {
+        let red = redact_for_cloud(s);
+        let red = redact_values(&red, env).into_owned();
+        if red != *s {
+            *s = red;
+        }
+    };
+    if let Some(system) = req.system.as_mut() {
+        clean(system);
+    }
+    for m in req.messages.iter_mut().filter(|m| m.role != Role::User) {
+        for part in m.content.iter_mut() {
+            match part {
+                ContentPart::Text { text } => clean(text),
+                ContentPart::ToolResult { content, .. } => clean(content),
+                ContentPart::ToolCall(_) | ContentPart::ProviderBlock { .. } => {}
+            }
+        }
+    }
+}
 
 fn host_err(e: impl std::fmt::Display) -> HostError {
     HostError(redact_secrets(&e.to_string()).into_owned())
@@ -182,8 +211,22 @@ impl Provider for RoutedProvider {
         &self.plan.primary.provider
     }
 
-    async fn chat(&self, req: ChatRequest) -> Result<ChatStream, ProviderError> {
+    async fn chat(&self, mut req: ChatRequest) -> Result<ChatStream, ProviderError> {
         let plan = self.affordable_plan()?;
+        // One request serves the whole chain, so it is redacted if any model in it is in the
+        // cloud. A provider missing from the registry counts as cloud.
+        let reaches_cloud = plan
+            .chain()
+            .chain(self.backup.iter().flat_map(|b| b.chain()))
+            .any(|m| {
+                self.inner
+                    .providers
+                    .entry(&m.provider)
+                    .is_none_or(|e| e.locality != Locality::Local)
+            });
+        if reaches_cloud {
+            redact_request_for_cloud(&mut req);
+        }
         let inner = self.inner.clone();
         let get = move |id: &str| inner.build_provider(id);
         let mut result = run_with_fallback(&plan, &get, &req, FallbackPolicy::default()).await;
@@ -517,6 +560,31 @@ mod tests {
     use hamza_agent::{PlanStepView, ToolPreview};
     use hamza_policy::RiskLevel;
     use hamza_tasks::StepStatus;
+
+    #[test]
+    fn cloud_redaction_touches_tool_results_and_system_but_not_user_words() {
+        use hamza_providers::Message;
+        let mut req = ChatRequest::new(
+            "m",
+            vec![
+                Message::user("my password: kept-as-typed"),
+                Message {
+                    role: Role::Tool,
+                    content: vec![ContentPart::ToolResult {
+                        call_id: "c".into(),
+                        content: r#"{"body":"Your verification code is 482913"}"#.into(),
+                        is_error: false,
+                    }],
+                },
+            ],
+        );
+        req.system = Some("Remembered: wifi password: Qwerty!2026".into());
+        redact_request_for_cloud(&mut req);
+        let sent = serde_json::to_string(&req).unwrap();
+        assert!(!sent.contains("482913"), "{sent}");
+        assert!(!sent.contains("Qwerty!2026"), "{sent}");
+        assert!(sent.contains("kept-as-typed"), "{sent}");
+    }
 
     #[test]
     fn every_agent_event_converts_to_its_view() {

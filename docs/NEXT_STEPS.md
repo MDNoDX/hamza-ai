@@ -9,9 +9,11 @@ Done (P-42/P-43): P1 instant commands for time, date and opening an app; P2 alre
 Owner check: say or type "Soat necha?" and "Safariʼni och" in the packaged app; allow once
 with "doim ruxsat" and check the second time answers at once. Volume/media keys need a new
 LOW capability first (not built).
+Done 2026-12-16: P4 cloud redaction (P-44) and P3 echo filter (P-45), tests with mocks.
+Owner check: hands-free on with speakers (no headphones), ask something with a long answer and
+let it play; HAMZA must not send its own words back (if it hears them it says "Oʻz ovozimni
+eshitdim"). Not yet tried on the real Mac.
 PLANNED, in order of value/effort:
-- P3 echo suppression for hands-free mode with speakers;
-- P4 secret redactor (key formats, OTP, Luhn cards, labelled passwords) before any cloud call;
 - P9 follow-up window after a reply (with the Phase 6 wake word).
 Later: P5 voice readback built from tool args, P6 prefetch, P7 speaker verification (fail closed),
 P8 local-only screen answers.
@@ -106,8 +108,7 @@ Done: Talk while hands-free is on: the listener ignores audio while Talk records
     the subtitled MP4 copy (subtitles menu).
 19. Owner check: Mac → Fayllar: choose a folder with a known duplicate (e.g. a copied PDF),
     keep one copy, move the other to the Trash, put it back from Finder.
-20. Next code (no owner input needed): research 07 P3 echo suppression and P4 redactor;
-    Phase 11 documents (PDF text
+20. Next code (no owner input needed): Phase 11 documents (PDF text
     via the installed `pdftotext`, summaries). Needs owner input: wake word model download
     (Phase 6), multi-device pairing (Phase 8), image/video generation models (Phase 9).
 

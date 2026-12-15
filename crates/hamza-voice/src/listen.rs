@@ -29,6 +29,8 @@ pub const ECHO_TAIL: Duration = Duration::from_millis(300);
 pub struct ListenPause {
     owner: AtomicU64,
     next: AtomicU64,
+    /// When the pause was last lifted (for the echo check after a reading).
+    quiet_since: Mutex<Option<Instant>>,
 }
 
 impl ListenPause {
@@ -45,14 +47,36 @@ impl ListenPause {
 
     /// The reading with `token` ended. No effect if another reading holds the pause.
     pub fn release(&self, token: u64) {
-        let _ = self
+        if self
             .owner
-            .compare_exchange(token, 0, Ordering::SeqCst, Ordering::SeqCst);
+            .compare_exchange(token, 0, Ordering::SeqCst, Ordering::SeqCst)
+            .is_ok()
+        {
+            self.mark_quiet();
+        }
     }
 
     /// Unpause whatever holds it (the user stopped the reading).
     pub fn clear(&self) {
         self.owner.store(0, Ordering::SeqCst);
+        self.mark_quiet();
+    }
+
+    fn mark_quiet(&self) {
+        if let Ok(mut q) = self.quiet_since.lock() {
+            *q = Some(Instant::now());
+        }
+    }
+
+    /// Paused now, or the pause was lifted less than `window` ago.
+    pub fn recently_paused(&self, window: Duration) -> bool {
+        self.is_paused()
+            || self
+                .quiet_since
+                .lock()
+                .ok()
+                .and_then(|q| *q)
+                .is_some_and(|t| t.elapsed() < window)
     }
 
     pub fn is_paused(&self) -> bool {
@@ -378,6 +402,17 @@ mod tests {
         assert!(!p.is_paused());
         p.release(third);
         assert!(!p.is_paused());
+    }
+
+    #[test]
+    fn recently_paused_covers_the_reading_and_a_window_after_it() {
+        let p = ListenPause::default();
+        assert!(!p.recently_paused(Duration::from_secs(15)), "never spoke");
+        let t = p.hold();
+        assert!(p.recently_paused(Duration::ZERO));
+        p.release(t);
+        assert!(p.recently_paused(Duration::from_secs(15)));
+        assert!(!p.recently_paused(Duration::ZERO));
     }
 
     #[test]

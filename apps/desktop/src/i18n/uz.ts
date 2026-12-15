@@ -260,6 +260,7 @@ export const uz = {
     mic_failed: "Mikrofon toʻxtab qoldi (qurilma uzilgan boʻlishi mumkin). Qayta yoqib koʻring.",
     mic_off: "Mikrofon oʻchiq yoki hech narsa yozilmadi. «Gapirish»ni bosib, keyin gapiring.",
     no_speech: "Nutq eshitilmadi. Mikrofonga yaqinroq gapirib, qayta urinib koʻring.",
+    echo_ignored: "Oʻz ovozimni eshitdim, uni yubormadim. Siz gapirgan boʻlsangiz, qayta ayting.",
     asr_off: "Nutqni matnga aylantirish yoqilmagan. Sozlamalar → Ovoz boʻlimida modelni tanlang.",
     asr_cloud_blocked: "«Faqat lokal» rejimi yoqilgan, nutqni matnga aylantirish esa bulutda ishlaydi. Rejimni oʻchiring yoki matnni yozing.",
     tts_off: "Ovozda oʻqish yoqilmagan. Sozlamalar → Ovoz boʻlimida modelni tanlang.",

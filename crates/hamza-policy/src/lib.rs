@@ -13,5 +13,5 @@ mod risk;
 pub use engine::{Access, ActionRequest, Decision, Evaluation, PolicyEngine, Target};
 pub use grant::{Grant, GrantError, GrantOrigin, GrantScope};
 pub use path_guard::{LinkMode, PathError, PathGuard, ResolvedPath};
-pub use redact::redact_secrets;
+pub use redact::{redact_for_cloud, redact_secrets, redact_values, sensitive_env_values};
 pub use risk::{Origin, RiskLevel};

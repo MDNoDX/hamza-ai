@@ -399,3 +399,14 @@
 - The "planned destination" App test now uses the Mac overview (Fayllar is a real page now).
 - Tests: 4 page tests with mocked IPC; web suite 135 passed. Not tried in the packaged app.
 
+## 2026-12-16 — Research 07 P4 cloud redaction + P3 echo filter (P-44, P-45)
+- `hamza-policy::redact_for_cloud`: labelled passwords (uz/en/ru), JSON secret fields, OTP codes
+  next to a label (either side), Luhn-checked card numbers (first digit 2–6 so millisecond
+  timestamps never match); `redact_values` + `sensitive_env_values` for live env secrets.
+- `RoutedProvider::chat` cleans the request when the route can reach a cloud model: system
+  prompt, tool results, earlier assistant text. User messages unchanged; local routes unchanged.
+- `hamza-voice::is_echo` (≥ 3 words, ≥ 70 % from the last reading) and
+  `ListenPause::recently_paused`; the hands-free task drops such turns as `echo_ignored`
+  (audited without text); uz/en message in the Ask page.
+- Tests: redactor cases incl. numbers that must stay, cloud vs local chat requests, echo
+  positives/negatives, hands-free loop with a fake mic. Not tried with real speakers.

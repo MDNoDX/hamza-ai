@@ -229,6 +229,7 @@ export const en: Messages = {
     mic_failed: "The microphone stopped (the device may have been disconnected). Try turning it on again.",
     mic_off: "The microphone is off or nothing was recorded. Press “Talk”, then speak.",
     no_speech: "No speech was heard. Speak closer to the microphone and try again.",
+    echo_ignored: "I heard my own voice and did not send it. If you were speaking, say it again.",
     asr_off: "Speech to text is not set up. Pick a model in Settings → Voice.",
     asr_cloud_blocked: "Local-only mode is on, but speech to text runs in the cloud. Turn the mode off or type instead.",
     tts_off: "Read-aloud is not set up. Pick a model in Settings → Voice.",

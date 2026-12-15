@@ -1593,6 +1593,59 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn cloud_requests_carry_no_codes_or_cards_but_local_ones_are_unchanged() {
+        // Fake values only. Earlier assistant text is redacted for the cloud; the user's own
+        // words are sent as typed.
+        let user_text = "Kartam 4111 1111 1111 1111 to'g'rimi?";
+        let assistant_text = "SMS kod: 482913, karta 5500 0055 5555 5559.";
+
+        let fx = fixture();
+        fx.core.routing_set_free_only(false).unwrap();
+        fx.core.provider_set_key("anthropic", &test_key()).unwrap();
+        let cloud = Arc::new(MockProvider::new("anthropic"));
+        fx.core.providers.install_test_provider(
+            "anthropic",
+            cloud.clone() as Arc<dyn Provider>,
+            &[],
+        );
+        cloud.push_events(text_turn(assistant_text));
+        cloud.push_events(text_turn("ok"));
+        let (_, sink) = collector();
+        fx.core
+            .chat_send(request("run-1", user_text, false), sink.clone())
+            .await
+            .unwrap();
+        fx.core
+            .chat_send(request("run-2", "Rahmat", false), sink)
+            .await
+            .unwrap();
+        let sent = serde_json::to_string(&cloud.requests().pop().unwrap().messages).unwrap();
+        assert!(!sent.contains("482913"), "{sent}");
+        assert!(!sent.contains("5500 0055 5555 5559"), "{sent}");
+        assert!(sent.contains("[REDACTED]"));
+        assert!(
+            sent.contains("4111 1111 1111 1111"),
+            "user words kept: {sent}"
+        );
+
+        let fx = fixture();
+        let local = with_local(&fx, MockProvider::new(LOCAL));
+        local.push_events(text_turn(assistant_text));
+        local.push_events(text_turn("ok"));
+        let (_, sink) = collector();
+        fx.core
+            .chat_send(request("run-1", user_text, true), sink.clone())
+            .await
+            .unwrap();
+        fx.core
+            .chat_send(request("run-2", "Rahmat", true), sink)
+            .await
+            .unwrap();
+        let sent = serde_json::to_string(&local.requests().pop().unwrap().messages).unwrap();
+        assert!(sent.contains("482913"), "local model sees it: {sent}");
+    }
+
+    #[tokio::test]
     async fn an_approval_answers_only_its_own_run() {
         let fx = fixture();
         let mock = with_local(&fx, MockProvider::new(LOCAL));

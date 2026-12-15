@@ -11,9 +11,9 @@ use hamza_providers::registry::{Locality, Modality};
 use hamza_providers::registry::{ModelEntry, ProviderEntry};
 use hamza_providers::{SpeechRequest, TranscribeRequest, Usage, estimate_cost};
 use hamza_voice::{
-    AudioOut, CpalMic, CpalOut, EndpointConfig, ListenEvent, ListenPause, Listener, MicEvent,
-    MicSession, MicSource, Playback, PlaybackEvent, SileroVad, SpeechDetector, Utterance,
-    encode_wav, resample_to_asr,
+    AudioOut, CpalMic, CpalOut, ECHO_WINDOW, EndpointConfig, ListenEvent, ListenPause, Listener,
+    MicEvent, MicSession, MicSource, Playback, PlaybackEvent, SileroVad, SpeechDetector, Utterance,
+    encode_wav, is_echo, resample_to_asr,
 };
 
 use crate::ipc::{
@@ -48,6 +48,8 @@ const TTS_TIMEOUT: Duration = Duration::from_secs(60);
 const LOCAL_VOICE_TIMEOUT: Duration = Duration::from_secs(180);
 /// Read-aloud limit per reply (characters after cleanup); longer replies are cut at a sentence.
 const MAX_SPEAK_CHARS: usize = 1500;
+/// How much of the latest reading is kept for the hands-free echo check.
+const SPOKEN_KEEP_CHARS: usize = 2000;
 /// Longest generated audio played (1500 chars is ~2 minutes of speech).
 const MAX_SPEECH_SECONDS: u64 = 300;
 /// Sample rates accepted from any speech provider (bounds the resampling buffer).
@@ -85,6 +87,8 @@ pub(crate) struct VoiceState {
     /// Held while HAMZA reads aloud (per reading, by token): the listener discards audio so
     /// HAMZA never answers itself (no echo cancellation before the Phase 6 helper).
     listen_pause: Arc<ListenPause>,
+    /// Text of the latest reading (its tail, capped), for the echo check on hands-free turns.
+    last_spoken: Mutex<String>,
     /// Changes on every stop and new reading, so parts of an old reading are not played.
     speak_gen: AtomicU64,
     /// Held while push-to-talk records, so a hands-free listener does not make a second turn
@@ -188,6 +192,7 @@ impl Default for VoiceState {
             playing: Mutex::new(None),
             listener: Mutex::new(None),
             listen_pause: Arc::new(ListenPause::default()),
+            last_spoken: Mutex::new(String::new()),
             speak_gen: AtomicU64::new(0),
             ptt_pause: Mutex::new(None),
             queue: Mutex::new(None),
@@ -777,6 +782,7 @@ impl AppCore {
         sink: SpeechSink,
     ) -> Result<SpeakView, CoreError> {
         self.voice_speak_stop();
+        self.remember_spoken(&speakable(text).0, true);
         let generation = self.voice.speak_gen.load(Ordering::SeqCst);
         // Created before the first part is generated, so text appended meanwhile is kept.
         let queue = Arc::new(ReadQueue::default());
@@ -919,7 +925,38 @@ impl AppCore {
         } else {
             speech_parts(&spoken)
         };
-        queue.push(parts, close)
+        let open = queue.push(parts, close);
+        if open {
+            self.remember_spoken(&spoken, false);
+        }
+        open
+    }
+
+    /// Keep what HAMZA reads aloud (only its last [`SPOKEN_KEEP_CHARS`]) for the echo check.
+    fn remember_spoken(&self, text: &str, replace: bool) {
+        let Ok(mut last) = self.voice.last_spoken.lock() else {
+            return;
+        };
+        if replace {
+            last.clear();
+        }
+        last.push(' ');
+        last.push_str(text);
+        let extra = last.chars().count().saturating_sub(SPOKEN_KEEP_CHARS);
+        if extra > 0 {
+            *last = last.chars().skip(extra).collect();
+        }
+    }
+
+    /// A hands-free turn heard during or soon after a reading that is mostly HAMZA's own words
+    /// (speakers, no headphones): research 07 P3.
+    fn heard_itself(&self, heard: &str) -> bool {
+        self.voice.listen_pause.recently_paused(ECHO_WINDOW)
+            && self
+                .voice
+                .last_spoken
+                .lock()
+                .is_ok_and(|spoken| is_echo(heard, &spoken))
     }
 
     pub fn voice_speak_stop(&self) -> bool {
@@ -1054,6 +1091,12 @@ impl AppCore {
                     continue;
                 }
                 match result {
+                    Ok(t) if core.heard_itself(&t.text) => {
+                        core.audit_mic("listen", "turn dropped: it repeated HAMZA's own reading");
+                        sink(ListenEventView::Failed {
+                            code: "echo_ignored".into(),
+                        })
+                    }
                     Ok(t) => sink(ListenEventView::Transcript(t)),
                     Err(e) => sink(ListenEventView::Failed {
                         code: e.code().into(),
@@ -2156,6 +2199,33 @@ mod tests {
         );
         let _ = core.voice_ptt_stop(false).await;
         assert!(!core.voice.listen_pause.is_paused());
+
+        // A late echo of HAMZA's own reading (speakers, no headphones) is dropped, not sent.
+        let mut next = async || {
+            tokio::time::timeout(Duration::from_secs(5), rx.recv())
+                .await
+                .unwrap()
+                .unwrap()
+        };
+        let reading = core.voice.listen_pause.hold();
+        core.remember_spoken("Salom! Bugun ob-havo qanday, aytib beraman.", true);
+        core.voice.listen_pause.release(reading);
+        tokio::time::sleep(hamza_voice::ECHO_TAIL + Duration::from_millis(100)).await;
+        tap.write(tone.iter().copied().chain(std::iter::repeat_n(0.0, 16_000)));
+        assert_eq!(next().await, ListenEventView::SpeechStarted);
+        assert_eq!(next().await, ListenEventView::Transcribing);
+        assert_eq!(
+            next().await,
+            ListenEventView::Failed {
+                code: "echo_ignored".into()
+            }
+        );
+        // The same words after a reading that said something else are the user's turn.
+        core.remember_spoken("Soat 14:05.", true);
+        tap.write(tone.iter().copied().chain(std::iter::repeat_n(0.0, 16_000)));
+        assert_eq!(next().await, ListenEventView::SpeechStarted);
+        assert_eq!(next().await, ListenEventView::Transcribing);
+        assert!(matches!(next().await, ListenEventView::Transcript(_)));
 
         assert!(core.voice_listen_stop());
         assert!(!core.voice_listen_stop());
