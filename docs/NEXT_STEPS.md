@@ -108,12 +108,13 @@ Done: Talk while hands-free is on: the listener ignores audio while Talk records
     the subtitled MP4 copy (subtitles menu).
 19. Owner check: Mac → Fayllar: choose a folder with a known duplicate (e.g. a copied PDF),
     keep one copy, move the other to the Trash, put it back from Finder.
-20. Owner check (Phase 11a/b): Studio → Hujjatlar: open a PDF, a DOCX, an Excel file and a
+20. Owner check (Phase 11a/b/c): Studio → Hujjatlar: open a PDF, a DOCX, an Excel file and a
     PowerPoint deck, check the text, press «HAMZAʼdan soʻrash», send, approve `document_read`,
-    check the summary.
-21. Next code (no owner input needed): Phase 11c — Office output (DOCX/XLSX written as NEW
-    files into a HAMZA folder, never overwriting); web research with citations needs the
-    browser tool (Phase 11 research part). Needs owner input: wake word model download
+    check the summary. Then in Suhbat ask «3 oylik xarajatlar jadvalini Excel'da tuz» and «shu
+    haqida qisqa Word hisobot yoz», approve `document_create`, press «Yaratilgan hujjatlar
+    papkasi» and open both files in Excel/Word/Pages/Numbers.
+21. Next code (no owner input needed): the rest of Phase 11 — web research with citations
+    (needs the browser tool, Phase 12 area); PPTX output only if the owner asks for it. Needs owner input: wake word model download
     (Phase 6), multi-device pairing (Phase 8), image/video generation models (Phase 9).
 
 ## Waiting on the owner

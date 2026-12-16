@@ -158,6 +158,8 @@ const ALLOW = [
   // Added for this UI: international words, key names, native language names, Intl zone labels.
   "AI", "Video", "Audio", "PDF", "DOCX", "XLSX", "PPTX", "Word", "Excel", "PowerPoint", "GB", "Enter", "Shift",
   "English", "Language", "Oʻzbekcha", "GMT", "UTC", "Disk", "ms", "MB",
+  // The Finder folder name, shown as the Mac shows it (like Movies/HAMZA).
+  "Documents",
 ];
 const ALLOWED = new Set(ALLOW.map((w) => w.toLowerCase()));
 
@@ -213,7 +215,7 @@ describe("catalog integrity", () => {
       "provider_auth", "provider_billing", "rate_limited", "network", "timeout", "cancelled", "invalid_request", "model_not_found",
       "provider_unavailable", "bad_response", "policy_denied", "approval_denied", "tool_failed", "tool_timeout",
       "invalid_plan", "budget_exceeded", "no_eligible_model", "keychain", "internal", "unknown", "busy",
-      "test_unsupported", "open_failed", "mic_unavailable", "mic_denied", "mic_failed", "mic_off", "no_speech", "asr_off", "asr_cloud_blocked", "tts_off", "tts_cloud_blocked", "speaker_unavailable", "speaker_failed", "metrics_unavailable", "vad_failed", "memory_sensitive", "export_failed", "not_found", "not_bundled", "not_cleanable", "trash_failed", "app_protected", "app_quit_failed", "app_open_failed", "ffmpeg_missing", "media_invalid", "media_failed", "media_exists", "media_timeout", "reveal_failed", "dedupe_refused", "echo_ignored", "document_unsupported", "pdftotext_missing", "document_too_large", "document_failed", "document_timeout", "document_locked",
+      "test_unsupported", "open_failed", "mic_unavailable", "mic_denied", "mic_failed", "mic_off", "no_speech", "asr_off", "asr_cloud_blocked", "tts_off", "tts_cloud_blocked", "speaker_unavailable", "speaker_failed", "metrics_unavailable", "vad_failed", "memory_sensitive", "export_failed", "not_found", "not_bundled", "not_cleanable", "trash_failed", "app_protected", "app_quit_failed", "app_open_failed", "ffmpeg_missing", "media_invalid", "media_failed", "media_exists", "media_timeout", "reveal_failed", "dedupe_refused", "echo_ignored", "document_unsupported", "pdftotext_missing", "document_too_large", "document_failed", "document_timeout", "document_locked", "documents_none",
     ];
     for (const code of codes) {
       expect(UZ[`errors.${code}`], code).toBeTruthy();

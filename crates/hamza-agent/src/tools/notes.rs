@@ -107,7 +107,7 @@ fn render(title: &str, body: &str) -> String {
     }
 }
 
-fn sha256_hex(bytes: &[u8]) -> String {
+pub(crate) fn sha256_hex(bytes: &[u8]) -> String {
     Sha256::digest(bytes)
         .iter()
         .map(|b| format!("{b:02x}"))
@@ -116,16 +116,16 @@ fn sha256_hex(bytes: &[u8]) -> String {
 
 /// Write `content` to a temp file next to `path`, then hard-link it into place (fails if
 /// `path` exists, so nothing is ever overwritten) and drop the temp name.
-fn create_atomically(path: &Path, content: &[u8]) -> Result<(), ToolError> {
+pub(crate) fn create_atomically(path: &Path, content: &[u8]) -> Result<(), ToolError> {
     let parent = path
         .parent()
-        .ok_or_else(|| ToolError::Failed("note path has no parent".into()))?;
+        .ok_or_else(|| ToolError::Failed("the path has no parent folder".into()))?;
     fs::create_dir_all(parent)
-        .map_err(|e| ToolError::Failed(format!("cannot create notes folder: {}", e.kind())))?;
+        .map_err(|e| ToolError::Failed(format!("cannot create the folder: {}", e.kind())))?;
     let nanos = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |d| d.subsec_nanos());
-    let tmp = parent.join(format!(".note-{}-{nanos}.tmp", std::process::id()));
+    let tmp = parent.join(format!(".hamza-{}-{nanos}.tmp", std::process::id()));
     let write = || -> std::io::Result<()> {
         let mut f = OpenOptions::new().write(true).create_new(true).open(&tmp)?;
         f.write_all(content)?;
@@ -134,7 +134,7 @@ fn create_atomically(path: &Path, content: &[u8]) -> Result<(), ToolError> {
     if let Err(e) = write() {
         let _ = fs::remove_file(&tmp);
         return Err(ToolError::Failed(format!(
-            "cannot write note: {}",
+            "cannot write the file: {}",
             e.kind()
         )));
     }
@@ -144,10 +144,10 @@ fn create_atomically(path: &Path, content: &[u8]) -> Result<(), ToolError> {
     match linked {
         Ok(()) => Ok(()),
         Err(e) if e.kind() == ErrorKind::AlreadyExists => Err(ToolError::Failed(
-            "a note with this file name already exists; nothing was overwritten".into(),
+            "a file with this name already exists; nothing was overwritten".into(),
         )),
         Err(e) => Err(ToolError::Failed(format!(
-            "cannot create note: {}",
+            "cannot create the file: {}",
             e.kind()
         ))),
     }

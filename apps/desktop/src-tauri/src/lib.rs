@@ -444,6 +444,28 @@ fn media_reveal(core: State<'_, AppCore>, path: String) -> IpcResult<()> {
     }
 }
 
+/// Open ~/Documents/HAMZA (where HAMZA saves the Word/Excel files it creates) in the Finder.
+#[tauri::command]
+fn documents_reveal(core: State<'_, AppCore>) -> IpcResult<()> {
+    let dir = ipc(core.documents_output_dir())?;
+    let ok = std::process::Command::new("/usr/bin/open")
+        .arg(&dir)
+        .status()
+        .map_err(|e| IpcError {
+            code: "reveal_failed".into(),
+            message: e.to_string(),
+        })?
+        .success();
+    if ok {
+        Ok(())
+    } else {
+        Err(IpcError {
+            code: "reveal_failed".into(),
+            message: "the Finder did not open".into(),
+        })
+    }
+}
+
 /// Open one fixed System Settings privacy pane (the owner changes the permission there).
 #[tauri::command]
 fn permissions_open(pane: PrivacyPaneView) -> IpcResult<()> {
@@ -726,6 +748,7 @@ pub fn run() -> tauri::Result<()> {
             media_pick,
             document_pick,
             document_open,
+            documents_reveal,
             media_gif,
             media_normalize,
             media_reveal,

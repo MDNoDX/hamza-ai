@@ -201,7 +201,7 @@ export const en: Messages = {
     documents: {
       read: { title: "Read documents", description: "Text of Word (DOCX/DOC), RTF, ODT and HTML files with macOS's own textutil (linked resources are never loaded), Excel (XLSX) sheets, PowerPoint (PPTX) slides with notes, and plain text files; read-only." },
       pdf: { title: "Read PDFs", description: "Text of PDF files with your installed Poppler pdftotext (brew install poppler); read-only. Scanned PDFs without a text layer have no text." },
-      office: { title: "Office files", description: "Produce DOCX, XLSX and PPTX files." },
+      office: { title: "Create Office files", description: "Create new Word (DOCX) and Excel (XLSX) files in ~/Documents/HAMZA. HAMZA asks first and never overwrites a file; spreadsheet text is never stored as a formula." },
     },
     memory: {
       manage: { title: "Memory", description: "View, edit and export what HAMZA remembers." },
@@ -258,6 +258,7 @@ export const en: Messages = {
     media_exists: "A file with that name already exists; HAMZA never overwrites.",
     media_timeout: "The job took too long and was stopped. Choose a shorter part.",
     reveal_failed: "The Finder did not open.",
+    documents_none: "HAMZA has not created any documents yet.",
     dedupe_refused: "Not removed: the copies are no longer identical, or this is not a regular file. Scan again.",
     app_open_failed: "The app did not open: it is not in the installed list, or macOS could not open it.",
     app_protected: "HAMZA does not quit this app (Finder, Dock or HAMZA itself).",
@@ -579,6 +580,8 @@ export const en: Messages = {
     textLabel: "Document text",
     ask: "Ask HAMZA",
     askText: "Briefly summarize the document \"{name}\": {path}",
+    createHint: "Need a new Word document or Excel sheet? Ask HAMZA on the Ask page — it asks for approval first and saves the file to ~/Documents/HAMZA.",
+    created: "Created documents folder",
   },
 
   studio: {

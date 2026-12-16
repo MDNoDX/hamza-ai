@@ -434,3 +434,16 @@
 - Tests: hand-built XLSX/PPTX archives (both stored and deflated), a zip bomb with a lying size
   header, real files made by openpyxl/python-pptx and a real fixture (manual `real_sample`
   test, ignored by default). Not tried in the packaged app.
+
+## 2026-12-16 — Phase 11c: creating Word and Excel files (P-48)
+- `hamza-docs::write`: in-memory ZIP writer (deflate, CRC via flate2) and deterministic DOCX
+  (light Markdown) / XLSX (text, numbers, booleans; text never a formula; bold header row;
+  Excel-safe unique sheet names) builders.
+- `document_create` tool (LOW, `documents.office`): new files only in `~/Documents/HAMZA`,
+  name fixed before approval, atomic create-new, verify by rebuilding + SHA-256.
+- Documents page: hint + «Yaratilgan hujjatlar papkasi» (`documents_reveal`, opens the folder
+  in the Finder; `documents_none` when nothing was created yet).
+- Tests: round trip through our XLSX reader, docx parts/Markdown, limits, never-overwrite and
+  tamper detection, a chat run that creates a sheet after approval. Generated samples opened
+  without errors in macOS textutil, python-docx, openpyxl and `unzip -t`. Not opened in
+  Microsoft Office or Pages/Numbers; not tried in the packaged app.

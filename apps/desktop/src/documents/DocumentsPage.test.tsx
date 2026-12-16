@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   documentPick: vi.fn(),
   documentOpen: vi.fn(),
+  documentsReveal: vi.fn(),
 }));
 vi.mock("../ipc", () => ({ isTauri: () => true, ipc: mocks }));
 vi.mock("../components/CapabilityPanel", () => ({ CapabilityPanel: () => null }));
@@ -87,6 +88,15 @@ describe("DocumentsPage", () => {
       t("documents.summarySlides", { kind: uz.documents.kind.slides, pages: formatNumber(9), chars: formatNumber(64_000) }),
     );
     expect(await screen.findByText((_, el) => el?.tagName === "P" && norm(el.textContent ?? "") === slides)).toBeTruthy();
+  });
+
+  it("opens the created documents folder or says none exist yet", async () => {
+    mocks.documentsReveal.mockRejectedValueOnce({ code: "documents_none", message: "x" });
+    renderPage();
+    expect(screen.getByText(uz.documents.createHint)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: uz.documents.created }));
+    expect(mocks.documentsReveal).toHaveBeenCalledOnce();
+    expect((await screen.findByRole("alert")).textContent).toBe(uz.errors.documents_none);
   });
 
   it("a cancelled panel changes nothing", async () => {

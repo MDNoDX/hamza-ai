@@ -269,13 +269,15 @@ pub fn builtin_catalog() -> Vec<Capability> {
             network: NetworkNeed::Offline,
             implementation: Implementation::Implemented,
         },
-        planned(
-            "documents.office",
-            "Office files",
-            "Produce DOCX, XLSX and PPTX files.",
-            RiskLevel::Low,
-            11,
-        ),
+        Capability {
+            id: "documents.office".into(),
+            title: "Create Office files".into(),
+            description: "Create new Word (DOCX) and Excel (XLSX) files in ~/Documents/HAMZA (asks first, never overwrites; spreadsheet text is never stored as a formula).".into(),
+            risk: RiskLevel::Low,
+            dependencies: vec![],
+            network: NetworkNeed::Offline,
+            implementation: Implementation::Implemented,
+        },
         Capability {
             id: "memory.manage".into(),
             title: "Memory".into(),

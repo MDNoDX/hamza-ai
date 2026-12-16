@@ -25,8 +25,9 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use hamza_agent::ToolRegistry;
 use hamza_agent::tools::{
     AppOpenTool, AppQuitTool, AppsInstalledTool, AppsListTool, AudioNormalizeTool,
-    DocumentReadTool, FilesFindTool, GifMakeTool, MediaInfoTool, MemoryRememberTool,
-    NotesCreateTool, StorageScanTool, StorageTrashTool, SystemMetricsTool, SystemTimeTool,
+    DocumentCreateTool, DocumentReadTool, FilesFindTool, GifMakeTool, MediaInfoTool,
+    MemoryRememberTool, NotesCreateTool, StorageScanTool, StorageTrashTool, SystemMetricsTool,
+    SystemTimeTool,
 };
 use hamza_audit::{
     Anchor, AnchorStore, AnchorUpdate, AnchoredChainStatus, AuditDecision, AuditEntry, AuditError,
@@ -217,6 +218,7 @@ impl AppCore {
         tools.register(Arc::new(DocumentReadTool::new()))?;
         tools.register(Arc::new(MediaInfoTool::new()))?;
         tools.register(Arc::new(GifMakeTool::new(home)))?;
+        tools.register(Arc::new(DocumentCreateTool::new(home)))?;
         tools.register(Arc::new(AudioNormalizeTool::new(home)))?;
         if let Some(reader) = &metrics {
             tools.register(Arc::new(SystemMetricsTool::new(reader.clone())))?;
@@ -756,6 +758,7 @@ mod tests {
             available,
             vec![
                 "core.audit",
+                "documents.office",
                 "documents.read",
                 "files.dedupe",
                 "files.find",

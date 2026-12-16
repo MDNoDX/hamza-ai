@@ -39,6 +39,11 @@ export function DocumentsPage() {
     window.location.hash = hrefFor("ask");
   };
 
+  const reveal = () => {
+    setError(null);
+    void ipc.documentsReveal().catch((e: unknown) => setError(errorCode(e)));
+  };
+
   const kind = doc && isKind(doc.kind) ? t(`documents.kind.${doc.kind}`) : "";
 
   return (
@@ -91,6 +96,14 @@ export function DocumentsPage() {
             <p className="provider__meta">{t("documents.empty")}</p>
           )}
         </Card>
+      )}
+      <p className="provider__meta">{t("documents.createHint")}</p>
+      {isTauri() && (
+        <div className="provider__row">
+          <Button variant="ghost" size="sm" onClick={reveal}>
+            {t("documents.created")}
+          </Button>
+        </div>
       )}
       <CapabilityPanel ids={DESTINATIONS.documents.capabilities} />
     </div>

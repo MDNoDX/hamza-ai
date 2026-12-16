@@ -232,7 +232,7 @@ export const uz = {
     documents: {
       read: { title: "Hujjatlarni oʻqish", description: "Word (DOCX/DOC), RTF, ODT va HTML matni — macOSʼning oʻz textutil vositasi bilan (ichidagi havolalar yuklanmaydi), Excel (XLSX) varaqlari, PowerPoint (PPTX) slaydlari izohlari bilan va matn fayllari; faqat oʻqiydi." },
       pdf: { title: "PDF oʻqish", description: "PDF matni — Macʼingizdagi Poppler pdftotext bilan (brew install poppler); faqat oʻqiydi. Skanerlangan PDFʼda matn qatlami boʻlmasa, matn chiqmaydi." },
-      office: { title: "Office fayllari", description: "DOCX, XLSX va PPTX fayllarini yaratish." },
+      office: { title: "Office fayllarini yaratish", description: "Documents/HAMZA papkasida yangi Word (DOCX) va Excel (XLSX) fayllarini yaratish. HAMZA avval soʻraydi va hech bir faylning ustidan yozmaydi; jadvaldagi matn hech qachon formula sifatida saqlanmaydi." },
     },
     memory: {
       manage: { title: "Xotira", description: "HAMZA nimalarni eslab qolganini koʻrish, tahrirlash va eksport qilish." },
@@ -289,6 +289,7 @@ export const uz = {
     media_exists: "Shu nomli fayl allaqachon bor; HAMZA hech qachon ustidan yozmaydi.",
     media_timeout: "Ish juda uzoq choʻzildi va toʻxtatildi. Qisqaroq qism tanlang.",
     reveal_failed: "Finder ochilmadi.",
+    documents_none: "HAMZA hali hech qanday hujjat yaratmagan.",
     dedupe_refused: "Olib tashlanmadi: nusxalar endi bir xil emas yoki bu oddiy fayl emas. Qayta skanerlang.",
     app_open_failed: "Ilova ochilmadi: u oʻrnatilganlar roʻyxatida yoʻq yoki macOS ocha olmadi.",
     app_protected: "Bu ilovani HAMZA yopmaydi (Finder, Dock yoki HAMZA oʻzi).",
@@ -611,6 +612,8 @@ export const uz = {
     textLabel: "Hujjat matni",
     ask: "HAMZAʼdan soʻrash",
     askText: "«{name}» hujjatini qisqacha xulosa qilib ber: {path}",
+    createHint: "Yangi Word hujjat yoki Excel jadval kerakmi? «Suhbat» sahifasida HAMZAʼdan soʻrang — u avval ruxsat soʻraydi va faylni Documents/HAMZA papkasiga saqlaydi.",
+    created: "Yaratilgan hujjatlar papkasi",
   },
 
   studio: {

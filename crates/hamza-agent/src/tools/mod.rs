@@ -1,6 +1,7 @@
 //! Built-in tools: Phase 4 demos (one READ_ONLY, one MODIFYING) Phase 5 Mac metrics and Phase 7 storage.
 
 mod apps;
+mod document_create;
 mod documents;
 mod files;
 mod media;
@@ -11,6 +12,7 @@ mod system_metrics;
 mod system_time;
 
 pub use apps::{AppOpenTool, AppQuitTool, AppsInstalledTool, AppsListTool, processes_json};
+pub use document_create::{DocumentCreateTool, documents_dir};
 pub use documents::DocumentReadTool;
 pub use files::FilesFindTool;
 pub use media::{AudioNormalizeTool, GifMakeTool, MediaInfoTool, media_dir};

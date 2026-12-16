@@ -1311,6 +1311,43 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn the_agent_creates_a_new_spreadsheet_in_documents_after_approval() {
+        let fx = fixture();
+        let mock = with_local(&fx, MockProvider::new(LOCAL));
+        mock.push_events(tool_turn(
+            "document_create",
+            json!({"format": "xlsx", "title": "Xarajatlar", "sheets": [
+                {"name": "Yanvar", "rows": [["Narsa", "Summa"], ["Non", 12000]]}
+            ]}),
+        ));
+        mock.push_events(text_turn("Jadval tayyor."));
+        let (events, sink) = answering(&fx.core, true, false);
+        fx.core
+            .chat_send(request("run-x", "Xarajatlar jadvalini tuz", true), sink)
+            .await
+            .unwrap();
+        let ev = snapshot(&events);
+        assert!(ev.iter().any(|e| matches!(e, E::ApprovalRequested { .. })));
+        assert!(
+            ev.iter()
+                .any(|e| matches!(e, E::ToolFinished { ok: true, .. }))
+        );
+        let dir = fx._tmp.path().join("Documents/HAMZA");
+        let files: Vec<_> = std::fs::read_dir(&dir)
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            .collect();
+        assert_eq!(files.len(), 1, "{files:?}");
+        assert!(files[0].to_string_lossy().ends_with("-xarajatlar.xlsx"));
+        let text = hamza_docs::DocReader::locate()
+            .read(&files[0], 1000)
+            .await
+            .unwrap()
+            .text;
+        assert!(text.contains("Non\t12000"), "{text}");
+    }
+
+    #[tokio::test]
     async fn cancel_mid_stream_stops_within_a_second_and_is_recorded() {
         let fx = fixture();
         let mock = with_local(

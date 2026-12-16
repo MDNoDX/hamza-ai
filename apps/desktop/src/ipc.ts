@@ -193,6 +193,7 @@ export const ipc = {
   documentPick: (message: string) => call<DocumentView | null>("document_pick", { message }),
   /** Read a document's text again. */
   documentOpen: (path: string) => call<DocumentView>("document_open", { path }),
+  documentsReveal: () => call<null>("documents_reveal"),
   /** Make a GIF from part of a video into ~/Movies/HAMZA. */
   mediaGif: (path: string, request: GifRequest) => call<MediaResultView>("media_gif", { path, request }),
   /** Even out loudness into a new audio file in ~/Movies/HAMZA. */

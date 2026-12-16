@@ -20,7 +20,12 @@ use thiserror::Error;
 use tokio::process::Command;
 
 mod office;
+mod write;
 mod zip;
+
+pub use write::{
+    Cell, MAX_BODY_CHARS, MAX_CELLS, MAX_COLUMNS, MAX_SHEETS, Sheet, docx_bytes, xlsx_bytes,
+};
 
 /// The biggest PDF / Word file read (bigger ones are refused, not cut).
 pub const MAX_FILE_BYTES: u64 = 200 * 1024 * 1024;
