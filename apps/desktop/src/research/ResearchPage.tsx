@@ -1,6 +1,6 @@
 import { Button, Card } from "@hamza/ui";
 import { useId, useState, type FormEvent } from "react";
-import type { WebPageView } from "@hamza/ipc-types";
+import type { WebPageView, WebSearchStatusView, WebSearchView } from "@hamza/ipc-types";
 import { setAskDraft } from "../ask/handoff";
 import { CapabilityPanel } from "../components/CapabilityPanel";
 import { errorCode } from "../core";
@@ -8,13 +8,15 @@ import { useI18n } from "../i18n";
 import { ipc, isTauri } from "../ipc";
 import { DESTINATIONS } from "../navigation";
 import { hrefFor } from "../router";
+import { SearchKeyCard } from "../settings/SearchKeyCard";
 
 /** Links listed under a page (the agent sees more). */
 const LINKS_SHOWN = 20;
 
-/** Ask → Research: open one public web page, read its text and links, and hand a "summarize
- * with sources" request to Ask (the owner sends it; the agent reads the page through the policy
- * gate with `web_fetch`). Links are never followed by the webview: a click reads them here. */
+/** Ask → Research: search the web (Brave, the owner's key), open one public web page, read its
+ * text and links, and hand a "summarize with sources" request to Ask (the owner sends it; the
+ * agent searches and reads through the policy gate with `web_search` / `web_fetch`). Links and
+ * results are never followed by the webview: a click reads them here. */
 export function ResearchPage() {
   const { t, errorMessage, formatNumber } = useI18n();
   const id = useId();
@@ -22,6 +24,31 @@ export function ResearchPage() {
   const [page, setPage] = useState<WebPageView | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const searchId = useId();
+  const [search, setSearch] = useState<WebSearchStatusView | null>(null);
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<WebSearchView | null>(null);
+
+  const runSearch = (e: FormEvent) => {
+    e.preventDefault();
+    const q = query.trim();
+    if (!q) return;
+    setBusy(true);
+    setError(null);
+    void ipc
+      .webSearch(q)
+      .then((r) => {
+        setResults(r);
+        setSearch((s) => (s ? { ...s, used: r.used, limit: r.limit } : s));
+      })
+      .catch((err: unknown) => setError(errorCode(err)))
+      .finally(() => setBusy(false));
+  };
+
+  const askSearch = (r: WebSearchView) => {
+    setAskDraft(t("research.askSearchText", { query: r.query }));
+    window.location.hash = hrefFor("ask");
+  };
 
   const open = (target: string) => {
     const address = target.trim();
@@ -49,6 +76,61 @@ export function ResearchPage() {
   return (
     <div className="stack">
       <p className="page__lead">{t("research.lead")}</p>
+      {isTauri() && search?.keySaved && (
+        <form className="provider__row" onSubmit={runSearch} role="search">
+          <label className="sr-only" htmlFor={searchId}>
+            {t("research.searchLabel")}
+          </label>
+          <input
+            id={searchId}
+            type="search"
+            autoComplete="off"
+            placeholder={t("research.searchPlaceholder")}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          <Button type="submit" variant="primary" disabled={busy || !query.trim()}>
+            {t("research.search")}
+          </Button>
+          {results && (
+            <Button variant="secondary" onClick={() => askSearch(results)} disabled={busy}>
+              {t("research.ask")}
+            </Button>
+          )}
+          <span className="provider__meta">
+            {t("searchKey.usage", { used: formatNumber(search.used), limit: formatNumber(search.limit) })}
+          </span>
+        </form>
+      )}
+      {results && (
+        <section aria-label={t("research.results", { query: results.query })}>
+          <h3 className="provider__meta">{t("research.results", { query: results.query })}</h3>
+          {results.hits.length === 0 ? (
+            <p className="provider__meta">{t("research.noResults")}</p>
+          ) : (
+            <ul className="web-links">
+              {results.hits.map((h) => (
+                <li key={h.url}>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => open(h.url)}
+                    disabled={busy}
+                    aria-label={t("research.openLink", { url: h.url })}
+                  >
+                    {h.title || h.url}
+                  </Button>
+                  <span className="provider__meta">
+                    {h.url}
+                    {h.age ? ` · ${h.age}` : ""}
+                  </span>
+                  {h.snippet && <span className="web-links__snippet">{h.snippet}</span>}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
       {isTauri() && (
         <form className="provider__row" onSubmit={submit}>
           <label className="sr-only" htmlFor={id}>
@@ -123,7 +205,8 @@ export function ResearchPage() {
           )}
         </Card>
       )}
-      <p className="provider__meta">{t("research.searchNote")}</p>
+      {search && !search.keySaved && <p className="provider__meta">{t("research.searchNote")}</p>}
+      <SearchKeyCard onChange={setSearch} />
       <CapabilityPanel ids={DESTINATIONS.research.capabilities} />
     </div>
   );

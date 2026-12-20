@@ -14,6 +14,7 @@ mod ledger;
 mod media;
 mod memory;
 mod providers;
+pub mod search;
 pub mod shell;
 pub mod storage;
 mod voice;
@@ -28,7 +29,7 @@ use hamza_agent::tools::{
     AppOpenTool, AppQuitTool, AppsInstalledTool, AppsListTool, AudioNormalizeTool,
     DocumentCreateTool, DocumentReadTool, FilesFindTool, GifMakeTool, MediaInfoTool,
     MemoryRememberTool, NotesCreateTool, StorageScanTool, StorageTrashTool, SystemMetricsTool,
-    SystemTimeTool, WebFetchTool,
+    SystemTimeTool, WebFetchTool, WebSearchTool,
 };
 use hamza_audit::{
     Anchor, AnchorStore, AnchorUpdate, AnchoredChainStatus, AuditDecision, AuditEntry, AuditError,
@@ -141,6 +142,8 @@ pub struct Inner {
     process_reader: Option<Arc<hamza_system::processes::ProcessReader>>,
     /// Cancels the running video transcript, if any.
     media_cancel: Mutex<Option<tokio_util::sync::CancellationToken>>,
+    /// Brave key and the monthly search count (shared with the `web_search` tool).
+    search: Arc<search::CoreSearchAccount>,
 }
 
 #[derive(Debug, Clone)]
@@ -221,6 +224,11 @@ impl AppCore {
         tools.register(Arc::new(GifMakeTool::new(home)))?;
         tools.register(Arc::new(DocumentCreateTool::new(home)))?;
         tools.register(Arc::new(WebFetchTool::new(hamza_web::Fetcher::new())))?;
+        let search = Arc::new(search::CoreSearchAccount::new(secrets.clone(), data_dir));
+        tools.register(Arc::new(WebSearchTool::new(
+            search.clone(),
+            hamza_web::BraveSearch::new(),
+        )))?;
         tools.register(Arc::new(AudioNormalizeTool::new(home)))?;
         if let Some(reader) = &metrics {
             tools.register(Arc::new(SystemMetricsTool::new(reader.clone())))?;
@@ -243,6 +251,7 @@ impl AppCore {
                 metrics,
                 process_reader,
                 media_cancel: Mutex::new(None),
+                search,
             }),
         };
         let integrity = core.startup_integrity()?;

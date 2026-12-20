@@ -117,9 +117,11 @@ Done: Talk while hands-free is on: the listener ignores audio while Talk records
     click a link (it is read in HAMZA, not opened in the window), press «HAMZAʼdan soʻrash»,
     send, approve `web_fetch` for the site, check that the answer names the page and its URL.
     Try http://localhost:1420 — it must be refused.
-22. Owner decision for the rest of Phase 11: web SEARCH needs either a search API key (e.g.
-    Brave Search, free tier) or the Playwright worker with a Chromium download (D13). Until then
-    HAMZA reads pages whose address it is given. PPTX output only if the owner asks for it.
+22. Owner step (Phase 11e): get a Brave Search key (Suhbat → Tadqiqot → «Brave sahifasini
+    ochish»: sign up, Search plan, prepaid amount 0, create a key) and save it on that page.
+    Then search once on the page, and once in Suhbat («Internetdan qidirib … manbalar bilan»):
+    approve `web_search`, then `web_fetch` for a result, and check the answer cites pages.
+    HAMZA stops at 900 searches a month. PPTX output only if the owner asks for it.
 23. Next code (no owner input needed): Phase 12 groundwork that needs no accounts (scheduled
     triggers / local workflows), or Phase 13 self-diagnostics. Needs owner input: wake word model download
     (Phase 6), multi-device pairing (Phase 8), image/video generation models (Phase 9).

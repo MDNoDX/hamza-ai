@@ -18,10 +18,15 @@ use thiserror::Error;
 
 mod addr;
 mod extract;
+mod search;
 
 pub use addr::{MAX_URL_CHARS, check_url, is_public};
 pub use extract::{Link, MAX_LINKS, html_page, tidy};
 pub use reqwest::Url;
+pub use search::{
+    BRAVE_ENDPOINT, BRAVE_HOST, BraveSearch, MAX_QUERY_CHARS, MAX_RESULTS, SearchHit,
+    SearchResults, check_query,
+};
 
 /// Most bytes read from one answer; the rest is cut off (and the page marked truncated).
 pub const MAX_BYTES: usize = 5 * 1024 * 1024;
@@ -55,6 +60,18 @@ pub enum WebError {
     Timeout(u64),
     #[error("reading the page failed: {0}")]
     Failed(String),
+    #[error("no Brave Search key is saved")]
+    SearchNoKey,
+    #[error("Brave did not accept the search key")]
+    SearchKey,
+    #[error("the Brave Search account has no credit left")]
+    SearchCredits,
+    #[error("too many searches at once; try again shortly")]
+    SearchRate,
+    #[error("this month's {0} searches are used up")]
+    SearchBudget(u32),
+    #[error("{0}")]
+    SearchQuery(String),
 }
 
 impl WebError {
@@ -70,6 +87,12 @@ impl WebError {
             Self::OtherSite(_) => "web_other_site",
             Self::Timeout(_) => "web_timeout",
             Self::Failed(_) => "web_failed",
+            Self::SearchNoKey => "web_search_no_key",
+            Self::SearchKey => "web_search_key",
+            Self::SearchCredits => "web_search_credits",
+            Self::SearchRate => "web_search_rate",
+            Self::SearchBudget(_) => "web_search_budget",
+            Self::SearchQuery(_) => "web_search_query",
         }
     }
 }

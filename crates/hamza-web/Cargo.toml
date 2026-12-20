@@ -1,6 +1,6 @@
 [package]
 name = "hamza-web"
-description = "HAMZA web reading: fetch one public http(s) page (no private networks, pinned DNS, size and time limits) and turn it into readable text with links"
+description = "HAMZA web reading: fetch one public http(s) page (no private networks, pinned DNS, size and time limits) as readable text with links, and Brave web search with the owner's key"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -18,6 +18,7 @@ dom_query = { version = "0.30", default-features = false }
 encoding_rs = "0.8"
 reqwest.workspace = true
 serde.workspace = true
+serde_json.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["net", "time"] }
 

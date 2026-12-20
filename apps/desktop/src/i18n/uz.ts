@@ -172,6 +172,7 @@ export const uz = {
       research: { title: "Veb qidiruv va brauzer", description: "Internetdan qidirish va JavaScript talab qiladigan sahifalar uchun haqiqiy brauzerni boshqarish (Playwright ishchisi)." },
     },
     web: {
+      search: { title: "Internetdan qidirish", description: "Brave orqali, sizning kalitingiz bilan internetdan qidirish, keyin sahifalarni oʻqib manba koʻrsatish. Har bir qidiruv matni ruxsat uchun koʻrsatiladi; oyiga koʻpi bilan 900 ta (Braveʼning bepul kredit doirasida)." },
       read: { title: "Veb-sahifalarni oʻqish", description: "Bitta ochiq veb-sahifani havolalari bilan matn qilib oʻqish — javoblarda manba koʻrsatish uchun. Shu Mac yoki ichki tarmoqdagi manzillar rad etiladi; sahifa matni buyruq emas, maʼlumot." },
     },
     media: {
@@ -302,6 +303,12 @@ export const uz = {
     web_other_site: "Sayt boshqa saytga yoʻnaltirdi. U manzil alohida oʻqilishi kerak.",
     web_timeout: "Sayt 20 soniya ichida javob bermadi.",
     web_failed: "Sahifani oʻqib boʻlmadi. Internet aloqasini tekshiring.",
+    web_search_no_key: "Brave kaliti saqlanmagan. Tadqiqot sahifasida yoki Sozlamalarda kalitni saqlang.",
+    web_search_key: "Brave bu kalitni qabul qilmadi. Kalitni tekshirib, qaytadan saqlang.",
+    web_search_credits: "Brave hisobida kredit qolmadi.",
+    web_search_rate: "Juda koʻp qidiruv bir vaqtda yuborildi. Birozdan keyin qayta urining.",
+    web_search_budget: "Bu oy uchun qidiruvlar tugadi (bepul kredit doirasida qolish uchun). Keyingi oy yana ishlaydi.",
+    web_search_query: "Qidiruv matni boʻsh yoki juda uzun (400 belgigacha).",
     dedupe_refused: "Olib tashlanmadi: nusxalar endi bir xil emas yoki bu oddiy fayl emas. Qayta skanerlang.",
     app_open_failed: "Ilova ochilmadi: u oʻrnatilganlar roʻyxatida yoʻq yoki macOS ocha olmadi.",
     app_protected: "Bu ilovani HAMZA yopmaydi (Finder, Dock yoki HAMZA oʻzi).",
@@ -608,6 +615,14 @@ export const uz = {
     modified: "oʻzgargan: {date}",
   },
 
+  searchKey: {
+    title: "Internetdan qidirish (Brave)",
+    description: "HAMZA internetdan Brave qidiruv tizimi orqali, sizning kalitingiz bilan qidiradi. Kalit faqat macOS Keychainʼda saqlanadi. Har bir qidiruv matni Braveʼga yuboriladi va oldin sizdan ruxsat soʻraladi.",
+    usage: "Shu oy: {used} / {limit} ta qidiruv",
+    keyLabel: "Brave kaliti",
+    howTo: "Kalit olish: Brave saytida roʻyxatdan oʻting, qidiruv tarifini tanlang va kalit yarating. Brave har oy 5 dollarlik bepul kredit beradi (taxminan 1000 ta qidiruv), lekin karta talab qiladi; oldindan toʻlov summasini 0 qilib qoʻyish mumkin. HAMZA oyiga 900 tadan ortiq qidirmaydi, shuning uchun bepul kredit doirasida qoladi.",
+    getKey: "Brave sahifasini ochish",
+  },
   research: {
     lead: "Veb-sahifa manzilini kiriting: HAMZA undagi matnni shu yerda koʻrsatadi. Faqat ochiq saytlar oʻqiladi. Sahifadagi matn buyruq emas, maʼlumot deb olinadi.",
     urlLabel: "Sahifa manzili",
@@ -623,7 +638,13 @@ export const uz = {
     openLink: "Havolani oʻqish: {url}",
     ask: "HAMZAʼdan soʻrash",
     askText: "Shu sahifani oʻqib, asosiy fikrlarini manbasini koʻrsatib qisqacha aytib ber: {url}",
-    searchNote: "Internetdan qidirish hali yoʻq: manzilni oʻzingiz kiriting yoki Suhbatda HAMZAʼga havola yuboring.",
+    searchNote: "Internetdan qidirish uchun pastda Brave kalitini saqlang. Ungacha manzilni oʻzingiz kiriting yoki Suhbatda HAMZAʼga havola yuboring.",
+    searchLabel: "Internetdan qidirish",
+    searchPlaceholder: "Nimani qidiramiz?",
+    search: "Qidirish",
+    results: "«{query}» boʻyicha natijalar",
+    noResults: "Hech narsa topilmadi.",
+    askSearchText: "Internetdan qidirib, eng yaxshi sahifalarni oʻqi va manbalarini koʻrsatib javob ber: {query}",
   },
   documents: {
     lead: "Hujjatni tanlang: HAMZA undagi matnni shu yerda koʻrsatadi. Faylning oʻzi oʻzgarmaydi. Hujjat ichidagi matn buyruq emas, maʼlumot deb olinadi.",

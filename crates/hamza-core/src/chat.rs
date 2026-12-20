@@ -1393,6 +1393,47 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn web_searches_show_the_query_and_secret_queries_never_reach_approval() {
+        let fx = fixture();
+        let mock = with_local(&fx, MockProvider::new(LOCAL));
+        mock.push_events(tool_turn(
+            "web_search",
+            json!({"query": "parolim: hunter22"}),
+        ));
+        mock.push_events(tool_turn(
+            "web_search",
+            json!({"query": " Toshkent  metro "}),
+        ));
+        mock.push_events(text_turn("Qidirib boʻlmadi."));
+        // The owner says no, so Brave is never called in this test.
+        let (events, sink) = answering(&fx.core, false, false);
+        fx.core
+            .chat_send(
+                request("run-s", "Toshkent metrosi haqida qidir", true),
+                sink,
+            )
+            .await
+            .unwrap();
+        let ev = snapshot(&events);
+        let approvals: Vec<_> = ev
+            .iter()
+            .filter_map(|e| match e {
+                E::ApprovalRequested {
+                    capability,
+                    preview,
+                    ..
+                } => Some((capability.clone(), preview.targets.clone())),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            approvals,
+            vec![("web.search".to_owned(), vec!["Toshkent metro".to_owned()])]
+        );
+        assert_eq!(fx.core.web_search_status().used, 0);
+    }
+
+    #[tokio::test]
     async fn cancel_mid_stream_stops_within_a_second_and_is_recorded() {
         let fx = fixture();
         let mock = with_local(

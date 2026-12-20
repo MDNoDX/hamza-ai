@@ -7,6 +7,7 @@ import { SECTIONS } from "../navigation";
 import { useMotion, type MotionPreference } from "../motion";
 import { GrantsCard } from "../settings/GrantsCard";
 import { ProvidersCard } from "../settings/ProvidersCard";
+import { SearchKeyCard } from "../settings/SearchKeyCard";
 import { UsageCard } from "../settings/UsageCard";
 import { VoiceCard } from "../settings/VoiceCard";
 import { VoiceLatencyCard } from "../settings/VoiceLatencyCard";
@@ -48,6 +49,7 @@ export function SettingsPage() {
       </Card>
       <LanguageCard />
       <ProvidersCard />
+      <SearchKeyCard />
       <VoiceCard />
       <VoiceLatencyCard />
       <MemoryCard />

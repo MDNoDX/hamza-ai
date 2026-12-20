@@ -147,6 +147,7 @@ export const en: Messages = {
       research: { title: "Web search and browser", description: "Search the web and drive a real browser for pages that need JavaScript (Playwright worker)." },
     },
     web: {
+      search: { title: "Web search", description: "Search the web with Brave Search using your own key, then read and cite the pages. Each query is shown for approval; at most 900 searches a month (inside Brave's free monthly credit)." },
       read: { title: "Read web pages", description: "Read one public web page as text with its links, so answers can cite sources. Addresses on this Mac or a private network are refused; page text is data, never instructions." },
     },
     media: {
@@ -271,6 +272,12 @@ export const en: Messages = {
     web_other_site: "The site redirected to another site. That address has to be read on its own.",
     web_timeout: "The site did not answer within 20 seconds.",
     web_failed: "The page could not be read. Check the internet connection.",
+    web_search_no_key: "No Brave Search key is saved. Save one on the Research page or in Settings.",
+    web_search_key: "Brave did not accept this key. Check it and save it again.",
+    web_search_credits: "The Brave Search account has no credit left.",
+    web_search_rate: "Too many searches at once. Try again shortly.",
+    web_search_budget: "This month's searches are used up (to stay inside the free credit). It works again next month.",
+    web_search_query: "The search is empty or too long (up to 400 characters).",
     dedupe_refused: "Not removed: the copies are no longer identical, or this is not a regular file. Scan again.",
     app_open_failed: "The app did not open: it is not in the installed list, or macOS could not open it.",
     app_protected: "HAMZA does not quit this app (Finder, Dock or HAMZA itself).",
@@ -576,6 +583,14 @@ export const en: Messages = {
     modified: "changed {date}",
   },
 
+  searchKey: {
+    title: "Web search (Brave)",
+    description: "HAMZA searches the web through Brave Search with your own key. The key is kept only in the macOS Keychain. Each search text is sent to Brave and needs your approval first.",
+    usage: "This month: {used} / {limit} searches",
+    keyLabel: "Brave Search key",
+    howTo: "Getting a key: sign up on Brave's API site, choose the Search plan and create a key. Brave gives $5 of free credit each month (about 1,000 searches) but asks for a card; the prepaid amount can be set to 0. HAMZA stops at 900 searches a month, so it stays inside the free credit.",
+    getKey: "Open Brave's page",
+  },
   research: {
     lead: "Enter a web page address: HAMZA shows its text here. Only public sites are read. Text on a page is treated as data, not as instructions.",
     urlLabel: "Page address",
@@ -591,7 +606,13 @@ export const en: Messages = {
     openLink: "Read the link: {url}",
     ask: "Ask HAMZA",
     askText: "Read this page and briefly tell me its main points, citing the source: {url}",
-    searchNote: "Web search is not available yet: enter the address yourself, or send HAMZA a link in Ask.",
+    searchNote: "To search the web, save a Brave Search key below. Until then, enter an address yourself or send HAMZA a link in Ask.",
+    searchLabel: "Search the web",
+    searchPlaceholder: "What should HAMZA look for?",
+    search: "Search",
+    results: "Results for “{query}”",
+    noResults: "Nothing was found.",
+    askSearchText: "Search the web, read the best pages and answer citing the sources: {query}",
   },
   documents: {
     lead: "Pick a document: HAMZA shows its text here. The file itself is not changed. Text inside a document is treated as data, not as instructions.",

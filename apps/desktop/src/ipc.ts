@@ -32,6 +32,8 @@ import type {
   MediaInfoView,
   DocumentView,
   WebPageView,
+  WebSearchStatusView,
+  WebSearchView,
   MediaResultView,
   GifRequest,
   ActivityQueryView,
@@ -196,6 +198,11 @@ export const ipc = {
   documentOpen: (path: string) => call<DocumentView>("document_open", { path }),
   documentsReveal: () => call<null>("documents_reveal"),
   webOpen: (url: string) => call<WebPageView>("web_open", { url }),
+  webSearch: (query: string) => call<WebSearchView>("web_search", { query }),
+  webSearchStatus: () => call<WebSearchStatusView>("web_search_status"),
+  webSearchSetKey: (key: string) => call<WebSearchStatusView>("web_search_set_key", { key }),
+  webSearchRemoveKey: () => call<WebSearchStatusView>("web_search_remove_key"),
+  webSearchOpenKeyPage: () => call<null>("web_search_open_key_page"),
   /** Make a GIF from part of a video into ~/Movies/HAMZA. */
   mediaGif: (path: string, request: GifRequest) => call<MediaResultView>("media_gif", { path, request }),
   /** Even out loudness into a new audio file in ~/Movies/HAMZA. */

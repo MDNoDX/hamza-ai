@@ -1590,3 +1590,9 @@ textarea:focus-visible,
   gap: var(--hz-space-2);
   overflow-wrap: anywhere;
 }
+
+.web-links__snippet {
+  flex-basis: 100%;
+  color: var(--hz-color-text-muted);
+  font-size: var(--hz-text-sm);
+}

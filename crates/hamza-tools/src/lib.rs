@@ -10,7 +10,7 @@ use hamza_policy::RiskLevel;
 use serde::Serialize;
 use thiserror::Error;
 
-pub use catalog::{CLOUD_PROVIDER, LOCAL_MODEL, builtin_catalog};
+pub use catalog::{CLOUD_PROVIDER, LOCAL_MODEL, SEARCH_PROVIDER, builtin_catalog};
 pub use probe::{DependencyProbe, SystemProbe};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -325,7 +325,7 @@ mod tests {
     fn builtin_catalog_registers_cleanly_and_is_honest() {
         let reg = CapabilityRegistry::with_builtins().unwrap();
         assert!(!reg.is_empty());
-        // Only what has code and tests is marked implemented (Phase 5: voice; Phase 7: Mac control; Phase 9: media.gif, audio.process; Phase 11: documents.read, documents.pdf, documents.office, web.read).
+        // Only what has code and tests is marked implemented (Phase 5: voice; Phase 7: Mac control; Phase 9: media.gif, audio.process; Phase 11: documents.read, documents.pdf, documents.office, web.read, web.search).
         let mut implemented: Vec<_> = builtin_catalog()
             .into_iter()
             .filter(|c| c.implementation == Implementation::Implemented)
@@ -359,7 +359,8 @@ mod tests {
                 "video.subtitles",
                 "voice.live",
                 "voice.mic",
-                "web.read"
+                "web.read",
+                "web.search"
             ]
         );
         // The SystemProbe never claims a key or a local model, so chat stays unavailable until

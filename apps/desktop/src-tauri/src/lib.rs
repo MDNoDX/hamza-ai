@@ -453,6 +453,52 @@ async fn web_open(
     ipc(core.web_open(&url).await)
 }
 
+/// One Brave web search for the Research page (the owner's key from the Keychain; counted
+/// against the monthly limit; audited).
+#[tauri::command]
+async fn web_search(
+    core: State<'_, AppCore>,
+    query: String,
+) -> IpcResult<hamza_core::ipc::WebSearchView> {
+    ipc(core.web_search(&query).await)
+}
+
+#[tauri::command]
+fn web_search_status(core: State<'_, AppCore>) -> hamza_core::ipc::WebSearchStatusView {
+    core.web_search_status()
+}
+
+/// Save the Brave Search key in the Keychain (never returned or logged).
+#[tauri::command]
+fn web_search_set_key(
+    core: State<'_, AppCore>,
+    key: String,
+) -> IpcResult<hamza_core::ipc::WebSearchStatusView> {
+    ipc(core.web_search_set_key(&key))
+}
+
+#[tauri::command]
+fn web_search_remove_key(
+    core: State<'_, AppCore>,
+) -> IpcResult<hamza_core::ipc::WebSearchStatusView> {
+    ipc(core.web_search_remove_key())
+}
+
+/// Open Brave's API dashboard (a compiled-in https address) in the default browser.
+#[tauri::command]
+fn web_search_open_key_page() -> IpcResult<()> {
+    std::process::Command::new("/usr/bin/open")
+        .arg(hamza_core::search::KEY_PAGE)
+        .status()
+        .ok()
+        .filter(std::process::ExitStatus::success)
+        .map(|_| ())
+        .ok_or_else(|| IpcError {
+            code: "open_failed".into(),
+            message: "could not open the browser".into(),
+        })
+}
+
 /// Open ~/Documents/HAMZA (where HAMZA saves the Word/Excel files it creates) in the Finder.
 #[tauri::command]
 fn documents_reveal(core: State<'_, AppCore>) -> IpcResult<()> {
@@ -759,6 +805,11 @@ pub fn run() -> tauri::Result<()> {
             document_open,
             documents_reveal,
             web_open,
+            web_search,
+            web_search_status,
+            web_search_set_key,
+            web_search_remove_key,
+            web_search_open_key_page,
             media_gif,
             media_normalize,
             media_reveal,

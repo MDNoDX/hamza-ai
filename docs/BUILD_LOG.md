@@ -462,3 +462,20 @@
   packaged app.
 - Follow-up (P-50, security review): `web_fetch` no longer follows redirects to another site; it
   stops with `web_other_site` naming the address, so that host needs its own approval.
+- Follow-up (security review): a cross-site redirect target is now returned to the model as
+  External data (`redirectedTo`), not inside an error message.
+
+## 2026-12-20 — Phase 11e: web search with Brave (P-51)
+- `hamza-web::BraveSearch` (fixed https endpoint, key only in a sensitive header, mapped
+  401/402/422/429 errors, results limited to http(s) with plain text snippets).
+- `web_search` tool (`web.search`, needs the `brave` Keychain key): query shown for approval,
+  secret-looking queries refused before approval, monthly limit 900 (UTC month) counted in the
+  core. Research page: search box, results read in place, «HAMZAʼdan soʻrash» with a
+  "search and cite" request; Brave key card on Research and Settings.
+- Found and fixed: `documents_reveal` and `web_open` were missing from the main window's Tauri
+  permissions (the packaged app would refuse them). New test `ipc.permissions.test.ts`.
+- Tests: Brave client against a local fake API (header, parameters, 401/429/402, empty answer,
+  key never in errors); tool (no key / used-up month stop before any request, External results
+  with the count); core (Keychain key, monthly count and reset); chat run (query shown in the
+  approval, secret query never reaches approval, nothing counted when denied); Research page.
+  Not tested: a real Brave key (none saved; the owner adds it), the packaged app.

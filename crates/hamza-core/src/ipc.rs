@@ -994,6 +994,39 @@ pub struct WebLinkView {
     pub url: String,
 }
 
+/// The Brave Search key (only whether one is saved) and this month's searches.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct WebSearchStatusView {
+    pub key_saved: bool,
+    pub used: u32,
+    pub limit: u32,
+    /// "YYYY-MM" (UTC) the count is for.
+    pub month: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct WebSearchHitView {
+    pub title: String,
+    pub url: String,
+    pub snippet: String,
+    pub age: Option<String>,
+}
+
+/// One search from the Research page.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct WebSearchView {
+    pub query: String,
+    pub hits: Vec<WebSearchHitView>,
+    pub used: u32,
+    pub limit: u32,
+}
+
 /// A video or audio file the owner picked, with what ffprobe read from it.
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]

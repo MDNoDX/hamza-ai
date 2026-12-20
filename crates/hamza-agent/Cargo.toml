@@ -24,6 +24,7 @@ hamza-providers.workspace = true
 hamza-system.workspace = true
 hamza-tasks.workspace = true
 hamza-web.workspace = true
+zeroize = "1"
 serde.workspace = true
 serde_json.workspace = true
 # Content hash for `notes_create` verification (MIT/Apache-2.0).
