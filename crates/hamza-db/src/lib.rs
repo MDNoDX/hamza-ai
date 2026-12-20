@@ -14,6 +14,7 @@ const MIGRATIONS: &[(u32, &str)] = &[
     (1, include_str!("../migrations/0001_foundation.sql")),
     (2, include_str!("../migrations/0002_intelligence.sql")),
     (3, include_str!("../migrations/0003_memory.sql")),
+    (4, include_str!("../migrations/0004_reminders.sql")),
 ];
 
 #[derive(Debug, Error)]

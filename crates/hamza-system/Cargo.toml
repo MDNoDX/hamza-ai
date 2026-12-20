@@ -19,13 +19,17 @@ sha2.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
 # MIT/Apache-2.0 (already in the tree via Tauri). Only NSFileManager trash is used.
-objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSFileManager", "NSURL", "NSString", "NSError", "NSArray"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSFileManager", "NSURL", "NSString", "NSError", "NSArray", "NSBundle"] }
 # MIT/Apache-2.0 (already in the tree via Tauri). Running-apps list, polite quit and the file open panel.
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "libc", "NSRunningApplication", "NSWorkspace", "NSOpenPanel", "NSSavePanel", "NSPanel", "NSWindow", "NSResponder", "NSApplication"] }
 # MIT/Apache-2.0 (already in the tree via Tauri). Only `MainThreadMarker` for the open panel.
 objc2 = { version = "0.6", default-features = false, features = ["std"] }
 # MIT/Apache-2.0 (already in the tree via Tauri). Only the screen-recording permission check.
 objc2-core-graphics = { version = "0.3", default-features = false, features = ["std", "CGWindow"] }
+# Zlib/Apache-2.0/MIT (already in the tree via Tauri). Reminder notifications only.
+objc2-user-notifications = { version = "0.3", default-features = false, features = ["std", "block2", "bitflags", "UNUserNotificationCenter", "UNNotificationContent", "UNNotificationRequest", "UNNotificationSound", "UNNotificationTrigger"] }
+# MIT (already in the tree via objc2). Completion handlers for the notification center.
+block2 = { version = "0.6", default-features = false, features = ["std"] }
 
 [dev-dependencies]
 tempfile.workspace = true

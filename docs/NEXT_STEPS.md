@@ -122,8 +122,15 @@ Done: Talk while hands-free is on: the listener ignores audio while Talk records
     Then search once on the page, and once in Suhbat («Internetdan qidirib … manbalar bilan»):
     approve `web_search`, then `web_fetch` for a result, and check the answer cites pages.
     HAMZA stops at 900 searches a month. PPTX output only if the owner asks for it.
-23. Next code (no owner input needed): Phase 12 groundwork that needs no accounts (scheduled
-    triggers / local workflows), or Phase 13 self-diagnostics. Needs owner input: wake word model download
+23. ~~Phase 11 in the packaged app~~ — done 2026-12-20 (see BUILD_LOG); the summary now cites
+    its source. Owner check left: step 21 by hand, step 22 needs the owner's Brave key.
+24. Owner check (Phase 12a): Vazifalar → Eslatmalar: add a reminder 2 minutes ahead, wait, press
+    «Allow» on macOS's first notification question, see the notification (and the in-app alert).
+    In Suhbat: «ertaga soat 9 da dori ichishni eslat» → approve `reminder_create` → it appears in
+    the list marked «HAMZA qoʻshgan». Pause, resume and delete it.
+25. Next code: Phase 12b — scheduled workflows that only PREPARE something (a draft note or
+    document, a summary) and wait for the owner; no unattended tool runs. Or Phase 13
+    self-diagnostics. Needs owner input: wake word model download
     (Phase 6), multi-device pairing (Phase 8), image/video generation models (Phase 9).
 
 ## Waiting on the owner

@@ -225,6 +225,17 @@ pub fn builtin_catalog() -> Vec<Capability> {
             implementation: Implementation::Implemented,
         },
         Capability {
+            id: "reminders.manage".into(),
+            title: "Reminders".into(),
+            description: "Local reminders at a set time, once or repeating; listed, pausable and \
+                          deletable. They only notify; nothing runs unattended."
+                .into(),
+            risk: RiskLevel::Low,
+            dependencies: vec![],
+            network: NetworkNeed::Offline,
+            implementation: Implementation::Implemented,
+        },
+        Capability {
             id: "mac.apps".into(),
             title: "Applications".into(),
             description: "Ask a running app to quit (like Cmd-Q) after approval; never force-quit."

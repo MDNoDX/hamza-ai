@@ -1,5 +1,5 @@
 import { Button, StatusBadge, type StatusTone } from "@hamza/ui";
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { RiskLevelView } from "@hamza/ipc-types";
 import { useI18n } from "../i18n";
 import { riskLabel } from "../status";
@@ -36,6 +36,11 @@ export function ApprovalCard({ request, onApprove, onDeny }: ApprovalCardProps) 
   const titleId = useId();
   const [always, setAlways] = useState(false);
   const [sent, setSent] = useState(false);
+  const actions = useRef<HTMLDivElement>(null);
+  // The run panel scrolls: bring the decision buttons into view when the card appears.
+  useEffect(() => {
+    actions.current?.scrollIntoView?.({ block: "nearest" });
+  }, []);
   const toolTitle = i18n.toolTitle(request.tool, request.capability);
 
   return (
@@ -94,7 +99,7 @@ export function ApprovalCard({ request, onApprove, onDeny }: ApprovalCardProps) 
       ) : (
         <p className="approval__meta">{t("approval.neverAlways")}</p>
       )}
-      <div className="approval__actions">
+      <div className="approval__actions" ref={actions}>
         <Button
           variant="ghost"
           size="sm"

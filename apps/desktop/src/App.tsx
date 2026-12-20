@@ -13,6 +13,8 @@ import { AppsPage } from "./apps/AppsPage";
 import { FilesPage } from "./files/FilesPage";
 import { DocumentsPage } from "./documents/DocumentsPage";
 import { ResearchPage } from "./research/ResearchPage";
+import { RemindersPage } from "./reminders/RemindersPage";
+import { ReminderAlerts } from "./reminders/ReminderAlerts";
 import { AudioPage, GifPage, VideoPage } from "./studio/MediaStudio";
 import { useRoute } from "./router";
 import { MicProvider } from "./voice/mic";
@@ -39,6 +41,8 @@ function Page({ route }: { route: DestinationId }) {
       return <DocumentsPage />;
     case "research":
       return <ResearchPage />;
+    case "reminders":
+      return <RemindersPage />;
     case "gif":
       return <GifPage />;
     case "audio":
@@ -65,6 +69,7 @@ export function App() {
           <MicProvider>
             <SpeechProvider>
               <Tray />
+              <ReminderAlerts />
               <AppShell route={route} navigate={navigate}>
                 <Page route={route} />
               </AppShell>

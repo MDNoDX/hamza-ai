@@ -21,6 +21,9 @@ import type {
   MemoryOverviewView,
   MemorySaveRequest,
   MemoryView,
+  ReminderCreateRequest,
+  ReminderFiredView,
+  ReminderView,
   MicEventView,
   MicInfoView,
   ProviderTestResult,
@@ -138,6 +141,13 @@ function voiceSpeak(
   return call<SpeakView>("voice_speak", { text, localOnly, open, onEvent: channel });
 }
 
+/** Receive reminders as they fire (the latest window's channel replaces the previous one). */
+function remindersWatch(onFire: (event: ReminderFiredView) => void): Promise<null> {
+  const channel = new Channel<ReminderFiredView>();
+  channel.onmessage = onFire;
+  return call<null>("reminders_watch", { onFire: channel });
+}
+
 function voiceListenStart(localOnly: boolean, onEvent: (event: ListenEventView) => void): Promise<null> {
   const channel = new Channel<ListenEventView>();
   channel.onmessage = onEvent;
@@ -239,6 +249,12 @@ export const ipc = {
   /** Add (`id` null) or edit a memory; saving a suggestion approves it. Secrets are refused. */
   memorySave: (req: MemorySaveRequest) => call<MemoryView>("memory_save", { req }),
   memoryDelete: (id: number) => call<null>("memory_delete", { id }),
+  remindersList: () => call<ReminderView[]>("reminders_list"),
+  reminderCreate: (request: ReminderCreateRequest) => call<ReminderView>("reminder_create", { request }),
+  reminderSetEnabled: (id: number, enabled: boolean) =>
+    call<ReminderView>("reminder_set_enabled", { id, enabled }),
+  reminderDelete: (id: number) => call<null>("reminder_delete", { id }),
+  remindersWatch,
   memorySetOptions: (enabled: boolean, cloud: boolean) =>
     call<MemoryOverviewView>("memory_set_options", { enabled, cloud }),
   /** Writes a new JSON file to ~/Downloads; returns its path. */

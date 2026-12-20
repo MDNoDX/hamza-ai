@@ -15,6 +15,7 @@ export type DestinationId =
   | "research"
   | "memory"
   | "tasks"
+  | "reminders"
   | "studio"
   | "image"
   | "gif"
@@ -48,7 +49,7 @@ export interface Section {
 export const SECTIONS: readonly Section[] = [
   { id: "home", destinations: ["home", "activity"] },
   { id: "ask", destinations: ["ask", "voice", "research", "memory"] },
-  { id: "tasks", destinations: ["tasks"] },
+  { id: "tasks", destinations: ["tasks", "reminders"] },
   { id: "studio", destinations: ["studio", "image", "gif", "video", "audio", "documents"] },
   { id: "mac", destinations: ["mac", "storage", "files", "apps", "browser"] },
   { id: "projects", destinations: ["projects"] },
@@ -63,6 +64,7 @@ const list: readonly Destination[] = [
   { id: "research", section: "ask", capabilities: ["web.search", "web.read", "browser.research"] },
   { id: "memory", section: "ask", capabilities: ["memory.manage"] },
   { id: "tasks", section: "tasks", capabilities: ["tasks.queue"] },
+  { id: "reminders", section: "tasks", capabilities: ["reminders.manage"] },
   { id: "studio", section: "studio", capabilities: ["projects.creative"] },
   { id: "image", section: "studio", capabilities: ["image.generate"] },
   { id: "gif", section: "studio", capabilities: ["media.gif"] },

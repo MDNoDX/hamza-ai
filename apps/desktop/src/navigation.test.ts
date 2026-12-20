@@ -22,10 +22,10 @@ describe("navigation model", () => {
     }
   });
 
-  it("covers the 23 destinations from spec §45 exactly once each", () => {
-    expect(ALL_DESTINATIONS).toHaveLength(23);
+  it("covers the 23 destinations from spec §45 (plus Reminders) exactly once each", () => {
+    expect(ALL_DESTINATIONS).toHaveLength(24);
     const inSections = SECTIONS.flatMap((s) => s.destinations);
-    expect(new Set(inSections).size).toBe(23);
+    expect(new Set(inSections).size).toBe(24);
     expect(inSections.sort()).toEqual(ALL_DESTINATIONS.map((d) => d.id).sort());
     // Every destination has a title and summary in both languages.
     for (const d of ALL_DESTINATIONS) {

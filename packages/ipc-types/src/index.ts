@@ -73,3 +73,7 @@ export type * from "./generated/ActivityView";
 export type * from "./generated/FileEntryView";
 export type * from "./generated/DuplicateGroupView";
 export type * from "./generated/FileReportView";
+export type * from "./generated/ReminderRepeatView";
+export type * from "./generated/ReminderView";
+export type * from "./generated/ReminderCreateRequest";
+export type * from "./generated/ReminderFiredView";

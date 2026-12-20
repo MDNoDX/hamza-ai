@@ -4,6 +4,7 @@
 
 pub mod files;
 pub mod installed;
+pub mod notify;
 pub mod permissions;
 #[cfg(target_os = "macos")]
 pub mod picker;

@@ -14,6 +14,7 @@ mod ledger;
 mod media;
 mod memory;
 mod providers;
+pub mod reminders;
 pub mod search;
 pub mod shell;
 pub mod storage;
@@ -28,8 +29,8 @@ use hamza_agent::ToolRegistry;
 use hamza_agent::tools::{
     AppOpenTool, AppQuitTool, AppsInstalledTool, AppsListTool, AudioNormalizeTool,
     DocumentCreateTool, DocumentReadTool, FilesFindTool, GifMakeTool, MediaInfoTool,
-    MemoryRememberTool, NotesCreateTool, StorageScanTool, StorageTrashTool, SystemMetricsTool,
-    SystemTimeTool, WebFetchTool, WebSearchTool,
+    MemoryRememberTool, NotesCreateTool, ReminderCreateTool, StorageScanTool, StorageTrashTool,
+    SystemMetricsTool, SystemTimeTool, WebFetchTool, WebSearchTool,
 };
 use hamza_audit::{
     Anchor, AnchorStore, AnchorUpdate, AnchoredChainStatus, AuditDecision, AuditEntry, AuditError,
@@ -144,6 +145,8 @@ pub struct Inner {
     media_cancel: Mutex<Option<tokio_util::sync::CancellationToken>>,
     /// Brave key and the monthly search count (shared with the `web_search` tool).
     search: Arc<search::CoreSearchAccount>,
+    /// Where fired reminders go, and whether the watcher thread runs.
+    reminders: reminders::ReminderState,
 }
 
 #[derive(Debug, Clone)]
@@ -206,6 +209,7 @@ impl AppCore {
         )))?;
         tools.register(Arc::new(NotesCreateTool::new(workspace.join("notes"))))?;
         tools.register(Arc::new(MemoryRememberTool::new(data_dir.join(DB_FILE))))?;
+        tools.register(Arc::new(ReminderCreateTool::new(data_dir.join(DB_FILE))))?;
         tools.register(Arc::new(StorageScanTool::new(home)))?;
         tools.register(Arc::new(StorageTrashTool::new(home)))?;
         let metrics = hamza_system::MetricsReader::new().ok().map(Arc::new);
@@ -252,6 +256,7 @@ impl AppCore {
                 process_reader,
                 media_cancel: Mutex::new(None),
                 search,
+                reminders: reminders::ReminderState::default(),
             }),
         };
         let integrity = core.startup_integrity()?;
@@ -777,6 +782,7 @@ mod tests {
                 "mac.open",
                 "memory.manage",
                 "notes.create",
+                "reminders.manage",
                 "storage.cleanup",
                 "storage.scan",
                 "system.metrics",

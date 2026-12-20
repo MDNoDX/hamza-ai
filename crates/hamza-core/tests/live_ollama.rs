@@ -53,6 +53,12 @@ fn sink(core: &AppCore, run: &str, approve: bool) -> (Events, hamza_core::EventS
                 }
             });
         }
+        if std::env::var_os("HAMZA_LIVE_TRACE").is_some() && !matches!(ev, E::TextDelta { .. }) {
+            eprintln!(
+                "event: {}",
+                format!("{ev:?}").chars().take(300).collect::<String>()
+            );
+        }
         e.lock().unwrap().push(ev);
     });
     (events, sink)
@@ -220,4 +226,51 @@ async fn live_chat_tool_plan_and_cancel() {
 
     unload();
     let _ = plan;
+}
+
+/// Phase 11 acceptance: the local model reads a real public page through `web_fetch` (approved)
+/// and answers briefly in Uzbek, citing the page's address instead of pasting it.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs a running Ollama with qwen3:8b and the internet"]
+async fn live_web_page_summary_cites_its_source() {
+    let (core, _tmp) = open();
+    let (events, sink) = sink(&core, "run-web", true);
+    let started = Instant::now();
+    core.chat_send(
+        req(
+            "run-web",
+            "conv-web",
+            "Shu sahifani oʻqib, asosiy fikrlarini manbasini koʻrsatib qisqacha aytib ber: \
+             https://uz.wikipedia.org/wiki/Toshkent",
+        ),
+        sink,
+    )
+    .await
+    .unwrap();
+    let answer = text_of(&events);
+    let tools: Vec<_> = events
+        .lock()
+        .unwrap()
+        .iter()
+        .filter_map(|e| match e {
+            E::ToolFinished { tool, ok, .. } => Some((tool.clone(), *ok)),
+            _ => None,
+        })
+        .collect();
+    unload();
+    println!(
+        "--- {} s, {} chars, tools {tools:?}\n{answer}",
+        started.elapsed().as_secs(),
+        answer.chars().count()
+    );
+    assert!(tools.contains(&("web_fetch".to_owned(), true)), "{tools:?}");
+    assert!(
+        answer.contains("uz.wikipedia.org/wiki/Toshkent"),
+        "no source: {answer}"
+    );
+    assert!(
+        answer.chars().count() < 4000,
+        "too long: {}",
+        answer.chars().count()
+    );
 }

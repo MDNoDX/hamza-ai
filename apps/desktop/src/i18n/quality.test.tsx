@@ -72,6 +72,8 @@ vi.mock("../ipc", () => ({
     providersList: () => Promise.resolve(PROVIDERS),
     routingOptions: () => Promise.resolve({ freeOnly: true }),
     webSearchStatus: () => Promise.resolve({ keySaved: false, used: 3, limit: 900, month: "2026-12" }),
+    remindersList: () => Promise.resolve([]),
+    remindersWatch: () => Promise.resolve(null),
     shellOptions: () => Promise.resolve({ background: true, launchAtLogin: false }),
     shellSetTray: () => Promise.resolve(null),
     usageRecent: () => Promise.resolve(USAGE),
@@ -216,7 +218,7 @@ describe("catalog integrity", () => {
       "provider_auth", "provider_billing", "rate_limited", "network", "timeout", "cancelled", "invalid_request", "model_not_found",
       "provider_unavailable", "bad_response", "policy_denied", "approval_denied", "tool_failed", "tool_timeout",
       "invalid_plan", "budget_exceeded", "no_eligible_model", "keychain", "internal", "unknown", "busy",
-      "test_unsupported", "open_failed", "mic_unavailable", "mic_denied", "mic_failed", "mic_off", "no_speech", "asr_off", "asr_cloud_blocked", "tts_off", "tts_cloud_blocked", "speaker_unavailable", "speaker_failed", "metrics_unavailable", "vad_failed", "memory_sensitive", "export_failed", "not_found", "not_bundled", "not_cleanable", "trash_failed", "app_protected", "app_quit_failed", "app_open_failed", "ffmpeg_missing", "media_invalid", "media_failed", "media_exists", "media_timeout", "reveal_failed", "dedupe_refused", "echo_ignored", "document_unsupported", "pdftotext_missing", "document_too_large", "document_failed", "document_timeout", "document_locked", "documents_none", "web_bad_url", "web_private", "web_not_found", "web_status", "web_unsupported", "web_redirects", "web_other_site", "web_search_no_key", "web_search_key", "web_search_credits", "web_search_rate", "web_search_budget", "web_search_query", "web_timeout", "web_failed",
+      "test_unsupported", "open_failed", "mic_unavailable", "mic_denied", "mic_failed", "mic_off", "no_speech", "asr_off", "asr_cloud_blocked", "tts_off", "tts_cloud_blocked", "speaker_unavailable", "speaker_failed", "metrics_unavailable", "vad_failed", "memory_sensitive", "export_failed", "not_found", "not_bundled", "not_cleanable", "trash_failed", "app_protected", "app_quit_failed", "app_open_failed", "ffmpeg_missing", "media_invalid", "media_failed", "media_exists", "media_timeout", "reveal_failed", "dedupe_refused", "echo_ignored", "document_unsupported", "pdftotext_missing", "document_too_large", "document_failed", "document_timeout", "document_locked", "documents_none", "web_bad_url", "web_private", "web_not_found", "web_status", "web_unsupported", "web_redirects", "web_other_site", "web_search_no_key", "web_search_key", "web_search_credits", "web_search_rate", "web_search_budget", "web_search_query", "web_timeout", "web_failed", "reminder_title", "reminder_past", "reminder_far", "reminder_too_many", "reminder_secret", "reminder_not_found",
     ];
     for (const code of codes) {
       expect(UZ[`errors.${code}`], code).toBeTruthy();

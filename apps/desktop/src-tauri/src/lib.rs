@@ -10,9 +10,10 @@ use hamza_core::ipc::{
     GifRequest, GrantView, InstalledAppView, IpcError, ListenEventView, MacMetricsView,
     MediaInfoView, MediaResultView, MemoryOverviewView, MemorySaveRequest, MemoryView,
     MicEventView, MicInfoView, PermissionsView, PrivacyPaneView, ProcessesView, ProviderTestResult,
-    ProviderView, RoutingView, ShellView, SpeakView, SpeechEventView, StorageAreaView, TaskView,
-    TranscribeProgressView, TranscriptFilesView, TranscriptView, TrayLabels, UsageRowView,
-    VoiceChoiceView, VoiceSettingsView,
+    ProviderView, ReminderCreateRequest, ReminderFiredView, ReminderView, RoutingView, ShellView,
+    SpeakView, SpeechEventView, StorageAreaView, TaskView, TranscribeProgressView,
+    TranscriptFilesView, TranscriptView, TrayLabels, UsageRowView, VoiceChoiceView,
+    VoiceSettingsView,
 };
 use hamza_core::{AppCore, EventSink, ListenSink, MicSink, SpeechSink};
 use tauri::ipc::Channel;
@@ -166,6 +167,42 @@ fn memory_save(core: State<'_, AppCore>, req: MemorySaveRequest) -> IpcResult<Me
 #[tauri::command]
 fn memory_delete(core: State<'_, AppCore>, id: i64) -> IpcResult<()> {
     ipc(core.memory_delete(id))
+}
+
+#[tauri::command]
+fn reminders_list(core: State<'_, AppCore>) -> IpcResult<Vec<ReminderView>> {
+    ipc(core.reminders_list())
+}
+
+#[tauri::command]
+fn reminder_create(
+    core: State<'_, AppCore>,
+    request: ReminderCreateRequest,
+) -> IpcResult<ReminderView> {
+    ipc(core.reminder_create(request))
+}
+
+#[tauri::command]
+fn reminder_set_enabled(
+    core: State<'_, AppCore>,
+    id: i64,
+    enabled: bool,
+) -> IpcResult<ReminderView> {
+    ipc(core.reminder_set_enabled(id, enabled))
+}
+
+#[tauri::command]
+fn reminder_delete(core: State<'_, AppCore>, id: i64) -> IpcResult<()> {
+    ipc(core.reminder_delete(id))
+}
+
+/// Fired reminders stream over `on_fire` (the window shows them even when macOS
+/// notifications are off). The latest window's channel replaces the previous one.
+#[tauri::command]
+fn reminders_watch(core: State<'_, AppCore>, on_fire: Channel<ReminderFiredView>) {
+    core.reminders_set_sink(Arc::new(move |event| {
+        let _ = on_fire.send(event);
+    }));
 }
 
 #[tauri::command]
@@ -731,6 +768,8 @@ pub fn run() -> tauri::Result<()> {
             let core = AppCore::open(&paths.app_data_dir()?, &paths.home_dir()?)?;
             // Reopen a mic the owner left on after the Mac wakes from sleep.
             core.watch_power();
+            // Fires due reminders (macOS notification + the window, if open).
+            core.watch_reminders();
             app.manage(core);
             // Started by the login item: stay in the menu bar until opened.
             if std::env::args().any(|a| a == hamza_core::shell::BACKGROUND_ARG) {
@@ -827,6 +866,11 @@ pub fn run() -> tauri::Result<()> {
             memory_overview,
             memory_save,
             memory_delete,
+            reminders_list,
+            reminder_create,
+            reminder_set_enabled,
+            reminder_delete,
+            reminders_watch,
             memory_set_options,
             routing_options,
             routing_set_free_only,

@@ -33,6 +33,7 @@ model/weights license in the shipped catalog.
 | macOS `textutil` | Apple system tool | Called as a process; ships with macOS |
 | `dom_query` 0.30 (+ `html5ever`, `selectors`) | MIT | HTML → text for `hamza-web`; was already in the lock file via tauri-utils, now also in the app binary (P-49) |
 | `encoding_rs` | MIT/Apache-2.0 | Page charsets in `hamza-web`; already in the tree via reqwest |
+| `objc2-user-notifications` 0.3, `block2` 0.6 | Zlib/Apache-2.0/MIT, MIT | Reminder notifications in `hamza-system` (P-53); already in the lock file via Tauri's tree |
 | LibreOffice | MPL-2.0 | Optional external app; not bundled (size) |
 | TDLib | Boost | Allowed, but Telegram ToS restrictions apply (see below) |
 | ComfyUI | GPL-3.0 | External process only |

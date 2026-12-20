@@ -479,3 +479,30 @@
   with the count); core (Keychain key, monthly count and reset); chat run (query shown in the
   approval, secret query never reaches approval, nothing counted when denied); Research page.
   Not tested: a real Brave key (none saved; the owner adds it), the packaged app.
+
+## 2026-12-20 — Phase 11 checked in the packaged app; fixes; Phase 12a reminders
+- Built `HAMZA.app` (`pnpm tauri build --bundles app`) and drove it in the background (computer
+  use, no window brought forward). Worked: Home "Yadro ulangan"; Ask → Tadqiqot reads
+  uz.wikipedia.org/wiki/Toshkent (83 021 characters); http://localhost:1420 refused with the
+  Uzbek `web_private` text; «HAMZAʼdan soʻrash» → Ask → local qwen3:8b → `web_fetch` approval
+  card → approved once → page read; Brave card shows 0 / 900 and `web.search` "not connected";
+  Studio → Hujjatlar and «Yaratilgan hujjatlar papkasi» work (no folder yet → message).
+- Found and fixed: (1) the local model pasted the page instead of summarizing — Ollama ran with a
+  4 096-token context and cut the prompt's start; now `num_ctx` 16 384 for every Ollama request
+  (P-52) plus a "Sources" section in the system prompt. New live test
+  `live_web_page_summary_cites_its_source`: 79 s, 590-character Uzbek summary ending with
+  "Manbalar: Toshkent - Vikipediya (https://uz.wikipedia.org/wiki/Toshkent)". (2) Research URL and
+  search inputs were ~150 px wide → they now fill the row. (3) The approval card's buttons sat
+  below the visible part of the run panel → the card scrolls its buttons into view. (4) A
+  refused address no longer leaves the previous page shown under the error.
+- Phase 12a (P-53): migration 0004 `reminders`; `hamza-tasks::reminders` (local-time repeat
+  rules, due / fired / pause / resume / delete); `hamza-system::notify` (UNUserNotificationCenter,
+  bundled app only); core watcher thread (15 s) + audited commands; agent tool `reminder_create`
+  (LOW, approval card with text, local time and repeat); Tasks → Eslatmalar page and in-app
+  alerts; uz/en strings and 5 error codes.
+- Tests: repeat rules across weekdays/weekends and long sleeps, store fire-once / pause / resume
+  / delete, tool (normalized card, past / far / unparseable / secret text refused before
+  approval, stored as HAMZA's), core (fires once, sink, audit rows), page (add at the local time,
+  pause, two-click delete, Uzbek error), alerts (dismiss, "notifications off" hint).
+  Not tested yet: a real macOS notification from the packaged app (needs the owner's "Allow" on
+  the first notification), a reminder created by the model in a live chat.

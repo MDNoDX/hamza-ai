@@ -1205,3 +1205,54 @@ impl From<hamza_system::files::FileReport> for FileReportView {
         }
     }
 }
+
+/// How a reminder repeats (`reminders.manage`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum ReminderRepeatView {
+    Once,
+    Daily,
+    Weekdays,
+    Weekly,
+}
+
+/// One reminder. Times are Unix seconds; the UI shows them in local time.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ReminderView {
+    pub id: i64,
+    pub title: String,
+    pub repeat: ReminderRepeatView,
+    pub first_at: i64,
+    /// Next time it fires; `None` once a one-time reminder has fired.
+    pub next_at: Option<i64>,
+    pub enabled: bool,
+    /// Set by HAMZA (an approved `reminder_create`) rather than on the Tasks page.
+    pub from_assistant: bool,
+    pub last_fired_at: Option<i64>,
+}
+
+/// `reminder_create` input from the Tasks page.
+#[derive(Debug, Clone, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ReminderCreateRequest {
+    pub title: String,
+    /// Unix seconds (the UI converts the local date and time it shows).
+    pub at: i64,
+    pub repeat: ReminderRepeatView,
+}
+
+/// A reminder that just fired. `notified` says whether macOS showed it: `shown`,
+/// `not_bundled` (development build), `denied` (notifications are off for HAMZA) or `failed`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ReminderFiredView {
+    pub id: i64,
+    pub title: String,
+    pub fired_at: i64,
+    pub notified: String,
+}

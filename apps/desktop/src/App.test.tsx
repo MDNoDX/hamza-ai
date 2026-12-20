@@ -38,6 +38,8 @@ vi.mock("./ipc", () => ({
     providersList: () => Promise.resolve([]),
     routingOptions: () => Promise.resolve({ freeOnly: true }),
     webSearchStatus: () => Promise.resolve({ keySaved: false, used: 3, limit: 900, month: "2026-12" }),
+    remindersList: () => Promise.resolve([]),
+    remindersWatch: () => Promise.resolve(null),
     shellOptions: () => Promise.resolve({ background: true, launchAtLogin: false }),
     shellSetTray: () => Promise.resolve(null),
     usageRecent: () => Promise.resolve([]),
@@ -188,8 +190,8 @@ describe("App shell", () => {
   it("hides secondary tabs for single-page sections", async () => {
     connected();
     render(<App />);
-    await go("#/tasks");
-    expect(screen.queryByRole("navigation", { name: t("nav.sectionPages", { section: uz.nav.sections.tasks }) })).toBeNull();
+    await go("#/projects");
+    expect(screen.queryByRole("navigation", { name: t("nav.sectionPages", { section: uz.nav.sections.projects }) })).toBeNull();
   });
 
   it("switches sections with ⌘ + number", async () => {

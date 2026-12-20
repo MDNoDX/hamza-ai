@@ -9,6 +9,7 @@
 //! - [`HeavyModelLock`]: one GPU/RAM-heavy job at a time.
 
 mod model;
+pub mod reminders;
 mod runtime;
 mod store;
 

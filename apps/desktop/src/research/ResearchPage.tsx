@@ -59,7 +59,11 @@ export function ResearchPage() {
     void ipc
       .webOpen(address)
       .then(setPage)
-      .catch((e: unknown) => setError(errorCode(e)))
+      .catch((e: unknown) => {
+        // The old page must not look like the answer to the new address.
+        setPage(null);
+        setError(errorCode(e));
+      })
       .finally(() => setBusy(false));
   };
 

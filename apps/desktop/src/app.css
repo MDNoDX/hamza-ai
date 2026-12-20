@@ -1237,8 +1237,14 @@ textarea:focus-visible,
   align-items: center;
   gap: var(--hz-space-2);
 }
+.provider__row input[type="url"],
+.provider__row input[type="search"] {
+  flex: 1 1 320px;
+}
 .provider__row input[type="password"],
-.provider__row input[type="number"] {
+.provider__row input[type="number"],
+.provider__row input[type="url"],
+.provider__row input[type="search"] {
   min-width: 0;
   flex: 1 1 160px;
   padding: var(--hz-space-1) var(--hz-space-2);
@@ -1595,4 +1601,49 @@ textarea:focus-visible,
   flex-basis: 100%;
   color: var(--hz-color-text-muted);
   font-size: var(--hz-text-sm);
+}
+
+/* Reminders (Tasks → Reminders) and the alerts shown when one fires. */
+.reminders {
+  display: grid;
+  gap: var(--hz-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.reminder,
+.reminder-alert {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--hz-space-2);
+  padding: var(--hz-space-2) var(--hz-space-3);
+  border: 1px solid var(--hz-color-border);
+  border-radius: var(--hz-radius-md);
+}
+.reminder[data-paused] .reminder__title {
+  color: var(--hz-color-text-muted);
+}
+.reminder__main {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.reminder__title {
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+.reminder-alerts {
+  position: fixed;
+  z-index: 50;
+  top: var(--hz-space-4);
+  right: var(--hz-space-4);
+  display: grid;
+  gap: var(--hz-space-2);
+  width: min(360px, calc(100vw - 2 * var(--hz-space-4)));
+}
+.reminder-alert {
+  background: var(--hz-color-surface);
+  box-shadow: var(--hz-shadow-md);
 }

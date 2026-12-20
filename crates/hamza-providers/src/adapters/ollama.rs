@@ -24,6 +24,12 @@ use crate::types::{
 /// Default `keep_alive` for chat requests.
 pub const DEFAULT_KEEP_ALIVE: &str = "5m";
 
+/// Default context window (`options.num_ctx`). Without it Ollama may use 4096 tokens and
+/// silently drop the start of the prompt (the system prompt and the user's request) once a tool
+/// result such as a web page is added. 16K tokens of KV cache for an 8B model is about 2.3 GB,
+/// which fits next to the model on a 16 GB Mac.
+pub const DEFAULT_NUM_CTX: u32 = 16_384;
+
 /// A model currently loaded in memory (`/api/ps`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LoadedModel {
@@ -42,6 +48,7 @@ pub struct OllamaProvider {
     entry: ProviderEntry,
     client: reqwest::Client,
     keep_alive: String,
+    num_ctx: u32,
 }
 
 impl OllamaProvider {
@@ -50,7 +57,14 @@ impl OllamaProvider {
             entry,
             client,
             keep_alive: DEFAULT_KEEP_ALIVE.to_string(),
+            num_ctx: DEFAULT_NUM_CTX,
         }
+    }
+
+    /// Set the context window in tokens (`options.num_ctx`).
+    pub fn with_num_ctx(mut self, num_ctx: u32) -> Self {
+        self.num_ctx = num_ctx.max(2048);
+        self
     }
 
     /// Set `keep_alive` (Ollama duration string such as `"30s"`, `"5m"`, or `"0"`).
@@ -124,11 +138,11 @@ impl OllamaProvider {
 
     /// Build the `/api/chat` body (exposed for tests).
     pub fn build_body(&self, req: &ChatRequest) -> Value {
-        build_body(req, &self.keep_alive)
+        build_body(req, &self.keep_alive, self.num_ctx)
     }
 }
 
-fn build_body(req: &ChatRequest, keep_alive: &str) -> Value {
+fn build_body(req: &ChatRequest, keep_alive: &str, num_ctx: u32) -> Value {
     let mut messages: Vec<Value> = Vec::new();
     if let Some(system) = req.system.as_deref().filter(|s| !s.is_empty()) {
         messages.push(json!({"role": "system", "content": system}));
@@ -197,15 +211,14 @@ fn build_body(req: &ChatRequest, keep_alive: &str) -> Value {
         body["format"] = schema.clone();
     }
     let mut options = serde_json::Map::new();
+    options.insert("num_ctx".into(), json!(num_ctx));
     if let Some(n) = req.max_output_tokens {
         options.insert("num_predict".into(), json!(n));
     }
     if let Some(t) = req.temperature {
         options.insert("temperature".into(), json!(t));
     }
-    if !options.is_empty() {
-        body["options"] = Value::Object(options);
-    }
+    body["options"] = Value::Object(options);
     body
 }
 
@@ -219,7 +232,7 @@ impl Provider for OllamaProvider {
         let rb = self
             .client
             .post(join_url(&self.entry.base_url, "/api/chat"))
-            .json(&build_body(&req, &self.keep_alive));
+            .json(&build_body(&req, &self.keep_alive, self.num_ctx));
         let resp = self.send(rb).await?;
         Ok(drive(
             resp,
@@ -434,9 +447,10 @@ mod tests {
             input_schema: json!({"type": "object"}),
         });
         req.response_schema = Some(json!({"type": "object"}));
-        let b = build_body(&req, "5m");
+        let b = build_body(&req, "5m", DEFAULT_NUM_CTX);
         assert_eq!(b["think"], false);
         assert_eq!(b["keep_alive"], "5m");
+        assert_eq!(b["options"]["num_ctx"], DEFAULT_NUM_CTX);
         assert_eq!(b["messages"][0]["role"], "system");
         assert_eq!(
             b["messages"][2]["tool_calls"][0]["function"]["arguments"]["tz"],
@@ -449,7 +463,11 @@ mod tests {
         assert_eq!(b["options"]["num_predict"], 64);
 
         req.reasoning = ReasoningMode::Default;
-        assert!(build_body(&req, "5m").get("think").is_none());
+        assert!(
+            build_body(&req, "5m", DEFAULT_NUM_CTX)
+                .get("think")
+                .is_none()
+        );
     }
 
     #[test]
@@ -476,7 +494,7 @@ mod tests {
                 },
             ],
         );
-        let b = build_body(&req, "5m");
+        let b = build_body(&req, "5m", DEFAULT_NUM_CTX);
         let s = b.to_string();
         assert!(
             !s.contains("secret plan") && !s.contains("signature"),

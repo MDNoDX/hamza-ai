@@ -349,6 +349,7 @@ mod tests {
                 "media.gif",
                 "memory.manage",
                 "notes.create",
+                "reminders.manage",
                 "storage.cleanup",
                 "storage.scan",
                 "system.metrics",
