@@ -17,6 +17,12 @@ fn answer(path: &str) -> Vec<u8> {
             "text/html; charset=utf-8",
             page.as_bytes().to_vec(),
         ),
+        "/away" => (
+            "302 Found",
+            "Location: http://example.com/x\r\n",
+            "text/plain",
+            vec![],
+        ),
         "/loop" => ("302 Found", "Location: /loop\r\n", "text/plain", vec![]),
         "/file" => (
             "301 Moved",
@@ -97,6 +103,16 @@ async fn limits_and_refusals() {
     let big = f.fetch(&format!("{base}/big")).await.unwrap();
     assert!(big.truncated);
     assert_eq!(big.text.len(), MAX_BYTES);
+    // Same-site mode follows redirects on the site but stops at another site.
+    let same = Fetcher::allowing_private_hosts_for_tests().same_site_only();
+    assert_eq!(
+        same.fetch(&format!("{base}/start")).await.unwrap().title,
+        "Sinov sahifasi"
+    );
+    assert_eq!(
+        same.fetch(&format!("{base}/away")).await.unwrap_err(),
+        WebError::OtherSite("http://example.com/x".into())
+    );
     // The normal fetcher refuses the same server.
     assert_eq!(
         Fetcher::new()

@@ -268,6 +268,7 @@ export const en: Messages = {
     web_status: "The site did not give the page (it answered with an error).",
     web_unsupported: "This address holds a file, not a web page (for example a PDF). Download it and open it on the Documents page.",
     web_redirects: "The site redirected too many times.",
+    web_other_site: "The site redirected to another site. That address has to be read on its own.",
     web_timeout: "The site did not answer within 20 seconds.",
     web_failed: "The page could not be read. Check the internet connection.",
     dedupe_refused: "Not removed: the copies are no longer identical, or this is not a regular file. Scan again.",

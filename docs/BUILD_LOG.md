@@ -460,3 +460,5 @@
   where a metadata-IP URL never reaches approval and a public URL asks per site, audit of refused
   reads. Manual: example.com and uz.wikipedia.org/wiki/Toshkent read correctly. Not tried in the
   packaged app.
+- Follow-up (P-50, security review): `web_fetch` no longer follows redirects to another site; it
+  stops with `web_other_site` naming the address, so that host needs its own approval.

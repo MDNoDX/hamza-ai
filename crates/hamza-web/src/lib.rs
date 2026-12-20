@@ -49,6 +49,8 @@ pub enum WebError {
     Unsupported(String),
     #[error("too many redirects")]
     TooManyRedirects,
+    #[error("the site redirected to another site: {0} (read that address on its own)")]
+    OtherSite(String),
     #[error("the page did not answer within {0} s")]
     Timeout(u64),
     #[error("reading the page failed: {0}")]
@@ -65,6 +67,7 @@ impl WebError {
             Self::Status(_) => "web_status",
             Self::Unsupported(_) => "web_unsupported",
             Self::TooManyRedirects => "web_redirects",
+            Self::OtherSite(_) => "web_other_site",
             Self::Timeout(_) => "web_timeout",
             Self::Failed(_) => "web_failed",
         }
@@ -92,6 +95,8 @@ pub struct Page {
 pub struct Fetcher {
     #[cfg(feature = "test-support")]
     allow_private: bool,
+    /// Refuse redirects to another site (the agent's approval and grants are per host).
+    same_site: bool,
 }
 
 impl Fetcher {
@@ -104,7 +109,16 @@ impl Fetcher {
     pub fn allowing_private_hosts_for_tests() -> Self {
         Self {
             allow_private: true,
+            same_site: false,
         }
+    }
+
+    /// Follow redirects only within the asked site (`www.` aside). A redirect elsewhere stops
+    /// with [`WebError::OtherSite`], which names the new address so it can be approved on its
+    /// own.
+    pub fn same_site_only(mut self) -> Self {
+        self.same_site = true;
+        self
     }
 
     /// True only for the test-support fetcher.
@@ -200,7 +214,11 @@ impl Fetcher {
                     .and_then(|v| v.to_str().ok())
                     .and_then(|loc| url.join(loc).ok())
                     .ok_or(WebError::Status(status.as_u16()))?;
-                url = self.checked(next.as_str())?;
+                let next = self.checked(next.as_str())?;
+                if self.same_site && site(&next) != site(&asked) {
+                    return Err(WebError::OtherSite(next.to_string()));
+                }
+                url = next;
                 continue;
             }
             if status != StatusCode::OK && !status.is_success() {
@@ -231,6 +249,12 @@ impl Fetcher {
         }
         Err(WebError::TooManyRedirects)
     }
+}
+
+/// Host without a leading `www.`, lowercased.
+fn site(url: &Url) -> String {
+    let host = url.host_str().unwrap_or_default().to_ascii_lowercase();
+    host.strip_prefix("www.").map(str::to_owned).unwrap_or(host)
 }
 
 fn request_error(e: &reqwest::Error) -> WebError {

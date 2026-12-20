@@ -299,6 +299,7 @@ export const uz = {
     web_status: "Sayt sahifani bermadi (xato javob qaytardi).",
     web_unsupported: "Bu manzilda veb-sahifa emas, boshqa turdagi fayl bor (masalan, PDF). Uni yuklab olib, Hujjatlar sahifasida oching.",
     web_redirects: "Sayt juda koʻp marta boshqa manzilga yoʻnaltirdi.",
+    web_other_site: "Sayt boshqa saytga yoʻnaltirdi. U manzil alohida oʻqilishi kerak.",
     web_timeout: "Sayt 20 soniya ichida javob bermadi.",
     web_failed: "Sahifani oʻqib boʻlmadi. Internet aloqasini tekshiring.",
     dedupe_refused: "Olib tashlanmadi: nusxalar endi bir xil emas yoki bu oddiy fayl emas. Qayta skanerlang.",
