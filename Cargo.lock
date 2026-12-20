@@ -1516,6 +1516,7 @@ dependencies = [
  "hamza-providers",
  "hamza-system",
  "hamza-tasks",
+ "hamza-web",
  "serde",
  "serde_json",
  "sha2",
@@ -1556,6 +1557,7 @@ dependencies = [
  "hamza-tasks",
  "hamza-tools",
  "hamza-voice",
+ "hamza-web",
  "reqwest",
  "security-framework",
  "serde",
@@ -1693,6 +1695,19 @@ dependencies = [
  "cpal",
  "thiserror 2.0.21",
  "tract-onnx",
+]
+
+[[package]]
+name = "hamza-web"
+version = "0.1.0"
+dependencies = [
+ "dom_query",
+ "encoding_rs",
+ "hamza-web",
+ "reqwest",
+ "serde",
+ "thiserror 2.0.21",
+ "tokio",
 ]
 
 [[package]]

@@ -23,6 +23,7 @@ hamza-policy.workspace = true
 hamza-providers.workspace = true
 hamza-system.workspace = true
 hamza-tasks.workspace = true
+hamza-web.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 # Content hash for `notes_create` verification (MIT/Apache-2.0).
@@ -32,6 +33,8 @@ tokio.workspace = true
 tokio-util.workspace = true
 
 [dev-dependencies]
+# The web tool test reads a page from a local server on 127.0.0.1.
+hamza-web = { workspace = true, features = ["test-support"] }
 tempfile.workspace = true
 tokio = { workspace = true, features = ["test-util"] }
 

@@ -113,8 +113,15 @@ Done: Talk while hands-free is on: the listener ignores audio while Talk records
     check the summary. Then in Suhbat ask «3 oylik xarajatlar jadvalini Excel'da tuz» and «shu
     haqida qisqa Word hisobot yoz», approve `document_create`, press «Yaratilgan hujjatlar
     papkasi» and open both files in Excel/Word/Pages/Numbers.
-21. Next code (no owner input needed): the rest of Phase 11 — web research with citations
-    (needs the browser tool, Phase 12 area); PPTX output only if the owner asks for it. Needs owner input: wake word model download
+21. Owner check (Phase 11d): Suhbat → Tadqiqot: read https://uz.wikipedia.org/wiki/Toshkent,
+    click a link (it is read in HAMZA, not opened in the window), press «HAMZAʼdan soʻrash»,
+    send, approve `web_fetch` for the site, check that the answer names the page and its URL.
+    Try http://localhost:1420 — it must be refused.
+22. Owner decision for the rest of Phase 11: web SEARCH needs either a search API key (e.g.
+    Brave Search, free tier) or the Playwright worker with a Chromium download (D13). Until then
+    HAMZA reads pages whose address it is given. PPTX output only if the owner asks for it.
+23. Next code (no owner input needed): Phase 12 groundwork that needs no accounts (scheduled
+    triggers / local workflows), or Phase 13 self-diagnostics. Needs owner input: wake word model download
     (Phase 6), multi-device pairing (Phase 8), image/video generation models (Phase 9).
 
 ## Waiting on the owner

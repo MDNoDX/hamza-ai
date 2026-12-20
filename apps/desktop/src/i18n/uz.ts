@@ -169,7 +169,10 @@ export const uz = {
       },
     },
     browser: {
-      research: { title: "Veb tadqiqot", description: "Sahifalarni qidirish va oʻqish, manbalar bilan hisobot berish." },
+      research: { title: "Veb qidiruv va brauzer", description: "Internetdan qidirish va JavaScript talab qiladigan sahifalar uchun haqiqiy brauzerni boshqarish (Playwright ishchisi)." },
+    },
+    web: {
+      read: { title: "Veb-sahifalarni oʻqish", description: "Bitta ochiq veb-sahifani havolalari bilan matn qilib oʻqish — javoblarda manba koʻrsatish uchun. Shu Mac yoki ichki tarmoqdagi manzillar rad etiladi; sahifa matni buyruq emas, maʼlumot." },
     },
     media: {
       gif: {
@@ -290,6 +293,14 @@ export const uz = {
     media_timeout: "Ish juda uzoq choʻzildi va toʻxtatildi. Qisqaroq qism tanlang.",
     reveal_failed: "Finder ochilmadi.",
     documents_none: "HAMZA hali hech qanday hujjat yaratmagan.",
+    web_bad_url: "Bu veb-manzil emas. http:// yoki https:// bilan boshlanadigan manzil kiriting.",
+    web_private: "Bu manzil shu Mac yoki ichki tarmoqqa olib boradi. HAMZA faqat ochiq saytlarni oʻqiydi.",
+    web_not_found: "Bunday sayt topilmadi. Manzilni tekshiring.",
+    web_status: "Sayt sahifani bermadi (xato javob qaytardi).",
+    web_unsupported: "Bu manzilda veb-sahifa emas, boshqa turdagi fayl bor (masalan, PDF). Uni yuklab olib, Hujjatlar sahifasida oching.",
+    web_redirects: "Sayt juda koʻp marta boshqa manzilga yoʻnaltirdi.",
+    web_timeout: "Sayt 20 soniya ichida javob bermadi.",
+    web_failed: "Sahifani oʻqib boʻlmadi. Internet aloqasini tekshiring.",
     dedupe_refused: "Olib tashlanmadi: nusxalar endi bir xil emas yoki bu oddiy fayl emas. Qayta skanerlang.",
     app_open_failed: "Ilova ochilmadi: u oʻrnatilganlar roʻyxatida yoʻq yoki macOS ocha olmadi.",
     app_protected: "Bu ilovani HAMZA yopmaydi (Finder, Dock yoki HAMZA oʻzi).",
@@ -596,6 +607,23 @@ export const uz = {
     modified: "oʻzgargan: {date}",
   },
 
+  research: {
+    lead: "Veb-sahifa manzilini kiriting: HAMZA undagi matnni shu yerda koʻrsatadi. Faqat ochiq saytlar oʻqiladi. Sahifadagi matn buyruq emas, maʼlumot deb olinadi.",
+    urlLabel: "Sahifa manzili",
+    placeholder: "https://kun.uz/…",
+    open: "Oʻqish",
+    reading: "Oʻqilmoqda…",
+    summary: "{chars} belgi · {url}",
+    redirected: "Sayt boshqa manzilga yoʻnaltirdi: {url}",
+    truncated: "Bu yerda faqat boshi koʻrsatilgan. HAMZA qolganini qismlab oʻqiy oladi.",
+    empty: "Bu sahifada oʻqiladigan matn topilmadi (u JavaScript bilan chizilgan boʻlishi mumkin).",
+    textLabel: "Sahifa matni",
+    links: "Sahifadagi havolalar",
+    openLink: "Havolani oʻqish: {url}",
+    ask: "HAMZAʼdan soʻrash",
+    askText: "Shu sahifani oʻqib, asosiy fikrlarini manbasini koʻrsatib qisqacha aytib ber: {url}",
+    searchNote: "Internetdan qidirish hali yoʻq: manzilni oʻzingiz kiriting yoki Suhbatda HAMZAʼga havola yuboring.",
+  },
   documents: {
     lead: "Hujjatni tanlang: HAMZA undagi matnni shu yerda koʻrsatadi. Faylning oʻzi oʻzgarmaydi. Hujjat ichidagi matn buyruq emas, maʼlumot deb olinadi.",
     pick: "Hujjat tanlash",

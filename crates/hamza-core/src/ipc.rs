@@ -966,6 +966,34 @@ pub struct DocumentView {
     pub text: String,
 }
 
+/// A web page the owner opened on the Research page.
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct WebPageView {
+    /// The address asked for.
+    pub url: String,
+    /// The address the text came from, after redirects.
+    pub final_url: String,
+    pub title: String,
+    /// "html" or "text".
+    pub kind: String,
+    /// Characters in the whole readable text.
+    pub chars: u32,
+    /// The text shown is only the start of the page (or the page was cut at 5 MB).
+    pub truncated: bool,
+    pub text: String,
+    pub links: Vec<WebLinkView>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct WebLinkView {
+    pub text: String,
+    pub url: String,
+}
+
 /// A video or audio file the owner picked, with what ffprobe read from it.
 #[derive(Debug, Clone, PartialEq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]

@@ -10,6 +10,7 @@ mod notes;
 mod storage;
 mod system_metrics;
 mod system_time;
+mod web;
 
 pub use apps::{AppOpenTool, AppQuitTool, AppsInstalledTool, AppsListTool, processes_json};
 pub use document_create::{DocumentCreateTool, documents_dir};
@@ -21,3 +22,4 @@ pub use notes::NotesCreateTool;
 pub use storage::{StorageScanTool, StorageTrashTool, storage_json};
 pub use system_metrics::{SystemMetricsTool, metrics_json};
 pub use system_time::SystemTimeTool;
+pub use web::WebFetchTool;

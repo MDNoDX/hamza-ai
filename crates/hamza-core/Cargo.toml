@@ -16,6 +16,7 @@ hamza-agent.workspace = true
 hamza-audit.workspace = true
 hamza-db.workspace = true
 hamza-docs.workspace = true
+hamza-web.workspace = true
 hamza-media.workspace = true
 hamza-memory.workspace = true
 hamza-policy.workspace = true

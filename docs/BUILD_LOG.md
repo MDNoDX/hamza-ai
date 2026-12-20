@@ -447,3 +447,16 @@
   tamper detection, a chat run that creates a sheet after approval. Generated samples opened
   without errors in macOS textutil, python-docx, openpyxl and `unzip -t`. Not opened in
   Microsoft Office or Pages/Numbers; not tried in the packaged app.
+
+## 2026-12-20 — Phase 11d: reading web pages (P-49)
+- New crate `hamza-web`: URL/IP checks (public internet only), pinned DNS, manual re-checked
+  redirects, 5 MB / 20 s caps, charset decoding, reading-view text + absolute links.
+- `web_fetch` tool (`web.read`, READ_ONLY, External, per-host target, refuses URLs that carry
+  secrets); `web_open` command + Ask → Tadqiqot page (links are read in place, never opened in
+  the webview); i18n for 8 new error codes.
+- Tests: address ranges and URL forms, HTML extraction (menus vs. paragraphs), charsets, a local
+  HTTP server for redirects / loops / file: redirects / 404 / PDF / 5 MB cut (test-support
+  feature, not in the app build — checked with `cargo tree`), the tool on a local page, a chat run
+  where a metadata-IP URL never reaches approval and a public URL asks per site, audit of refused
+  reads. Manual: example.com and uz.wikipedia.org/wiki/Toshkent read correctly. Not tried in the
+  packaged app.

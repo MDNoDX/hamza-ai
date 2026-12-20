@@ -23,6 +23,7 @@ hamza-voice = { path = "crates/hamza-voice" }
 hamza-system = { path = "crates/hamza-system" }
 hamza-memory = { path = "crates/hamza-memory" }
 hamza-docs = { path = "crates/hamza-docs" }
+hamza-web = { path = "crates/hamza-web" }
 hamza-media = { path = "crates/hamza-media" }
 
 async-trait = "0.1"

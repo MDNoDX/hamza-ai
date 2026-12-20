@@ -1574,3 +1574,19 @@ textarea:focus-visible,
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+.web-links {
+  display: grid;
+  gap: var(--hz-space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.web-links li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--hz-space-2);
+  overflow-wrap: anywhere;
+}

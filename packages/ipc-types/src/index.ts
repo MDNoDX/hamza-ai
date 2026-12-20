@@ -57,6 +57,8 @@ export type * from "./generated/VoiceSettingsView";
 export type * from "./generated/VolumeView";
 export type * from "./generated/MediaInfoView";
 export type * from "./generated/DocumentView";
+export type * from "./generated/WebLinkView";
+export type * from "./generated/WebPageView";
 export type * from "./generated/MediaResultView";
 export type * from "./generated/GifRequest";
 export type * from "./generated/TranscribeProgressView";

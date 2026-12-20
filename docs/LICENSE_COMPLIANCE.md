@@ -31,6 +31,8 @@ model/weights license in the shipped catalog.
 | FFmpeg | LGPL-2.1+ (default) / GPL if built with `--enable-gpl`, x264, x265 | Bundle **only** a self-built LGPL build; the Homebrew build on this Mac is GPL → dev use only |
 | Poppler (`pdftotext`, `pdfinfo`) | GPL-2.0/3.0 | External process only: the owner's Homebrew install is run, never bundled (P-46) |
 | macOS `textutil` | Apple system tool | Called as a process; ships with macOS |
+| `dom_query` 0.30 (+ `html5ever`, `selectors`) | MIT | HTML → text for `hamza-web`; was already in the lock file via tauri-utils, now also in the app binary (P-49) |
+| `encoding_rs` | MIT/Apache-2.0 | Page charsets in `hamza-web`; already in the tree via reqwest |
 | LibreOffice | MPL-2.0 | Optional external app; not bundled (size) |
 | TDLib | Boost | Allowed, but Telegram ToS restrictions apply (see below) |
 | ComfyUI | GPL-3.0 | External process only |

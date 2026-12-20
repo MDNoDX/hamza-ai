@@ -444,6 +444,15 @@ fn media_reveal(core: State<'_, AppCore>, path: String) -> IpcResult<()> {
     }
 }
 
+/// Read one public web page for the Research page (URL checks, no private networks, audited).
+#[tauri::command]
+async fn web_open(
+    core: State<'_, AppCore>,
+    url: String,
+) -> IpcResult<hamza_core::ipc::WebPageView> {
+    ipc(core.web_open(&url).await)
+}
+
 /// Open ~/Documents/HAMZA (where HAMZA saves the Word/Excel files it creates) in the Finder.
 #[tauri::command]
 fn documents_reveal(core: State<'_, AppCore>) -> IpcResult<()> {
@@ -749,6 +758,7 @@ pub fn run() -> tauri::Result<()> {
             document_pick,
             document_open,
             documents_reveal,
+            web_open,
             media_gif,
             media_normalize,
             media_reveal,

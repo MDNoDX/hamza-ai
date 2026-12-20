@@ -1348,6 +1348,51 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn web_reads_ask_per_site_and_local_addresses_never_reach_approval() {
+        let fx = fixture();
+        let mock = with_local(&fx, MockProvider::new(LOCAL));
+        mock.push_events(tool_turn(
+            "web_fetch",
+            json!({"url": "http://169.254.169.254/latest/meta-data/"}),
+        ));
+        mock.push_events(tool_turn(
+            "web_fetch",
+            json!({"url": "https://Example.com/news?id=7#top"}),
+        ));
+        mock.push_events(text_turn("Oʻqib boʻlmadi."));
+        // The owner says no, so nothing is fetched from the internet in this test.
+        let (events, sink) = answering(&fx.core, false, false);
+        fx.core
+            .chat_send(request("run-w", "Yangiliklarni oʻqi", true), sink)
+            .await
+            .unwrap();
+        let ev = snapshot(&events);
+        let approvals: Vec<_> = ev
+            .iter()
+            .filter_map(|e| match e {
+                E::ApprovalRequested {
+                    capability,
+                    preview,
+                    ..
+                } => Some((capability.clone(), preview.targets.clone())),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            approvals,
+            vec![(
+                "web.read".to_owned(),
+                vec!["https://example.com/news?id=7".to_owned()]
+            )]
+        );
+        let failed = ev
+            .iter()
+            .filter(|e| matches!(e, E::ToolFinished { ok: false, tool, .. } if tool == "web_fetch"))
+            .count();
+        assert_eq!(failed, 2, "{ev:?}");
+    }
+
+    #[tokio::test]
     async fn cancel_mid_stream_stops_within_a_second_and_is_recorded() {
         let fx = fixture();
         let mock = with_local(

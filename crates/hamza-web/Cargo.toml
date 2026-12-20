@@ -1,0 +1,30 @@
+[package]
+name = "hamza-web"
+description = "HAMZA web reading: fetch one public http(s) page (no private networks, pinned DNS, size and time limits) and turn it into readable text with links"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+# Lets tests read pages from a local test server. Never enabled in the app.
+test-support = []
+
+[dependencies]
+# Already in the tree (MIT): HTML parsing (html5ever) with CSS selectors.
+dom_query = { version = "0.30", default-features = false }
+# Already in the tree via reqwest (MIT/Apache-2.0): page charsets.
+encoding_rs = "0.8"
+reqwest.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["net", "time"] }
+
+[dev-dependencies]
+# The local test server below listens on 127.0.0.1.
+hamza-web = { path = ".", features = ["test-support"] }
+tokio = { workspace = true, features = ["net", "time", "io-util", "macros", "rt-multi-thread"] }
+
+[lints]
+workspace = true

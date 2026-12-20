@@ -60,7 +60,7 @@ const list: readonly Destination[] = [
   { id: "activity", section: "home", capabilities: ["core.audit"] },
   { id: "ask", section: "ask", capabilities: ["chat.cloud", "chat.local"] },
   { id: "voice", section: "ask", capabilities: ["voice.live"] },
-  { id: "research", section: "ask", capabilities: ["browser.research"] },
+  { id: "research", section: "ask", capabilities: ["web.read", "browser.research"] },
   { id: "memory", section: "ask", capabilities: ["memory.manage"] },
   { id: "tasks", section: "tasks", capabilities: ["tasks.queue"] },
   { id: "studio", section: "studio", capabilities: ["projects.creative"] },

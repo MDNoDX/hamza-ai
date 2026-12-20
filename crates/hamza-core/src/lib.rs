@@ -17,6 +17,7 @@ mod providers;
 pub mod shell;
 pub mod storage;
 mod voice;
+mod web;
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -27,7 +28,7 @@ use hamza_agent::tools::{
     AppOpenTool, AppQuitTool, AppsInstalledTool, AppsListTool, AudioNormalizeTool,
     DocumentCreateTool, DocumentReadTool, FilesFindTool, GifMakeTool, MediaInfoTool,
     MemoryRememberTool, NotesCreateTool, StorageScanTool, StorageTrashTool, SystemMetricsTool,
-    SystemTimeTool,
+    SystemTimeTool, WebFetchTool,
 };
 use hamza_audit::{
     Anchor, AnchorStore, AnchorUpdate, AnchoredChainStatus, AuditDecision, AuditEntry, AuditError,
@@ -219,6 +220,7 @@ impl AppCore {
         tools.register(Arc::new(MediaInfoTool::new()))?;
         tools.register(Arc::new(GifMakeTool::new(home)))?;
         tools.register(Arc::new(DocumentCreateTool::new(home)))?;
+        tools.register(Arc::new(WebFetchTool::new(hamza_web::Fetcher::new())))?;
         tools.register(Arc::new(AudioNormalizeTool::new(home)))?;
         if let Some(reader) = &metrics {
             tools.register(Arc::new(SystemMetricsTool::new(reader.clone())))?;
@@ -774,7 +776,8 @@ mod tests {
                 "system.time",
                 "tasks.queue",
                 "voice.live",
-                "voice.mic"
+                "voice.mic",
+                "web.read"
             ]
         );
     }

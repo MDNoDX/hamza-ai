@@ -31,6 +31,7 @@ import type {
   InstalledAppView,
   MediaInfoView,
   DocumentView,
+  WebPageView,
   MediaResultView,
   GifRequest,
   ActivityQueryView,
@@ -194,6 +195,7 @@ export const ipc = {
   /** Read a document's text again. */
   documentOpen: (path: string) => call<DocumentView>("document_open", { path }),
   documentsReveal: () => call<null>("documents_reveal"),
+  webOpen: (url: string) => call<WebPageView>("web_open", { url }),
   /** Make a GIF from part of a video into ~/Movies/HAMZA. */
   mediaGif: (path: string, request: GifRequest) => call<MediaResultView>("media_gif", { path, request }),
   /** Even out loudness into a new audio file in ~/Movies/HAMZA. */

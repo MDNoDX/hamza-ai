@@ -41,6 +41,7 @@ const COMMANDS: &[&str] = &[
     "document_pick",
     "document_open",
     "documents_reveal",
+    "web_open",
     "media_gif",
     "media_normalize",
     "media_reveal",

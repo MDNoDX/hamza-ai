@@ -31,8 +31,6 @@ impl AppCore {
         Ok(resolved.path)
     }
 
-    /// The text of a document the owner picked. Read-only; not audited (a view the owner
-    /// opened themself, like the Files page).
     /// `~/Documents/HAMZA`, where `document_create` saves files, once it exists.
     pub fn documents_output_dir(&self) -> Result<PathBuf, CoreError> {
         std::fs::canonicalize(hamza_agent::tools::documents_dir(&self.home))
@@ -41,6 +39,8 @@ impl AppCore {
             .ok_or_else(|| CoreError::coded("documents_none", "no documents created yet"))
     }
 
+    /// The text of a document the owner picked. Read-only; not audited (a view the owner
+    /// opened themself, like the Files page).
     pub async fn document_open(&self, path: &Path) -> Result<DocumentView, CoreError> {
         let path = self.document_input(path)?;
         let doc = DocReader::locate()
