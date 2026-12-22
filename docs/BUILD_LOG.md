@@ -520,3 +520,8 @@
 - The microphone permission text now says that a cloud speech model receives the audio.
 - NOT tested: pressing ⌥ Space and saying "Hamza" on the real Mac, the restored conversation in the
   packaged app (mocks only), installing on a clean Mac, qwen3:4b.
+- Security review follow-up: (1) hands-free listening that reopens by itself (sleep, device switch) now
+  waits for the wake phrase; only a start by the owner skips it. (2) The local-only choice survives a
+  conversation too long to keep; a reopened window sends nothing until its state is back, and a failed
+  restore turns local-only on. (3) Release workflow: actions pinned to commits, write access only in the
+  job that creates the draft. 527 Rust and 157 web tests pass.

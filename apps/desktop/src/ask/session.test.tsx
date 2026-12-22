@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it } from "vitest";
-import { AskSessionProvider, useAskSession } from "./session";
+import { AskSessionProvider, serializeSession, useAskSession, type SavedSession } from "./session";
 
 afterEach(cleanup);
 
@@ -47,4 +47,15 @@ describe("AskSessionProvider", () => {
     expect(screen.getByTestId("count").textContent).toBe(count);
     expect(screen.getByTestId("conv").textContent).toBe(conv);
   });
+});
+
+it("a very long conversation is dropped from the saved session, the local-only choice is not", () => {
+  const saved: SavedSession = {
+    conversationId: "c",
+    conversation: { messages: [{ id: "u", role: "user", text: "x".repeat(1_100_000), status: "complete" }] },
+    lastModel: null,
+    localOnly: true,
+    model: null,
+  };
+  expect(JSON.parse(serializeSession(saved))).toMatchObject({ localOnly: true, conversation: { messages: [] } });
 });

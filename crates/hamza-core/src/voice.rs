@@ -21,7 +21,7 @@ use crate::ipc::{
     TranscriptView, VoiceChoiceView, VoiceModelView, VoiceSettingsView,
 };
 use crate::ledger::{self, LedgerEntry};
-use crate::wake::WakeOutcome;
+use crate::wake::{WakeGate, WakeOutcome};
 use crate::{AppCore, CoreError};
 
 const ASR_SETTING: &str = "voice.asr";
@@ -1063,13 +1063,15 @@ impl AppCore {
     pub fn voice_listen_start(&self, local_only: bool, sink: ListenSink) -> Result<(), CoreError> {
         let runtime = tokio::runtime::Handle::try_current()
             .map_err(|_| CoreError::coded("internal", "no async runtime"))?;
-        self.listen_start_on(runtime, local_only, sink)
+        // Turned on by the owner: that is a call, so the first turn needs no wake word.
+        self.listen_start_on(runtime, local_only, WakeGate::called(Instant::now()), sink)
     }
 
     fn listen_start_on(
         &self,
         runtime: tokio::runtime::Handle,
         local_only: bool,
+        gate: WakeGate,
         sink: ListenSink,
     ) -> Result<(), CoreError> {
         let settings = self.voice_settings()?;
@@ -1078,9 +1080,7 @@ impl AppCore {
             .clone()
             .ok_or_else(|| CoreError::coded("asr_off", "speech-to-text is not set up"))?;
         self.voice_model_ready(&choice, &settings.options, local_only, "asr_off")?;
-        let mut wake = settings
-            .wake
-            .then(|| crate::wake::WakeGate::called(Instant::now()));
+        let mut wake = settings.wake.then_some(gate);
         self.voice_listen_stop();
         let (tap, rate) = {
             let mic = self.voice_mic()?;
@@ -1196,7 +1196,9 @@ impl AppCore {
         });
         let mut outcome = format!("microphone reopened after {why} on {}", info.device);
         if let Some((local_only, listen_sink, runtime)) = listen {
-            match self.listen_start_on(runtime, local_only, listen_sink.clone()) {
+            // Nobody called HAMZA here (sleep, device switch): it has to hear its name first.
+            let gate = WakeGate::default();
+            match self.listen_start_on(runtime, local_only, gate, listen_sink.clone()) {
                 Ok(()) => outcome.push_str("; hands-free resumed"),
                 Err(e) => {
                     listen_sink(ListenEventView::Failed {
@@ -1747,6 +1749,8 @@ mod tests {
         spoken: StdMutex<Vec<String>>,
         /// Simulated network time for speech-to-text, in ms.
         delay_ms: std::sync::atomic::AtomicU64,
+        /// What it "hears".
+        text: StdMutex<String>,
     }
     #[async_trait::async_trait]
     impl hamza_providers::Provider for FakeAsr {
@@ -1772,7 +1776,7 @@ mod tests {
                 tokio::time::sleep(Duration::from_millis(delay)).await;
             }
             Ok(hamza_providers::Transcript {
-                text: "Salom Hamza, bugun ob-havo qanday?".into(),
+                text: self.text.lock().unwrap().clone(),
                 usage: Usage::default(),
             })
         }
@@ -2049,6 +2053,7 @@ mod tests {
             seen: StdMutex::new(vec![]),
             spoken: StdMutex::new(vec![]),
             delay_ms: std::sync::atomic::AtomicU64::new(0),
+            text: StdMutex::new("Salom Hamza, bugun ob-havo qanday?".into()),
         });
         core.providers
             .install_test_provider("gemini", asr.clone(), &[]);
@@ -2112,6 +2117,15 @@ mod tests {
             panic!("expected a transcript")
         };
         assert_eq!(t.text, "bugun ob-havo qanday?");
+
+        // Reopened by itself after sleep or a device switch: nobody called, so talk in the room
+        // is dropped even though the last turn was a moment ago.
+        *asr.text.lock().unwrap() = "ertaga kinoga boramizmi".into();
+        assert!(core.voice_resume("wake").unwrap());
+        tap.write(tone.iter().copied().chain(std::iter::repeat_n(0.0, 16_000)));
+        assert_eq!(next().await, ListenEventView::SpeechStarted);
+        assert_eq!(next().await, ListenEventView::Transcribing);
+        assert_eq!(next().await, ListenEventView::Ignored);
         core.voice_listen_stop();
         core.mic_stop();
     }

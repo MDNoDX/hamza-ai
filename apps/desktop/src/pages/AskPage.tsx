@@ -52,7 +52,7 @@ export function chatDisabledReason(state: CoreState, i18n: I18n): string | undef
 export function AskPage() {
   const { state } = useCore();
   const i18n = useI18n();
-  const { ask, dispatch, conversationId, localOnly, setLocalOnly, model, setModel } = useAskSession();
+  const { ask, dispatch, conversationId, localOnly, setLocalOnly, model, setModel, restored } = useAskSession();
   const providers = useProviders(state.kind === "ready");
   const reason = chatDisabledReason(state, i18n);
   const running = isRunning(ask);
@@ -154,7 +154,7 @@ export function AskPage() {
         {reason === undefined && <ReadAloud ask={ask} localOnly={localOnly} />}
         <Composer
           {...(dictated ? { dictated } : {})}
-          {...(reason === undefined
+          {...(reason === undefined && restored
             ? {
                 voice: (
                   <>
@@ -168,7 +168,7 @@ export function AskPage() {
                 ),
               }
             : {})}
-          {...(reason === undefined ? { onSend: send } : {})}
+          {...(reason === undefined && restored ? { onSend: send } : {})}
           {...(reason === undefined ? {} : { disabledReason: reason })}
           {...(running ? { hint: i18n.t("ask.instructHint") } : {})}
         />

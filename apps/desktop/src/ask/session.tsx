@@ -20,15 +20,25 @@ export interface AskSession {
   setLocalOnly: (v: boolean) => void;
   model: ModelRefView | null;
   setModel: (m: ModelRefView | null) => void;
+  /** False until a reopened window has its privacy choice back: nothing may be sent before. */
+  restored: boolean;
 }
 
 /** What a reopened window gets back; the core keeps it in memory only (the window is released when idle). */
-interface SavedSession {
+export interface SavedSession {
   conversationId: string;
   conversation: AskState["conversation"];
   lastModel: AskState["lastModel"];
   localOnly: boolean;
   model: ModelRefView | null;
+}
+
+/** Above this only the choices are kept, not the messages (the core refuses more than 4 MB). */
+const MAX_SAVED_CHARS = 1_000_000;
+
+export function serializeSession(saved: SavedSession): string {
+  const json = JSON.stringify(saved);
+  return json.length <= MAX_SAVED_CHARS ? json : JSON.stringify({ ...saved, conversation: emptyAsk.conversation });
 }
 
 const AskSessionContext = createContext<AskSession | null>(null);
@@ -53,7 +63,10 @@ export function AskSessionProvider({ children }: { children: ReactNode }) {
         setModel(saved.model);
         dispatch({ type: "restore", conversation: saved.conversation, lastModel: saved.lastModel });
       })
-      .catch(() => undefined)
+      // The choice is unknown: take the private one; the owner sees it and can change it.
+      .catch(() => {
+        if (!cancelled) setLocalOnly(true);
+      })
       .finally(() => {
         if (!cancelled) setRestored(true);
       });
@@ -70,10 +83,10 @@ export function AskSessionProvider({ children }: { children: ReactNode }) {
       localOnly,
       model,
     };
-    void ipc.uiSessionSave(JSON.stringify(saved)).catch(() => undefined);
+    void ipc.uiSessionSave(serializeSession(saved)).catch(() => undefined);
   }, [restored, running, ask.conversation, ask.lastModel, localOnly, model]);
   return (
-    <AskSessionContext.Provider value={{ ask, dispatch, conversationId, localOnly, setLocalOnly, model, setModel }}>
+    <AskSessionContext.Provider value={{ ask, dispatch, conversationId, localOnly, setLocalOnly, model, setModel, restored }}>
       {children}
     </AskSessionContext.Provider>
   );

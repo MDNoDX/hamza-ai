@@ -709,6 +709,24 @@ describe("Ask HAMZA with a connected model", () => {
     expect(mocks.chatSend.mock.calls[0]?.[0]).toMatchObject({ conversationId: "conv-kept", localOnly: true });
   });
 
+  it("a reopened window sends nothing before its local-only choice is back, and fails to the private side", async () => {
+    connected();
+    mocks.capabilities.mockResolvedValue(ready);
+    let fail: (e: Error) => void = () => undefined;
+    mocks.uiSessionLoad.mockReturnValue(new Promise((_, reject) => (fail = reject)));
+    mocks.chatSend.mockReturnValue(new Promise(() => undefined));
+    render(<App />);
+    await go("#/ask");
+    const input = await screen.findByLabelText(uz.composer.inputLabel);
+    fireEvent.change(input, { target: { value: "maxfiy savol" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(mocks.chatSend).not.toHaveBeenCalled();
+    expect(mocks.uiSessionSave).not.toHaveBeenCalled();
+    await act(async () => fail(new Error("lost")));
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(mocks.chatSend.mock.calls[0]?.[0]).toMatchObject({ localOnly: true });
+  });
+
   it("text handed over by another page lands in the Ask field once and is not sent", async () => {
     connected();
     mocks.capabilities.mockResolvedValue(ready);

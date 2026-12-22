@@ -141,10 +141,13 @@ pub struct UiState {
 const MAX_SESSION_BYTES: usize = 4 * 1024 * 1024;
 
 impl UiState {
-    /// Keep the conversation; one that is too large is dropped rather than cut.
+    /// Keep the conversation and the local-only choice. The page drops a long conversation itself,
+    /// so an oversized text is a bug: the last good one stays, never "nothing was chosen".
     pub fn save_session(&self, json: String) {
-        if let Ok(mut s) = self.session.lock() {
-            *s = (json.len() <= MAX_SESSION_BYTES).then_some(json);
+        if json.len() <= MAX_SESSION_BYTES
+            && let Ok(mut s) = self.session.lock()
+        {
+            *s = Some(json);
         }
     }
 }
