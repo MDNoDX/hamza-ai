@@ -1,0 +1,60 @@
+# Builds the DMG. A pushed tag "v*" also creates a DRAFT release: nothing is public until the
+# owner publishes it. "Run workflow" only builds the DMG and keeps it as an artifact.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dmg:
+    name: DMG (Apple silicon)
+    runs-on: macos-15
+    permissions:
+      contents: write # draft release
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Build
+        run: pnpm tauri build --bundles app,dmg
+
+      - name: Check the signature and write the checksum
+        run: |
+          codesign --verify --deep --strict target/release/bundle/macos/HAMZA.app
+          cd target/release/bundle/dmg
+          shasum -a 256 ./*.dmg | tee SHA256SUMS.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HAMZA-dmg
+          path: |
+            target/release/bundle/dmg/*.dmg
+            target/release/bundle/dmg/SHA256SUMS.txt
+          if-no-files-found: error
+
+      - name: Draft release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$TAG" --draft --title "HAMZA $TAG" \
+            --notes "Not notarized: see docs/INSTALL.md for the first start." \
+            target/release/bundle/dmg/*.dmg target/release/bundle/dmg/SHA256SUMS.txt

@@ -21,6 +21,9 @@ const mocks = vi.hoisted(() => ({
   systemMetrics: vi.fn(),
   voiceListenStart: vi.fn(),
   voiceListenStop: vi.fn(),
+  uiSessionLoad: vi.fn(),
+  uiSessionSave: vi.fn(),
+  summonCall: { current: (): void => undefined },
 }));
 
 vi.mock("./ipc", () => ({
@@ -40,7 +43,13 @@ vi.mock("./ipc", () => ({
     webSearchStatus: () => Promise.resolve({ keySaved: false, used: 3, limit: 900, month: "2026-12" }),
     remindersList: () => Promise.resolve([]),
     remindersWatch: () => Promise.resolve(null),
-    shellOptions: () => Promise.resolve({ background: true, launchAtLogin: false }),
+    summonWatch: (cb: () => void) => {
+      mocks.summonCall.current = cb;
+      return Promise.resolve(false);
+    },
+    uiSessionLoad: mocks.uiSessionLoad,
+    uiSessionSave: mocks.uiSessionSave,
+    shellOptions: () => Promise.resolve({ background: true, launchAtLogin: false, summon: "alt_space" }),
     shellSetTray: () => Promise.resolve(null),
     usageRecent: () => Promise.resolve([]),
     tasksRecent: () => Promise.resolve([]),
@@ -158,7 +167,9 @@ async function go(hash: string) {
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.micStop.mockResolvedValue(true);
-  mocks.voiceSettings.mockResolvedValue({ asr: null, options: [], tts: null, ttsOptions: [] });
+  mocks.uiSessionLoad.mockResolvedValue(null);
+  mocks.uiSessionSave.mockResolvedValue(null);
+  mocks.voiceSettings.mockResolvedValue({ asr: null, options: [], wake: false, wakeAvailable: false, tts: null, ttsOptions: [] });
   mocks.voiceSpeakStop.mockResolvedValue(true);
   mocks.voiceListenStop.mockResolvedValue(true);
   window.location.hash = "";
@@ -643,6 +654,59 @@ describe("Ask HAMZA with a connected model", () => {
     fireEvent.click(screen.getByRole("button", { name: uz.handsFree.toggle }));
     expect(mocks.voiceListenStop).toHaveBeenCalled();
     expect(screen.queryByText(uz.handsFree.listening)).toBeNull();
+  });
+
+  it("the call key opens Ask from another page, focuses the field and starts listening; the wake phrase is explained", async () => {
+    connected();
+    mocks.capabilities.mockResolvedValue([
+      ...ready,
+      { id: "voice.live", title: "Hands-free voice", description: "", risk: "LOW", network: "optional", status: { status: "available" } },
+    ]);
+    mocks.voiceSettings.mockResolvedValue({ asr: null, options: [], wake: true, wakeAvailable: true, tts: null, ttsOptions: [] });
+    mocks.micStart.mockResolvedValue({ device: "Mic", sampleRate: 48000, channels: 1 });
+    let emit: (e: unknown) => void = () => undefined;
+    mocks.voiceListenStart.mockImplementation((_local: boolean, onEvent: (e: unknown) => void) => {
+      emit = onEvent;
+      return Promise.resolve(null);
+    });
+    render(<App />);
+    await screen.findByText(uz.core.connected);
+    act(() => mocks.summonCall.current());
+    expect(await screen.findByText(uz.handsFree.listeningWake)).toBeTruthy();
+    expect(window.location.hash).toBe("#/ask");
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText(uz.composer.inputLabel)));
+    expect(mocks.voiceListenStart).toHaveBeenCalledTimes(1);
+    // Someone else's talk is dropped without an error; the bare name gets an answer.
+    await act(async () => emit({ event: "transcribing" }));
+    await act(async () => emit({ event: "ignored" }));
+    expect(screen.queryByRole("alert")).toBeNull();
+    await act(async () => emit({ event: "woke" }));
+    expect(screen.getByText(uz.handsFree.woke)).toBeTruthy();
+    expect(mocks.chatSend).not.toHaveBeenCalled();
+    // Called again while listening: a fresh start.
+    await act(async () => mocks.summonCall.current());
+    await waitFor(() => expect(mocks.voiceListenStart).toHaveBeenCalledTimes(2));
+  });
+
+  it("a window opened again shows the conversation the core kept in memory", async () => {
+    connected();
+    mocks.capabilities.mockResolvedValue(ready);
+    mocks.uiSessionLoad.mockResolvedValue(
+      JSON.stringify({
+        conversationId: "conv-kept",
+        conversation: { messages: [{ id: "u1", role: "user", text: "Oldingi savolim", status: "complete" }] },
+        lastModel: null,
+        localOnly: true,
+        model: null,
+      }),
+    );
+    mocks.chatSend.mockReturnValue(new Promise(() => undefined));
+    render(<App />);
+    await go("#/ask");
+    expect(await screen.findByText("Oldingi savolim")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText(uz.composer.inputLabel), { target: { value: "davomi" } });
+    fireEvent.click(screen.getByRole("button", { name: uz.composer.sendAria }));
+    expect(mocks.chatSend.mock.calls[0]?.[0]).toMatchObject({ conversationId: "conv-kept", localOnly: true });
   });
 
   it("text handed over by another page lands in the Ask field once and is not sent", async () => {

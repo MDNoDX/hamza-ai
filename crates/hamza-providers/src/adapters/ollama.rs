@@ -24,11 +24,36 @@ use crate::types::{
 /// Default `keep_alive` for chat requests.
 pub const DEFAULT_KEEP_ALIVE: &str = "5m";
 
-/// Default context window (`options.num_ctx`). Without it Ollama may use 4096 tokens and
-/// silently drop the start of the prompt (the system prompt and the user's request) once a tool
-/// result such as a web page is added. 16K tokens of KV cache for an 8B model is about 2.3 GB,
-/// which fits next to the model on a 16 GB Mac.
+/// Largest context window (`options.num_ctx`) asked for by default. Without `num_ctx` Ollama may
+/// use 4096 tokens and silently drop the start of the prompt (the system prompt and the user's
+/// request) once a tool result such as a web page is added.
 pub const DEFAULT_NUM_CTX: u32 = 16_384;
+
+/// Context for ordinary chats. The KV cache grows with the context (about 1 GB more for an 8B
+/// model at 16K), so the large size is used only when the request needs it. Ollama reloads the
+/// model when `num_ctx` changes, so there are just two sizes.
+pub const SMALL_NUM_CTX: u32 = 8_192;
+
+/// The smallest of the two sizes that holds this request and its answer. Conversation text is
+/// counted as one token per 2 bytes (measured: Uzbek Latin web text is about 2 bytes a token for
+/// qwen3), the English system prompt and tool list as one per 3 bytes. Both over-count a little,
+/// so the prompt is never cut.
+fn context_for(body: &Value, max_output: Option<u32>, max: u32) -> u32 {
+    let bytes = |v: Option<&Value>| {
+        v.map_or(0, |v| {
+            serde_json::to_string(v).map_or(usize::MAX, |s| s.len())
+        })
+    };
+    let tools = bytes(body.get("tools"));
+    let all = bytes(Some(body));
+    let prompt = tools / 3 + all.saturating_sub(tools) / 2;
+    let answer = max_output.unwrap_or(2_048) as usize;
+    if prompt.saturating_add(answer) + 256 <= SMALL_NUM_CTX as usize {
+        SMALL_NUM_CTX.min(max)
+    } else {
+        max
+    }
+}
 
 /// A model currently loaded in memory (`/api/ps`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -211,7 +236,10 @@ fn build_body(req: &ChatRequest, keep_alive: &str, num_ctx: u32) -> Value {
         body["format"] = schema.clone();
     }
     let mut options = serde_json::Map::new();
-    options.insert("num_ctx".into(), json!(num_ctx));
+    options.insert(
+        "num_ctx".into(),
+        json!(context_for(&body, req.max_output_tokens, num_ctx)),
+    );
     if let Some(n) = req.max_output_tokens {
         options.insert("num_predict".into(), json!(n));
     }
@@ -416,6 +444,24 @@ mod tests {
     use crate::types::{Message, ToolSpec};
 
     #[test]
+    fn long_requests_get_the_large_context_and_short_ones_the_small() {
+        let short = ChatRequest::new("qwen3:8b", vec![Message::user("salom")]);
+        assert_eq!(
+            build_body(&short, "5m", DEFAULT_NUM_CTX)["options"]["num_ctx"],
+            SMALL_NUM_CTX
+        );
+        // A web page in the history (15 000 characters of Uzbek text).
+        let page = "Toshkent shahri tarixi. ".repeat(625);
+        let long = ChatRequest::new("qwen3:8b", vec![Message::user(page)]);
+        assert_eq!(
+            build_body(&long, "5m", DEFAULT_NUM_CTX)["options"]["num_ctx"],
+            DEFAULT_NUM_CTX
+        );
+        // A lower maximum is never exceeded.
+        assert_eq!(build_body(&short, "5m", 4_096)["options"]["num_ctx"], 4_096);
+    }
+
+    #[test]
     fn body_has_think_false_keep_alive_tools_and_format() {
         let mut req = ChatRequest::new(
             "qwen3:8b",
@@ -450,7 +496,7 @@ mod tests {
         let b = build_body(&req, "5m", DEFAULT_NUM_CTX);
         assert_eq!(b["think"], false);
         assert_eq!(b["keep_alive"], "5m");
-        assert_eq!(b["options"]["num_ctx"], DEFAULT_NUM_CTX);
+        assert_eq!(b["options"]["num_ctx"], SMALL_NUM_CTX);
         assert_eq!(b["messages"][0]["role"], "system");
         assert_eq!(
             b["messages"][2]["tool_calls"][0]["function"]["arguments"]["tz"],

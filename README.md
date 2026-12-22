@@ -1,10 +1,29 @@
 # HAMZA
 
-Personal AI operating companion for macOS — local-first, multi-model, permission-controlled.
+Shaxsiy, avvalo mahalliy ishlaydigan AI yordamchi — macOS uchun. Oʻzbekcha va inglizcha.
+A personal, local-first AI companion for macOS, in Uzbek and English.
 
-**Status:** Phase 2 (foundation) — app shell, Rust core crates, database, policy/audit
-skeletons, design tokens, CI and project tooling. No AI features yet; the UI shows only real
-core state and "planned / not connected" capability statuses. See `docs/PROJECT_STATUS.md`.
+**Oʻrnatish · Install:** [docs/INSTALL.md](docs/INSTALL.md) — `scripts/install.sh`
+
+| | |
+|---|---|
+| Suhbat · Chat | Local models through Ollama, or your own cloud API key; free models only by default |
+| Ovoz · Voice | **⌥ Space** from any app opens HAMZA and listens; push-to-talk, hands-free, read-aloud |
+| Mac | Live metrics, storage scan and cleanup to the Trash, apps, files |
+| Hujjatlar · Documents | Read PDF, Word, Excel, PowerPoint; create Word and Excel files |
+| Internet | Read and summarize a page with its source; web search with your own Brave key |
+| Studio | GIF and audio with your installed ffmpeg |
+| Eslatmalar · Reminders | One-time and repeating, as macOS notifications |
+
+**Xavfsizlik · Safety:** every action the assistant takes goes through a policy gate and an audit log;
+risky ones ask first. API keys live only in the macOS Keychain. Deleting means moving to the Trash.
+
+**Yengil · Light:** after the window closes, HAMZA stays in the menu bar and frees the window's memory.
+
+**Holat · Status:** in development. What is built, tested and not yet tried on a real Mac is listed
+honestly in [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md).
+
+# Development
 
 ## Layout
 
@@ -18,7 +37,7 @@ core state and "planned / not connected" capability statuses. See `docs/PROJECT_
 | `crates/hamza-tools` | Capability registry (Available / Missing / Planned / Blocked) |
 | `packages/ui` | Design tokens (dark-first, deep blue/violet) + base components |
 | `packages/ipc-types` | Generated TypeScript types for IPC (do not edit `src/generated/`) |
-| `scripts/` | License gate for JS dependencies |
+| `scripts/` | Install, build, local signing, checks, license gate |
 | `.claude/` | Project rules, skills, subagents, hooks for Claude Code |
 
 ## Requirements
@@ -26,6 +45,8 @@ core state and "planned / not connected" capability statuses. See `docs/PROJECT_
 macOS (Apple silicon), Rust stable (1.92+), Node 22/24 LTS, pnpm 12, Xcode command line tools.
 
 ## Commands
+
+`scripts/check.sh all` runs every gate; `scripts/build-app.sh` builds the signed app.
 
 ```bash
 pnpm install
@@ -57,4 +78,4 @@ System Settings → Privacy & Security → "Open Anyway".
 | Performance | `docs/PERFORMANCE_STRATEGY.md` |
 | Roadmap | `docs/PRODUCT_ROADMAP.md` |
 
-Private project — all rights reserved.
+All rights reserved (no open-source license has been chosen yet).

@@ -4,4 +4,4 @@ import type { TranscriptView } from "./TranscriptView";
 /**
  * Streamed while hands-free listening is on.
  */
-export type ListenEventView = { "event": "speech_started" } | { "event": "transcribing" } | { "event": "transcript", "data": TranscriptView } | { "event": "failed", "data": { code: string, } };
+export type ListenEventView = { "event": "speech_started" } | { "event": "transcribing" } | { "event": "transcript", "data": TranscriptView } | { "event": "woke" } | { "event": "ignored" } | { "event": "failed", "data": { code: string, } };

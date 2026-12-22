@@ -14,7 +14,8 @@ Owner check: hands-free on with speakers (no headphones), ask something with a l
 let it play; HAMZA must not send its own words back (if it hears them it says "Oʻz ovozimni
 eshitdim"). Not yet tried on the real Mac.
 PLANNED, in order of value/effort:
-- P9 follow-up window after a reply (with the Phase 6 wake word).
+- P9 follow-up window: done for the wake phrase (12 s after each addressed turn, P-55); not yet
+  counted from the end of a spoken reply.
 Later: P5 voice readback built from tool args, P6 prefetch, P7 speaker verification (fail closed),
 P8 local-only screen answers.
 
@@ -132,6 +133,13 @@ Done: Talk while hands-free is on: the listener ignores audio while Talk records
     document, a summary) and wait for the owner; no unattended tool runs. Or Phase 13
     self-diagnostics. Needs owner input: wake word model download
     (Phase 6), multi-device pairing (Phase 8), image/video generation models (Phase 9).
+
+26. Owner check (P-54/P-55): press ⌥ Space in another app: HAMZA opens on Suhbat and (with a
+    speech-to-text model chosen) listens. With the local `ai-voice` model turn on «Hamza» in
+    Sozlamalar → Ovoz and call it by name. Close the window, wait two minutes, open it again: the
+    conversation is still there.
+27. Owner decisions before publishing the repo: choose a license (none yet), whether the commit
+    history may show your e-mail address, and whether to pay for Apple notarization.
 
 ## Waiting on the owner
 1. Answer open questions: Apple Developer Program membership; commercial intent; HAMZA's own

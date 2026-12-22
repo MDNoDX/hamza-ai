@@ -16,7 +16,10 @@ import { ResearchPage } from "./research/ResearchPage";
 import { RemindersPage } from "./reminders/RemindersPage";
 import { ReminderAlerts } from "./reminders/ReminderAlerts";
 import { AudioPage, GifPage, VideoPage } from "./studio/MediaStudio";
+import { useEffect } from "react";
+import { ipc, isTauri } from "./ipc";
 import { useRoute } from "./router";
+import { requestSummon } from "./voice/summon";
 import { MicProvider } from "./voice/mic";
 import { SpeechProvider } from "./voice/speech";
 import { useTray } from "./shell/useTray";
@@ -54,6 +57,22 @@ function Page({ route }: { route: DestinationId }) {
   }
 }
 
+/** The global "call HAMZA" key: go to Ask and start listening. */
+function Summoner({ navigate }: { navigate: (id: DestinationId) => void }) {
+  useEffect(() => {
+    if (!isTauri()) return;
+    const call = () => {
+      navigate("ask");
+      requestSummon();
+    };
+    void ipc
+      .summonWatch(call)
+      .then((waiting) => waiting && call())
+      .catch(() => undefined);
+  }, [navigate]);
+  return null;
+}
+
 /** Menu bar icon in the UI language (needs the i18n context). */
 function Tray() {
   useTray();
@@ -69,6 +88,7 @@ export function App() {
           <MicProvider>
             <SpeechProvider>
               <Tray />
+              <Summoner navigate={navigate} />
               <ReminderAlerts />
               <AppShell route={route} navigate={navigate}>
                 <Page route={route} />

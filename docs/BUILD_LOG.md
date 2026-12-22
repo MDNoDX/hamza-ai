@@ -506,3 +506,17 @@
   pause, two-click delete, Uzbek error), alerts (dismiss, "notifications off" hint).
   Not tested yet: a real macOS notification from the packaged app (needs the owner's "Allow" on
   the first notification), a reminder created by the model in a live chat.
+
+## 2026-12-22 — Low memory, calling HAMZA, easy installation (P-54, P-55, P-56)
+- Memory: the closed window is released after 60 s idle; login start without a window; two Ollama
+  context sizes. Packaged app on the reference Mac: closed window released after about a minute (core
+  stays, 40 MB), reopened from the Dock/Finder event with a new page; `--background` start with no web
+  process (28 MB); quitting works. Live Ollama check: 8K for ordinary turns (5.1–5.6 GB), 16K for long
+  ones (6.3 GB).
+- Voice: call key ⌥ Space (Settings → Fon rejimi), wake phrase (Settings → Ovoz), first turn after a
+  call needs no name. Tested with fakes and mocks only.
+- Install: `scripts/install.sh` (`--check` run on this Mac; the full install path not run), INSTALL.md,
+  first-steps card, Release workflow, README rewritten.
+- The microphone permission text now says that a cloud speech model receives the audio.
+- NOT tested: pressing ⌥ Space and saying "Hamza" on the real Mac, the restored conversation in the
+  packaged app (mocks only), installing on a clean Mac, qwen3:4b.

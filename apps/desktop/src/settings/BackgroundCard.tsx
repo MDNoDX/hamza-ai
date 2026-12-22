@@ -1,15 +1,22 @@
 import { Card } from "@hamza/ui";
 import { useEffect, useId, useState } from "react";
-import type { ShellView } from "@hamza/ipc-types";
+import type { ShellView, SummonKeyView } from "@hamza/ipc-types";
 import { errorCode } from "../core";
 import { useI18n } from "../i18n";
 import { ipc, isTauri } from "../ipc";
+
+const SUMMON_KEYS: { key: SummonKeyView; keys: string }[] = [
+  { key: "alt_space", keys: "⌥ Space" },
+  { key: "ctrl_alt_space", keys: "⌃ ⌥ Space" },
+  { key: "cmd_shift_space", keys: "⇧ ⌘ Space" },
+];
 
 /** Background mode: menu bar after the window closes, and start at login. */
 export function BackgroundCard() {
   const { t, errorMessage } = useI18n();
   const bgId = useId();
   const loginId = useId();
+  const summonId = useId();
   const [view, setView] = useState<ShellView | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -48,6 +55,21 @@ export function BackgroundCard() {
             {t("shell.login")}
           </label>
           <p className="provider__meta">{t("shell.loginHint")}</p>
+          <label htmlFor={summonId}>{t("shell.summon")}</label>
+          <select
+            id={summonId}
+            className="memory__kind"
+            value={view.summon}
+            onChange={(e) => apply(ipc.shellSetSummon(e.target.value as SummonKeyView))}
+          >
+            {SUMMON_KEYS.map((s) => (
+              <option key={s.key} value={s.key} data-raw>
+                {s.keys}
+              </option>
+            ))}
+            <option value="off">{t("shell.summonOff")}</option>
+          </select>
+          <p className="provider__meta">{t("shell.summonHint")}</p>
         </div>
       )}
       {error && (

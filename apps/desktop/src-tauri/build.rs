@@ -76,6 +76,12 @@ const COMMANDS: &[&str] = &[
     "shell_set_background",
     "shell_set_launch_at_login",
     "shell_set_tray",
+    "shell_set_summon",
+    "summon_watch",
+    "ui_session_save",
+    "ui_session_load",
+    "ui_busy",
+    "voice_set_wake",
     "memory_export",
 ];
 

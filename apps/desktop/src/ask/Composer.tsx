@@ -1,7 +1,8 @@
 import { Button } from "@hamza/ui";
-import { useEffect, useId, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { useI18n } from "../i18n";
 import { SendIcon } from "../components/icons";
+import { onSummon } from "../voice/summon";
 
 export interface ComposerProps {
   /** Missing until a chat capability is wired; the send button stays disabled without it. */
@@ -23,6 +24,9 @@ export function Composer({ onSend, disabledReason, busy = false, hint, dictated,
   useEffect(() => {
     if (dictated && dictated.text) setText((cur) => (cur.trim() ? `${cur.trimEnd()} ${dictated.text}` : dictated.text));
   }, [dictated]);
+  const field = useRef<HTMLTextAreaElement>(null);
+  // After the shell has moved the focus to the new page's title.
+  useEffect(() => onSummon("composer", () => setTimeout(() => field.current?.focus())), []);
   const reasonId = useId();
   const canSend = Boolean(onSend) && !busy && text.trim().length > 0;
 
@@ -46,6 +50,7 @@ export function Composer({ onSend, disabledReason, busy = false, hint, dictated,
         {t("composer.inputLabel")}
       </label>
       <textarea
+        ref={field}
         id={`${reasonId}-input`}
         className="composer__input"
         rows={1}

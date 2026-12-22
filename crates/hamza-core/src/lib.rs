@@ -19,6 +19,7 @@ pub mod search;
 pub mod shell;
 pub mod storage;
 mod voice;
+pub mod wake;
 mod web;
 
 use std::collections::BTreeMap;

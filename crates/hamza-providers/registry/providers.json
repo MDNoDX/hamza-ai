@@ -166,6 +166,34 @@
           "speed_tier": 3,
           "task_classes": ["simple_chat", "fast_system", "local_confidential"],
           "notes": "Capabilities (tools, thinking) and context_length from local /api/tags on this Mac. Uzbek quality not evaluated."
+        },
+        {
+          "id": "qwen3:4b",
+          "display_name": "Qwen3 4B (local)",
+          "input_modalities": ["text"],
+          "output_modalities": ["text"],
+          "tool_calling": true,
+          "structured_output": true,
+          "streaming": true,
+          "reasoning": true,
+          "context_window": 262144,
+          "max_output_tokens": null,
+          "pricing": {
+            "input": 0,
+            "output": 0,
+            "cache_read": 0,
+            "cache_write": 0,
+            "long_prompt": null,
+            "tiered": false,
+            "source_url": "local",
+            "as_of": "2026-12-22",
+            "notes": "On-device inference: no API cost."
+          },
+          "rate_limits": null,
+          "quality_tier": 1,
+          "speed_tier": 3,
+          "task_classes": ["simple_chat", "fast_system", "local_confidential"],
+          "notes": "For Macs with 8 GB of memory (2.5 GB download). Size, tools and context from ollama.com/library/qwen3 (2026-12-22); not run on the reference Mac."
         }
       ]
     },

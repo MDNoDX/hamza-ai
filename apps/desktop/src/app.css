@@ -1647,3 +1647,21 @@ textarea:focus-visible,
   background: var(--hz-color-surface);
   box-shadow: var(--hz-shadow-md);
 }
+
+/* First steps on Home, while no model can answer. */
+.setup__title {
+  margin: var(--hz-space-3) 0 var(--hz-space-1);
+  font-size: var(--hz-text-md);
+}
+.setup p {
+  margin: var(--hz-space-1) 0;
+}
+.setup code {
+  user-select: all;
+}
+.setup__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--hz-space-3);
+  margin-top: var(--hz-space-3);
+}

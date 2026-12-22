@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-shell-set-summon"
+description = "Enables the shell_set_summon command without any pre-configured scope."
+commands.allow = ["shell_set_summon"]
+
+[[permission]]
+identifier = "deny-shell-set-summon"
+description = "Denies the shell_set_summon command without any pre-configured scope."
+commands.deny = ["shell_set_summon"]

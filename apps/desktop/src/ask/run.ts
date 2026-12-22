@@ -93,7 +93,9 @@ export type AskAction =
   /** `chat_send` itself failed (before or instead of a `done` event). */
   | { type: "failed"; runId: string; code: string; message: string }
   | { type: "paused"; paused: boolean }
-  | { type: "reset" };
+  | { type: "reset" }
+  /** The window was opened again: show the conversation the core kept in memory. */
+  | { type: "restore"; conversation: Conversation; lastModel: ModelInfo | null };
 
 export function isRunning(state: AskState): boolean {
   return state.run.runId !== null;
@@ -234,5 +236,10 @@ export function askReducer(state: AskState, action: AskAction): AskState {
       return isRunning(state) ? { ...state, run: { ...state.run, paused: action.paused } } : state;
     case "reset":
       return isRunning(state) ? state : emptyAsk;
+    case "restore":
+      // Something was already typed and sent in this window: keep that.
+      return state.conversation.messages.length > 0 || isRunning(state)
+        ? state
+        : { ...emptyAsk, conversation: action.conversation, lastModel: action.lastModel };
   }
 }

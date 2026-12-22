@@ -29,6 +29,7 @@ import type {
   ProviderTestResult,
   RoutingView,
   ShellView,
+  SummonKeyView,
   StorageAreaView,
   ProcessesView,
   InstalledAppView,
@@ -106,11 +107,29 @@ function toError(error: unknown): Error & { code: string } {
   return Object.assign(new Error(message), { code: "unknown" });
 }
 
+/** Commands that have been running for a while; the core keeps the closed window alive for them. */
+let longCalls = 0;
+const LONG_CALL_MS = 1000;
+function longCall(delta: 1 | -1): void {
+  const before = longCalls > 0;
+  longCalls += delta;
+  const busy = longCalls > 0;
+  if (busy !== before) void invoke("ui_busy", { busy }).catch(() => undefined);
+}
+
 async function call<T>(command: string, args?: Record<string, unknown>): Promise<T> {
+  let long = false;
+  const timer = setTimeout(() => {
+    long = true;
+    longCall(1);
+  }, LONG_CALL_MS);
   try {
     return await invoke<T>(command, args);
   } catch (error) {
     throw toError(error);
+  } finally {
+    clearTimeout(timer);
+    if (long) longCall(-1);
   }
 }
 
@@ -139,6 +158,13 @@ function voiceSpeak(
   const channel = new Channel<SpeechEventView>();
   channel.onmessage = onEvent;
   return call<SpeakView>("voice_speak", { text, localOnly, open, onEvent: channel });
+}
+
+/** "Call HAMZA" from any app (the chosen key); resolves true when a call is already waiting. */
+function summonWatch(onSummon: () => void): Promise<boolean> {
+  const channel = new Channel<null>();
+  channel.onmessage = () => onSummon();
+  return call<boolean>("summon_watch", { onSummon: channel });
 }
 
 /** Receive reminders as they fire (the latest window's channel replaces the previous one). */
@@ -255,6 +281,11 @@ export const ipc = {
     call<ReminderView>("reminder_set_enabled", { id, enabled }),
   reminderDelete: (id: number) => call<null>("reminder_delete", { id }),
   remindersWatch,
+  summonWatch,
+  uiSessionSave: (json: string) => call<null>("ui_session_save", { json }),
+  uiSessionLoad: () => call<string | null>("ui_session_load"),
+  shellSetSummon: (key: SummonKeyView) => call<ShellView>("shell_set_summon", { key }),
+  voiceSetWake: (on: boolean) => call<VoiceSettingsView>("voice_set_wake", { on }),
   memorySetOptions: (enabled: boolean, cloud: boolean) =>
     call<MemoryOverviewView>("memory_set_options", { enabled, cloud }),
   /** Writes a new JSON file to ~/Downloads; returns its path. */

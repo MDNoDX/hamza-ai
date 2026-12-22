@@ -11,7 +11,7 @@ use hamza_core::ipc::{
     MediaInfoView, MediaResultView, MemoryOverviewView, MemorySaveRequest, MemoryView,
     MicEventView, MicInfoView, PermissionsView, PrivacyPaneView, ProcessesView, ProviderTestResult,
     ProviderView, ReminderCreateRequest, ReminderFiredView, ReminderView, RoutingView, ShellView,
-    SpeakView, SpeechEventView, StorageAreaView, TaskView, TranscribeProgressView,
+    SpeakView, SpeechEventView, StorageAreaView, SummonKeyView, TaskView, TranscribeProgressView,
     TranscriptFilesView, TranscriptView, TrayLabels, UsageRowView, VoiceChoiceView,
     VoiceSettingsView,
 };
@@ -203,6 +203,48 @@ fn reminders_watch(core: State<'_, AppCore>, on_fire: Channel<ReminderFiredView>
     core.reminders_set_sink(Arc::new(move |event| {
         let _ = on_fire.send(event);
     }));
+}
+
+/// The key that calls HAMZA from any app; refused when another app already uses it.
+#[tauri::command]
+fn shell_set_summon(
+    app: tauri::AppHandle,
+    core: State<'_, AppCore>,
+    key: SummonKeyView,
+) -> IpcResult<ShellView> {
+    shell::set_summon_key(&app, key).map_err(|e| IpcError {
+        code: "shortcut_taken".into(),
+        message: e,
+    })?;
+    ipc(core.shell_set_summon(key))
+}
+
+/// Keep the Ask conversation in memory (never on disk) for a window that is opened again.
+#[tauri::command]
+fn ui_session_save(ui: State<'_, shell::UiState>, json: String) {
+    ui.save_session(json);
+}
+
+#[tauri::command]
+fn ui_session_load(ui: State<'_, shell::UiState>) -> Option<String> {
+    ui.session.lock().ok().and_then(|s| s.clone())
+}
+
+/// The page waits for a long operation: its window must not be released.
+#[tauri::command]
+fn ui_busy(ui: State<'_, shell::UiState>, busy: bool) {
+    ui.busy.store(busy, std::sync::atomic::Ordering::SeqCst);
+}
+
+/// The UI's channel for "call HAMZA"; returns whether a call is already waiting.
+#[tauri::command]
+fn summon_watch(summon: State<'_, shell::Summon>, on_summon: Channel<()>) -> bool {
+    summon.watch(on_summon)
+}
+
+#[tauri::command]
+fn voice_set_wake(core: State<'_, AppCore>, on: bool) -> IpcResult<VoiceSettingsView> {
+    ipc(core.voice_set_wake(on))
 }
 
 #[tauri::command]
@@ -763,6 +805,8 @@ fn tasks_recent(core: State<'_, AppCore>, limit: u32) -> IpcResult<Vec<TaskView>
 pub fn run() -> tauri::Result<()> {
     tauri::Builder::default()
         .manage(shell::Tray::default())
+        .manage(shell::Summon::default())
+        .manage(shell::UiState::default())
         .setup(|app| {
             let paths = app.path();
             let core = AppCore::open(&paths.app_data_dir()?, &paths.home_dir()?)?;
@@ -770,10 +814,33 @@ pub fn run() -> tauri::Result<()> {
             core.watch_power();
             // Fires due reminders (macOS notification + the window, if open).
             core.watch_reminders();
+            let labels = core.shell_tray_labels();
+            let summon_key = core.shell_options().map(|o| o.summon).ok();
             app.manage(core);
-            // Started by the login item: stay in the menu bar until opened.
+            // The key that calls HAMZA from any app (registered from Rust only).
+            app.handle()
+                .plugin(tauri_plugin_global_shortcut::Builder::new().build())?;
+            if let Some(key) = summon_key
+                && let Err(e) = shell::set_summon_key(app.handle(), key)
+            {
+                eprintln!("hamza: call key not registered: {e}");
+            }
+            // The menu bar icon in the language the UI last used (built later by the UI on the
+            // very first start).
+            if let Some(labels) = labels
+                && let Err(e) = shell::set_tray(app.handle(), &labels)
+            {
+                eprintln!("hamza: menu bar icon not created: {e}");
+            }
+            // Started by the login item: stay in the menu bar, with no window in memory.
             if std::env::args().any(|a| a == hamza_core::shell::BACKGROUND_ARG) {
-                shell::hide_main(app.handle());
+                if shell::has_tray(app.handle()) {
+                    shell::release_main(app.handle());
+                } else {
+                    // The very first start: the hidden page still has to send the labels.
+                    shell::hide_main(app.handle());
+                    shell::release_when_idle(app.handle());
+                }
             }
             Ok(())
         })
@@ -788,15 +855,11 @@ pub fn run() -> tauri::Result<()> {
                     .shell_options()
                     .map(|o| o.background)
                     .unwrap_or(false);
-                let has_tray = app
-                    .state::<shell::Tray>()
-                    .0
-                    .lock()
-                    .map(|t| t.is_some())
-                    .unwrap_or(false);
-                if background && has_tray {
+                if background && shell::has_tray(app) {
+                    // Hidden now; its memory is released once nothing needs it.
                     api.prevent_close();
                     shell::hide_main(app);
+                    shell::release_when_idle(app);
                 } else {
                     shell::stop_voice(&app.state::<AppCore>());
                 }
@@ -878,17 +941,36 @@ pub fn run() -> tauri::Result<()> {
             shell_set_background,
             shell_set_launch_at_login,
             shell_set_tray,
+            shell_set_summon,
+            summon_watch,
+            ui_session_save,
+            ui_session_load,
+            ui_busy,
+            voice_set_wake,
             memory_export
         ])
         .build(tauri::generate_context!())?
-        .run(|app, event| {
-            // Dock icon clicked while the window is hidden.
+        .run(|app, event| match event {
+            // The hidden window was released in background mode: stay in the menu bar.
+            // `app.exit` (menu → Quit) carries a code and is never stopped.
+            tauri::RunEvent::ExitRequested {
+                code: None, api, ..
+            } => {
+                let background = app
+                    .state::<AppCore>()
+                    .shell_options()
+                    .map(|o| o.background)
+                    .unwrap_or(false);
+                if background && shell::has_tray(app) {
+                    api.prevent_exit();
+                }
+            }
+            // Dock icon clicked while the window is hidden or closed.
             #[cfg(target_os = "macos")]
-            if let tauri::RunEvent::Reopen { .. } = event {
+            tauri::RunEvent::Reopen { .. } => {
                 shell::show_main(app);
             }
-            #[cfg(not(target_os = "macos"))]
-            let _ = (app, event);
+            _ => {}
         });
     Ok(())
 }

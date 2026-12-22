@@ -4,11 +4,14 @@
 
 use std::path::{Path, PathBuf};
 
-use crate::ipc::ShellView;
+use crate::ipc::{ShellView, SummonKeyView, TrayLabels};
 use crate::{AppCore, CoreError};
 
 /// Settings key: keep running in the menu bar when the window closes (default on).
 const BACKGROUND_KEY: &str = "shell.background";
+/// Last menu labels the UI sent, so the menu bar icon can be built before any window exists.
+const TRAY_LABELS_KEY: &str = "shell.tray_labels";
+const SUMMON_KEY: &str = "shell.summon";
 /// launchd label (and plist file name) of the login item.
 pub const LOGIN_LABEL: &str = "ai.hamza.desktop.login";
 /// Command-line flag: start hidden in the menu bar (used by the login item).
@@ -95,10 +98,36 @@ impl AppCore {
 
     pub fn shell_options(&self) -> Result<ShellView, CoreError> {
         let background = self.db()?.get_setting(BACKGROUND_KEY)?.as_deref() != Some("false");
+        let summon = self
+            .db()?
+            .get_setting(SUMMON_KEY)?
+            .and_then(|s| SummonKeyView::parse(&s))
+            .unwrap_or(SummonKeyView::AltSpace);
         Ok(ShellView {
             background,
             launch_at_login: login_plist(&self.home).is_file(),
+            summon,
         })
+    }
+
+    /// Remember the menu labels (current UI language) for the next start without a window.
+    pub fn shell_save_tray_labels(&self, labels: &TrayLabels) -> Result<(), CoreError> {
+        let json = serde_json::to_string(labels)
+            .map_err(|e| CoreError::coded("internal", e.to_string()))?;
+        self.db()?.set_setting(TRAY_LABELS_KEY, &json)?;
+        Ok(())
+    }
+
+    pub fn shell_tray_labels(&self) -> Option<TrayLabels> {
+        let json = self.db().ok()?.get_setting(TRAY_LABELS_KEY).ok()??;
+        serde_json::from_str(&json).ok()
+    }
+
+    /// Save the key that calls HAMZA from any app (the app registers it first).
+    pub fn shell_set_summon(&self, key: SummonKeyView) -> Result<ShellView, CoreError> {
+        self.db()?.set_setting(SUMMON_KEY, key.as_str())?;
+        self.audit_settings_change("shell.summon", "app", key.as_str());
+        self.shell_options()
     }
 
     pub fn shell_set_background(&self, on: bool) -> Result<ShellView, CoreError> {
@@ -171,7 +200,20 @@ mod tests {
         .unwrap();
         let v = core.shell_options().unwrap();
         assert!(v.background && !v.launch_at_login);
+        assert_eq!(core.shell_tray_labels(), None);
+        let labels = TrayLabels {
+            open: "HAMZAni ochish".into(),
+            stop_voice: "Ovozni toʻxtatish".into(),
+            quit: "Chiqish".into(),
+        };
+        core.shell_save_tray_labels(&labels).unwrap();
+        assert_eq!(core.shell_tray_labels(), Some(labels));
         assert!(!core.shell_set_background(false).unwrap().background);
+        assert_eq!(v.summon, SummonKeyView::AltSpace);
+        assert_eq!(
+            core.shell_set_summon(SummonKeyView::Off).unwrap().summon,
+            SummonKeyView::Off
+        );
 
         let dev = Path::new(
             "/Users/x/hamza-ai/target/release/bundle/macos/HAMZA.app/Contents/MacOS/hamza-desktop",

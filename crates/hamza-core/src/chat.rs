@@ -59,6 +59,12 @@ pub(crate) struct ChatState {
     benched: Mutex<HashMap<String, (std::time::Instant, String)>>,
 }
 
+impl ChatState {
+    pub(crate) fn has_runs(&self) -> bool {
+        self.runs.lock().map(|r| !r.is_empty()).unwrap_or(true)
+    }
+}
+
 /// A routing decision for one chat run.
 struct Routed {
     plan: RoutePlan,

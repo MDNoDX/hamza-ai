@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   shellOptions: vi.fn(),
   shellSetBackground: vi.fn(),
   shellSetLaunchAtLogin: vi.fn(),
+  shellSetSummon: vi.fn(),
 }));
 vi.mock("../ipc", () => ({ isTauri: () => true, ipc: mocks }));
 
@@ -15,8 +16,8 @@ afterEach(cleanup);
 
 describe("BackgroundCard", () => {
   it("shows the core's state and explains a refused login item", async () => {
-    mocks.shellOptions.mockResolvedValue({ background: true, launchAtLogin: false });
-    mocks.shellSetBackground.mockResolvedValue({ background: false, launchAtLogin: false });
+    mocks.shellOptions.mockResolvedValue({ background: true, launchAtLogin: false, summon: "alt_space" });
+    mocks.shellSetBackground.mockResolvedValue({ background: false, launchAtLogin: false, summon: "alt_space" });
     mocks.shellSetLaunchAtLogin.mockRejectedValue({ code: "not_bundled", message: "dev build" });
     render(
       <I18nProvider>
@@ -32,5 +33,23 @@ describe("BackgroundCard", () => {
     expect(mocks.shellSetLaunchAtLogin).toHaveBeenCalledWith(true);
     expect(await screen.findByRole("alert")).toBeTruthy();
     expect(screen.getByRole("alert").textContent).toBe(uz.errors.not_bundled);
+  });
+
+  it("changes the call key and says when another app uses it", async () => {
+    mocks.shellOptions.mockResolvedValue({ background: true, launchAtLogin: false, summon: "alt_space" });
+    mocks.shellSetSummon.mockRejectedValueOnce({ code: "shortcut_taken", message: "in use" });
+    mocks.shellSetSummon.mockResolvedValueOnce({ background: true, launchAtLogin: false, summon: "off" });
+    render(
+      <I18nProvider>
+        <BackgroundCard />
+      </I18nProvider>,
+    );
+    const select = (await screen.findByLabelText(uz.shell.summon)) as HTMLSelectElement;
+    fireEvent.change(select, { target: { value: "ctrl_alt_space" } });
+    expect((await screen.findByRole("alert")).textContent).toBe(uz.errors.shortcut_taken);
+    expect(select.value).toBe("alt_space");
+    fireEvent.change(select, { target: { value: "off" } });
+    await waitFor(() => expect(select.value).toBe("off"));
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });

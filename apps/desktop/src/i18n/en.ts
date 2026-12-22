@@ -295,6 +295,8 @@ export const en: Messages = {
     app_open_failed: "The app did not open: it is not in the installed list, or macOS could not open it.",
     app_protected: "HAMZA does not quit this app (Finder, Dock or HAMZA itself).",
     app_quit_failed: "The app was not asked to quit: it already closed or the process changed.",
+    shortcut_taken: "Another app already uses this key combination. Pick another one.",
+    wake_needs_local_asr: "To call HAMZA by name, pick a speech-to-text model that runs on this Mac.",
     not_bundled: "This works only for the installed HAMZA.app (in Applications), not for a development build.",
     provider_billing: "This provider account has no credit or needs a paid plan. HAMZA moves to another provider.",
     rate_limited: "The provider is temporarily limiting requests. Wait a moment and try again.",
@@ -342,6 +344,19 @@ export const en: Messages = {
   },
 
   home: {
+    setup: {
+      title: "Get started: connect a model to HAMZA",
+      lead: "No model can answer yet. Pick one of two ways — both start free.",
+      localTitle: "1. On this Mac (private, works offline)",
+      localInstall: "Install Ollama from ollama.com/download and open it.",
+      localModel: "Download a model in Terminal (for 16 GB of memory):",
+      localSmall: "A lighter model for a Mac with 8 GB:",
+      localRunning: "Ollama is running — only the model is missing.",
+      cloudTitle: "2. A cloud model (uses no Mac memory)",
+      cloudBody: "Add a key of a provider with a free tier in Settings → Providers. The key is stored only in the macOS Keychain.",
+      openSettings: "Open Settings",
+      recheck: "Check again",
+    },
     hero: {
       facts: "This build",
       build: "Build",
@@ -778,6 +793,9 @@ export const en: Messages = {
     backgroundHint: "When off, closing the window stops voice and the microphone. To quit completely: menu bar icon → “Quit completely”.",
     login: "Start HAMZA when the Mac starts",
     loginHint: "Adds a login item for your user only (~/Library/LaunchAgents). HAMZA opens in the menu bar, without a window.",
+    summon: "Key that calls HAMZA from any app",
+    summonOff: "Off",
+    summonHint: "Opens HAMZA and, if speech to text is set up, starts listening at once.",
     tray: {
       open: "Open HAMZA",
       stopVoice: "Stop voice and microphone",
@@ -876,6 +894,9 @@ export const en: Messages = {
     cloudNote: "Cloud: the recording is sent to this provider's servers.",
     trains: "On the free tier the provider uses data to improve its products — don't say anything confidential.",
     noKey: "No API key for this provider yet (Providers section).",
+    wake: "In hands-free mode, answer only when called “Hamza”",
+    wakeHint: "Speech that does not start with “Hamza” is dropped and not saved. For 12 seconds after a call the name is not needed. The speech model stays in memory while listening.",
+    wakeNeedsLocal: "This needs a speech-to-text model that runs on this Mac: otherwise speech not meant for HAMZA would go to the cloud too.",
     noOptions: "No model that accepts audio is listed.",
     ttsLabel: "Read aloud (text to speech)",
     ttsCloudNote: "Cloud: the reply text is sent to this provider's servers.",
@@ -956,6 +977,8 @@ export const en: Messages = {
     listening: "Listening — go ahead",
     hearing: "Hearing you…",
     transcribing: "Turning speech into text…",
+    listeningWake: "Listening — say “Hamza” to call",
+    woke: "Yes? I am listening — go ahead",
     paused: "HAMZA does not listen while it speaks",
   },
   readAloud: {

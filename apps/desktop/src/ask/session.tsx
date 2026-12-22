@@ -1,6 +1,7 @@
-import { createContext, useContext, useReducer, useRef, useState, type Dispatch, type MutableRefObject, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useReducer, useRef, useState, type Dispatch, type MutableRefObject, type ReactNode } from "react";
 import type { ModelRefView } from "@hamza/ipc-types";
-import { askReducer, emptyAsk, type AskAction, type AskState } from "./run";
+import { ipc, isTauri } from "../ipc";
+import { askReducer, emptyAsk, isRunning, type AskAction, type AskState } from "./run";
 
 export function newId(prefix: string): string {
   const raw =
@@ -21,6 +22,15 @@ export interface AskSession {
   setModel: (m: ModelRefView | null) => void;
 }
 
+/** What a reopened window gets back; the core keeps it in memory only (the window is released when idle). */
+interface SavedSession {
+  conversationId: string;
+  conversation: AskState["conversation"];
+  lastModel: AskState["lastModel"];
+  localOnly: boolean;
+  model: ModelRefView | null;
+}
+
 const AskSessionContext = createContext<AskSession | null>(null);
 
 export function AskSessionProvider({ children }: { children: ReactNode }) {
@@ -28,6 +38,40 @@ export function AskSessionProvider({ children }: { children: ReactNode }) {
   const conversationId = useRef(newId("conv"));
   const [localOnly, setLocalOnly] = useState(false);
   const [model, setModel] = useState<ModelRefView | null>(null);
+  const [restored, setRestored] = useState(!isTauri());
+  const running = isRunning(ask);
+  useEffect(() => {
+    if (!isTauri()) return;
+    let cancelled = false;
+    void ipc
+      .uiSessionLoad()
+      .then((json) => {
+        if (cancelled || !json) return;
+        const saved = JSON.parse(json) as SavedSession;
+        conversationId.current = saved.conversationId;
+        setLocalOnly(saved.localOnly);
+        setModel(saved.model);
+        dispatch({ type: "restore", conversation: saved.conversation, lastModel: saved.lastModel });
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (!cancelled) setRestored(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  useEffect(() => {
+    if (!isTauri() || !restored || running) return;
+    const saved: SavedSession = {
+      conversationId: conversationId.current,
+      conversation: ask.conversation,
+      lastModel: ask.lastModel,
+      localOnly,
+      model,
+    };
+    void ipc.uiSessionSave(JSON.stringify(saved)).catch(() => undefined);
+  }, [restored, running, ask.conversation, ask.lastModel, localOnly, model]);
   return (
     <AskSessionContext.Provider value={{ ask, dispatch, conversationId, localOnly, setLocalOnly, model, setModel }}>
       {children}

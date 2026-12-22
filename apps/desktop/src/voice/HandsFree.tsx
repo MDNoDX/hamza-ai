@@ -5,12 +5,14 @@ import { useI18n } from "../i18n";
 import { ipc, type ListenEventView } from "../ipc";
 import { useMic } from "./mic";
 import { useSpeech } from "./speech";
+import { onSummon } from "./summon";
 import { voiceTrace } from "./trace";
 
 type Phase =
   | { kind: "off" }
   | { kind: "starting" }
   | { kind: "listening" }
+  | { kind: "woke" }
   | { kind: "hearing" }
   | { kind: "transcribing" };
 
@@ -26,6 +28,7 @@ export function HandsFree({ localOnly, onSend }: { localOnly: boolean; onSend: (
   const [phase, setPhase] = useState<Phase>({ kind: "off" });
   const [error, setError] = useState<string | null>(null);
   const generation = useRef(0);
+  const [wake, setWake] = useState(false);
   const send = useRef(onSend);
   send.current = onSend;
 
@@ -52,6 +55,15 @@ export function HandsFree({ localOnly, onSend }: { localOnly: boolean; onSend: (
         send.current(text);
         return;
       }
+      case "woke":
+        voiceTrace.transcribed(null);
+        setError(null);
+        setPhase({ kind: "woke" });
+        return;
+      case "ignored":
+        voiceTrace.transcribed(null);
+        setPhase({ kind: "listening" });
+        return;
       case "failed":
         voiceTrace.transcribed(null);
         setError(e.data.code);
@@ -75,7 +87,11 @@ export function HandsFree({ localOnly, onSend }: { localOnly: boolean; onSend: (
     }
     try {
       await ipc.voiceListenStart(localOnly, (e) => onEvent(gen, e));
-      if (gen === generation.current) setPhase({ kind: "listening" });
+      const settings = await ipc.voiceSettings().catch(() => null);
+      if (gen !== generation.current) return;
+      setWake(settings?.wake ?? false);
+      // A turn may already have started while the settings were read.
+      setPhase((p) => (p.kind === "starting" ? { kind: "listening" } : p));
     } catch (e) {
       if (gen !== generation.current) return;
       setError(errorCode(e));
@@ -83,8 +99,22 @@ export function HandsFree({ localOnly, onSend }: { localOnly: boolean; onSend: (
     }
   }, [mic, localOnly, onEvent]);
 
+  // The "call HAMZA" key: start listening, or start over (being called needs no wake word).
+  const startRef = useRef(start);
+  startRef.current = start;
+  const kind = useRef(phase.kind);
+  kind.current = phase.kind;
+  useEffect(
+    () =>
+      onSummon("handsFree", () => {
+        if (kind.current === "off" || kind.current === "listening" || kind.current === "woke") void startRef.current();
+      }),
+    [],
+  );
+
   // The privacy switch changed while listening: restart under the new rule.
   const on = phase.kind !== "off";
+
   const previousLocal = useRef(localOnly);
   useEffect(() => {
     if (previousLocal.current === localOnly) return;
@@ -115,7 +145,9 @@ export function HandsFree({ localOnly, onSend }: { localOnly: boolean; onSend: (
       ? null
       : speaking
         ? t("handsFree.paused")
-        : t(`handsFree.${phase.kind}`);
+        : wake && phase.kind === "listening"
+          ? t("handsFree.listeningWake")
+          : t(`handsFree.${phase.kind}`);
 
   return (
     <span className="talk">

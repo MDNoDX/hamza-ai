@@ -2,6 +2,7 @@ import { Button, Card, EmptyState, Skeleton, StatusBadge } from "@hamza/ui";
 import { formatClock, formatLongDate, greetingPeriod, timeZoneLabel, useNow } from "../clock";
 import { pickCapabilities, useCore, type CoreState } from "../core";
 import { AuditList } from "../components/AuditList";
+import { SetupCard } from "../components/SetupCard";
 import { CoreNotice } from "../components/CoreNotice";
 import { ArrowRightIcon, PulseIcon, ShieldIcon } from "../components/icons";
 import { useAskSession } from "../ask/session";
@@ -20,6 +21,7 @@ export function HomePage() {
   return (
     <div className="home">
       <Hero state={state} />
+      {state.kind === "ready" && <SetupCard />}
       <div className="home__grid">
         <CapabilitiesCard state={state} />
         <MacMetricsCard state={state} />

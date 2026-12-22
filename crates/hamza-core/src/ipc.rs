@@ -363,10 +363,58 @@ pub struct ShellView {
     pub background: bool,
     /// A login item (LaunchAgent) starts HAMZA hidden at login.
     pub launch_at_login: bool,
+    /// Key combination that calls HAMZA from any app (opens it and starts listening).
+    pub summon: SummonKeyView,
+}
+
+/// Choices for the key that calls HAMZA from any app.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum SummonKeyView {
+    Off,
+    /// ⌥ Space
+    AltSpace,
+    /// ⌃ ⌥ Space
+    CtrlAltSpace,
+    /// ⌘ ⇧ Space
+    CmdShiftSpace,
+}
+
+impl SummonKeyView {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Off => "off",
+            Self::AltSpace => "alt_space",
+            Self::CtrlAltSpace => "ctrl_alt_space",
+            Self::CmdShiftSpace => "cmd_shift_space",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Self> {
+        [
+            Self::Off,
+            Self::AltSpace,
+            Self::CtrlAltSpace,
+            Self::CmdShiftSpace,
+        ]
+        .into_iter()
+        .find(|k| k.as_str() == s)
+    }
+
+    /// The accelerator for the global shortcut plugin (`None` = off).
+    pub fn accelerator(self) -> Option<&'static str> {
+        match self {
+            Self::Off => None,
+            Self::AltSpace => Some("Alt+Space"),
+            Self::CtrlAltSpace => Some("Control+Alt+Space"),
+            Self::CmdShiftSpace => Some("Super+Shift+Space"),
+        }
+    }
 }
 
 /// Menu bar menu labels, sent by the UI in the current language.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct TrayLabels {
@@ -547,6 +595,10 @@ pub struct VoiceSettingsView {
     pub tts: Option<VoiceChoiceView>,
     /// Models that produce audio (text-to-speech).
     pub tts_options: Vec<VoiceModelView>,
+    /// Hands-free sends only what starts with "Hamza" (and the follow-ups right after it).
+    pub wake: bool,
+    /// The wake phrase can be turned on: the chosen speech-to-text runs on this Mac.
+    pub wake_available: bool,
 }
 
 /// A reply being read aloud (`voice_speak`); playback events follow on the channel.
@@ -576,6 +628,10 @@ pub enum ListenEventView {
     /// The turn ended; its text is being made.
     Transcribing,
     Transcript(TranscriptView),
+    /// Wake-phrase mode: HAMZA was called by name and waits for the request.
+    Woke,
+    /// Wake-phrase mode: this turn was not meant for HAMZA and was dropped.
+    Ignored,
     /// This turn could not be turned into text; listening continues.
     Failed {
         code: String,

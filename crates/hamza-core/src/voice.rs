@@ -21,9 +21,12 @@ use crate::ipc::{
     TranscriptView, VoiceChoiceView, VoiceModelView, VoiceSettingsView,
 };
 use crate::ledger::{self, LedgerEntry};
+use crate::wake::WakeOutcome;
 use crate::{AppCore, CoreError};
 
 const ASR_SETTING: &str = "voice.asr";
+/// Hands-free wake phrase ("Hamza ...") on/off.
+const WAKE_SETTING: &str = "voice.wake";
 const ASR_CAPABILITY: &str = "voice.asr";
 /// Shorter clips are a slip of the finger, not speech; nothing is sent.
 const MIN_SPEECH_MS: u64 = 250;
@@ -683,12 +686,41 @@ impl AppCore {
     pub fn voice_settings(&self) -> Result<VoiceSettingsView, CoreError> {
         let options = self.voice_models(|m| m.input_modalities.contains(&Modality::Audio));
         let tts_options = self.voice_models(|m| m.output_modalities.contains(&Modality::Audio));
+        let asr = self.voice_choice(ASR_SETTING, &options)?;
+        let wake_available = asr.as_ref().is_some_and(|c| {
+            options
+                .iter()
+                .any(|o| o.provider == c.provider && o.model == c.model && !o.cloud)
+        });
+        let wake_on = self.db()?.get_setting(WAKE_SETTING)?.as_deref() == Some("true");
         Ok(VoiceSettingsView {
-            asr: self.voice_choice(ASR_SETTING, &options)?,
+            asr,
             tts: self.voice_choice(TTS_SETTING, &tts_options)?,
             options,
             tts_options,
+            wake: wake_on && wake_available,
+            wake_available,
         })
+    }
+
+    /// Turn the hands-free wake phrase on or off. Only with speech-to-text on this Mac: every
+    /// turn is transcribed to look for the name, and none of it may leave the Mac.
+    pub fn voice_set_wake(&self, on: bool) -> Result<VoiceSettingsView, CoreError> {
+        if on && !self.voice_settings()?.wake_available {
+            return Err(CoreError::coded(
+                "wake_needs_local_asr",
+                "the wake phrase needs speech-to-text that runs on this Mac",
+            ));
+        }
+        self.db()?
+            .set_setting(WAKE_SETTING, if on { "true" } else { "false" })?;
+        let outcome = if on {
+            "hands-free answers only when called by name"
+        } else {
+            "hands-free answers every turn"
+        };
+        self.audit_settings_change(ASR_CAPABILITY, "voice:wake", outcome);
+        self.voice_settings()
     }
 
     /// Pick the text-to-speech model (`None` = off). Only audio-output registry models.
@@ -959,6 +991,14 @@ impl AppCore {
                 .is_ok_and(|spoken| is_echo(heard, &spoken))
     }
 
+    /// Something the owner started is still going on (a run, the microphone, reading aloud), so
+    /// the window that shows it must stay in memory.
+    pub fn background_busy(&self) -> bool {
+        self.mic_active()
+            || self.voice.playing.lock().is_ok_and(|p| p.is_some())
+            || self.chat.has_runs()
+    }
+
     pub fn voice_speak_stop(&self) -> bool {
         self.voice.speak_gen.fetch_add(1, Ordering::SeqCst);
         if let Some(q) = self.voice.queue.lock().ok().and_then(|mut q| q.take()) {
@@ -1038,6 +1078,9 @@ impl AppCore {
             .clone()
             .ok_or_else(|| CoreError::coded("asr_off", "speech-to-text is not set up"))?;
         self.voice_model_ready(&choice, &settings.options, local_only, "asr_off")?;
+        let mut wake = settings
+            .wake
+            .then(|| crate::wake::WakeGate::called(Instant::now()));
         self.voice_listen_stop();
         let (tap, rate) = {
             let mic = self.voice_mic()?;
@@ -1097,7 +1140,15 @@ impl AppCore {
                             code: "echo_ignored".into(),
                         })
                     }
-                    Ok(t) => sink(ListenEventView::Transcript(t)),
+                    Ok(mut t) => match wake.as_mut().map(|g| g.judge(&t.text, Instant::now())) {
+                        None => sink(ListenEventView::Transcript(t)),
+                        Some(WakeOutcome::Send(text)) => {
+                            t.text = text;
+                            sink(ListenEventView::Transcript(t))
+                        }
+                        Some(WakeOutcome::Woke) => sink(ListenEventView::Woke),
+                        Some(WakeOutcome::Ignore) => sink(ListenEventView::Ignored),
+                    },
                     Err(e) => sink(ListenEventView::Failed {
                         code: e.code().into(),
                     }),
@@ -2012,6 +2063,57 @@ mod tests {
             model: FLASH.into(),
         }))
         .unwrap();
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn the_wake_phrase_needs_local_speech_to_text_and_strips_the_name() {
+        let (_dir, core) = open_core();
+        let asr = with_clip(&core, speech(1.0));
+        // Cloud speech-to-text: every turn would leave the Mac, so it is refused.
+        choose_flash(&core);
+        assert!(!core.voice_settings().unwrap().wake_available);
+        assert_eq!(
+            core.voice_set_wake(true).unwrap_err().code(),
+            "wake_needs_local_asr"
+        );
+        // The local Uzbek model (the fake stands in for the ~/ai-voice server).
+        core.providers
+            .install_test_provider("ai-voice", asr.clone(), &["buzzasr-uzbek"]);
+        core.voice_set_asr(Some(VoiceChoiceView {
+            provider: "ai-voice".into(),
+            model: "buzzasr-uzbek".into(),
+        }))
+        .unwrap();
+        let s = core.voice_set_wake(true).unwrap();
+        assert!(s.wake && s.wake_available);
+
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+        let listen: ListenSink = Arc::new(move |e| {
+            let _ = tx.send(e);
+        });
+        let tap = Arc::new(hamza_voice::Tap::new(16_000));
+        core.set_mic_source(Arc::new(TapMic(tap.clone())));
+        let (sink, _) = collect();
+        core.mic_start(sink).unwrap();
+        core.set_speech_detector(Arc::new(|| Ok(Box::new(Loud) as Box<dyn SpeechDetector>)));
+        core.voice_listen_start(true, listen).unwrap();
+        let tone: Vec<f32> = (0..16_000).map(|i| 0.3 * (i as f32 * 0.07).sin()).collect();
+        tap.write(tone.iter().copied().chain(std::iter::repeat_n(0.0, 16_000)));
+        let mut next = async || {
+            tokio::time::timeout(Duration::from_secs(5), rx.recv())
+                .await
+                .unwrap()
+                .unwrap()
+        };
+        assert_eq!(next().await, ListenEventView::SpeechStarted);
+        assert_eq!(next().await, ListenEventView::Transcribing);
+        // The fake hears "Salom Hamza, bugun ob-havo qanday?": the greeting and name go.
+        let ListenEventView::Transcript(t) = next().await else {
+            panic!("expected a transcript")
+        };
+        assert_eq!(t.text, "bugun ob-havo qanday?");
+        core.voice_listen_stop();
+        core.mic_stop();
     }
 
     #[test]

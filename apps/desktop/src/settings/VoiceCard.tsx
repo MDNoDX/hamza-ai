@@ -13,6 +13,7 @@ const keyOf = (o: { provider: string; model: string }) => `${o.provider}/${o.mod
 /** Speech-to-text and read-aloud model choices. Both off by default; cloud options say what leaves the Mac. */
 export function VoiceCard() {
   const { t, errorMessage } = useI18n();
+  const wakeId = useId();
   const [load, setLoad] = useState<Load>({ kind: "loading" });
   const [error, setError] = useState<string | null>(null);
 
@@ -55,6 +56,19 @@ export function VoiceCard() {
             selected={load.v.asr}
             onChoose={(c) => save(ipc.voiceSetAsr(c))}
           />
+          <div className="memory__options">
+            <label htmlFor={wakeId} className="providers__toggle">
+              <input
+                id={wakeId}
+                type="checkbox"
+                checked={load.v.wake}
+                disabled={!load.v.wakeAvailable}
+                onChange={(e) => save(ipc.voiceSetWake(e.target.checked))}
+              />
+              {t("voice.wake")}
+            </label>
+            <p className="provider__meta">{t(load.v.wakeAvailable ? "voice.wakeHint" : "voice.wakeNeedsLocal")}</p>
+          </div>
           <ModelChoice
             legend="voice.ttsLabel"
             cloudNote="voice.ttsCloudNote"

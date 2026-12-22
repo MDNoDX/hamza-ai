@@ -13,4 +13,12 @@ options: Array<VoiceModelView>, tts: VoiceChoiceView | null,
 /**
  * Models that produce audio (text-to-speech).
  */
-ttsOptions: Array<VoiceModelView>, };
+ttsOptions: Array<VoiceModelView>, 
+/**
+ * Hands-free sends only what starts with "Hamza" (and the follow-ups right after it).
+ */
+wake: boolean, 
+/**
+ * The wake phrase can be turned on: the chosen speech-to-text runs on this Mac.
+ */
+wakeAvailable: boolean, };
