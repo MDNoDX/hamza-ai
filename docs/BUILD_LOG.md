@@ -523,5 +523,6 @@
 - Security review follow-up: (1) hands-free listening that reopens by itself (sleep, device switch) now
   waits for the wake phrase; only a start by the owner skips it. (2) The local-only choice survives a
   conversation too long to keep; a reopened window sends nothing until its state is back, and a failed
-  restore turns local-only on. (3) Release workflow: actions pinned to commits, write access only in the
-  job that creates the draft. 527 Rust and 157 web tests pass.
+  restore turns local-only on. When the messages were too long
+  to keep, the core forgets that conversation as well, so no unseen history is sent. (3) Release workflow: actions pinned to commits, write access only in the
+  job that creates the draft. 527 Rust and 158 web tests pass.

@@ -58,7 +58,13 @@ export function AskSessionProvider({ children }: { children: ReactNode }) {
       .then((json) => {
         if (cancelled || !json) return;
         const saved = JSON.parse(json) as SavedSession;
-        conversationId.current = saved.conversationId;
+        if (saved.conversation.messages.length > 0) {
+          conversationId.current = saved.conversationId;
+        } else {
+          // No messages to show (none yet, or too long to keep): the core must not go on sending a
+          // history the owner cannot see. The new window keeps its own fresh id.
+          void ipc.chatReset(saved.conversationId).catch(() => undefined);
+        }
         setLocalOnly(saved.localOnly);
         setModel(saved.model);
         dispatch({ type: "restore", conversation: saved.conversation, lastModel: saved.lastModel });

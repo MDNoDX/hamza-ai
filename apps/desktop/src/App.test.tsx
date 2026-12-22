@@ -22,6 +22,7 @@ const mocks = vi.hoisted(() => ({
   voiceListenStart: vi.fn(),
   voiceListenStop: vi.fn(),
   uiSessionLoad: vi.fn(),
+  chatReset: vi.fn(),
   uiSessionSave: vi.fn(),
   summonCall: { current: (): void => undefined },
 }));
@@ -36,7 +37,7 @@ vi.mock("./ipc", () => ({
     chatCancel: mocks.chatCancel,
     chatPause: () => Promise.resolve(true),
     chatInstruct: () => Promise.resolve(true),
-    chatReset: () => Promise.resolve(null),
+    chatReset: mocks.chatReset,
     approvalRespond: mocks.approvalRespond,
     providersList: () => Promise.resolve([]),
     routingOptions: () => Promise.resolve({ freeOnly: true }),
@@ -168,6 +169,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   mocks.micStop.mockResolvedValue(true);
   mocks.uiSessionLoad.mockResolvedValue(null);
+  mocks.chatReset.mockResolvedValue(null);
   mocks.uiSessionSave.mockResolvedValue(null);
   mocks.voiceSettings.mockResolvedValue({ asr: null, options: [], wake: false, wakeAvailable: false, tts: null, ttsOptions: [] });
   mocks.voiceSpeakStop.mockResolvedValue(true);
@@ -725,6 +727,23 @@ describe("Ask HAMZA with a connected model", () => {
     await act(async () => fail(new Error("lost")));
     fireEvent.keyDown(input, { key: "Enter" });
     expect(mocks.chatSend.mock.calls[0]?.[0]).toMatchObject({ localOnly: true });
+  });
+
+  it("a conversation too long to keep is forgotten by the core too, never sent on unseen", async () => {
+    connected();
+    mocks.capabilities.mockResolvedValue(ready);
+    mocks.uiSessionLoad.mockResolvedValue(
+      JSON.stringify({ conversationId: "conv-old", conversation: { messages: [] }, lastModel: null, localOnly: false, model: null }),
+    );
+    mocks.chatSend.mockReturnValue(new Promise(() => undefined));
+    render(<App />);
+    await go("#/ask");
+    const input = await screen.findByLabelText(uz.composer.inputLabel);
+    await waitFor(() => expect(mocks.chatReset).toHaveBeenCalledWith("conv-old"));
+    fireEvent.change(input, { target: { value: "yangi savol" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    await waitFor(() => expect(mocks.chatSend).toHaveBeenCalled());
+    expect(JSON.stringify(mocks.chatSend.mock.calls[0])).not.toContain("conv-old");
   });
 
   it("text handed over by another page lands in the Ask field once and is not sent", async () => {
