@@ -164,7 +164,10 @@ disable or truncate it.
 - Installation requires user review of the manifest; content is hash-pinned; updates re-prompt
   when capabilities grow.
 - Third-party MCP servers run as child processes with restricted env and no access to Keychain.
-- Generated skills go through: draft → static checks → test run in sandbox → user review → active.
+- Skills (P-60) are prompt text only: `SKILL.md`, no scripts, no permissions. Imported or changed text
+  is off until the owner approves that exact text (SHA-256); hidden characters are refused; the skill
+  folder is in the app data folder, which no tool can write to.
+- Generated skills (not built) go through: draft → static checks → test run in sandbox → user review → active.
 
 ## 11. Updates & self-repair
 

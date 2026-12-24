@@ -8,7 +8,8 @@ A personal, local-first AI companion for macOS, in Uzbek and English.
 | | |
 |---|---|
 | Suhbat · Chat | Local models through Ollama, or your own cloud API key; free models only by default |
-| Ovoz · Voice | **⌥ Space** from any app opens HAMZA and listens; push-to-talk, hands-free, read-aloud |
+| Jonli suhbat · Live conversation | **⌥ Space** from any app, then just talk: HAMZA listens, answers aloud and listens again |
+| Koʻnikmalar · Skills | 13 ready-made (translator, letters, day plan, documents, English practice…), your own, or a `SKILL.md` file |
 | Mac | Live metrics, storage scan and cleanup to the Trash, apps, files |
 | Hujjatlar · Documents | Read PDF, Word, Excel, PowerPoint; create Word and Excel files |
 | Internet | Read and summarize a page with its source; web search with your own Brave key |
@@ -34,6 +35,7 @@ honestly in [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md).
 | `crates/hamza-policy` | Risk levels, grants, taint, path guard (canonicalization, protected roots, symlinks), redaction |
 | `crates/hamza-audit` | Append-only audit log with SHA-256 hash chain |
 | `crates/hamza-db` | SQLite (bundled, WAL, FTS5) + migrations |
+| `crates/hamza-skills` | `SKILL.md` parsing, built-in skills, choosing one for a message |
 | `crates/hamza-tools` | Capability registry (Available / Missing / Planned / Blocked) |
 | `packages/ui` | Design tokens (dark-first, deep blue/violet) + base components |
 | `packages/ipc-types` | Generated TypeScript types for IPC (do not edit `src/generated/`) |

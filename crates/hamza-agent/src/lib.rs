@@ -22,7 +22,9 @@ mod taint;
 mod tool;
 pub mod tools;
 
-pub use agent::{Agent, AgentConfig, Budget, RunControl, RunController, RunOutcome};
+pub use agent::{
+    Agent, AgentConfig, Budget, RunControl, RunController, RunOutcome, opening_request,
+};
 pub use error::{AgentError, codes};
 pub use event::{AgentEvent, PlanStepView};
 pub use gate::{Authorized, GateCall, PolicyGate, ToolCallResult};
@@ -32,7 +34,7 @@ pub use host::{
 };
 pub use instant::{InstantCommand, parse as parse_instant};
 pub use planner::{MAX_PLAN_STEPS, ValidatedPlan, plan_tool_spec, validate_plan};
-pub use prompt::{SystemPromptBuilder, UiLocale};
+pub use prompt::{SPOKEN_STYLE, SystemPromptBuilder, UiLocale};
 pub use schema::validate as validate_schema;
 pub use subagent::{
     AgentProfile, AgentReport, ModelPolicy, SubagentContext, parse_report, report_tool_spec,

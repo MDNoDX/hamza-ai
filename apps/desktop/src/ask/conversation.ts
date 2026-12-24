@@ -21,6 +21,8 @@ export type ConversationEvent =
   | { type: "assistant-start"; id: string }
   | { type: "assistant-delta"; id: string; text: string }
   | { type: "assistant-done"; id: string }
+  /** The run goes on in a new message: keep what was said, drop an empty bubble. */
+  | { type: "assistant-next"; id: string }
   | { type: "assistant-error"; id: string; message: string; code?: string }
   | { type: "assistant-cancel"; id: string };
 
@@ -54,6 +56,11 @@ export function conversationReducer(state: Conversation, event: ConversationEven
     case "assistant-delta":
       return update(state, event.id, (m) => ({ ...m, text: m.text + event.text }));
     case "assistant-done":
+      return update(state, event.id, (m) => ({ ...m, status: "complete" }));
+    case "assistant-next":
+      if (state.messages.some((m) => m.id === event.id && m.status === "streaming" && m.text === "")) {
+        return { messages: state.messages.filter((m) => m.id !== event.id) };
+      }
       return update(state, event.id, (m) => ({ ...m, status: "complete" }));
     case "assistant-error":
       return update(state, event.id, (m) => ({

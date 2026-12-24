@@ -38,6 +38,7 @@ struct TestHost {
     approvals: Mutex<VecDeque<ApprovalDecision>>,
     requests: Mutex<Vec<ApprovalRequest>>,
     on_approval: Mutex<Option<Hook>>,
+    on_text: Mutex<Option<Hook>>,
 }
 
 impl TestHost {
@@ -51,6 +52,7 @@ impl TestHost {
             approvals: Mutex::new(VecDeque::new()),
             requests: Mutex::new(Vec::new()),
             on_approval: Mutex::new(None),
+            on_text: Mutex::new(None),
         })
     }
     fn grant(&self, cap: &str, scope: GrantScope, risk: RiskLevel) {
@@ -135,6 +137,11 @@ impl AgentHost for TestHost {
         Ok(())
     }
     fn emit(&self, event: AgentEvent) {
+        if matches!(event, AgentEvent::TextDelta { .. })
+            && let Some(hook) = self.on_text.lock().unwrap().take()
+        {
+            hook();
+        }
         self.events.lock().unwrap().push(event);
     }
     fn record_usage(&self, record: UsageRecord) {
@@ -1118,6 +1125,47 @@ async fn mid_run_instruction_is_injected_at_the_next_safe_point() {
     );
     assert!(fx.host.events().iter().any(|e| matches!(e,
         AgentEvent::InstructionReceived { text } if text == "Javobni inglizcha yoz")));
+}
+
+#[tokio::test]
+async fn an_instruction_during_the_last_answer_is_answered_too() {
+    let fx = fixture();
+    fx.provider.push_events(text_turn("Toshkentda 5 daraja."));
+    fx.provider.push_events(text_turn("Samarqandda 3 daraja."));
+    let (control, ctl) = RunControl::channel();
+    *fx.host.on_text.lock().unwrap() = Some(Box::new(move || {
+        assert!(ctl.instruct("Samarqandda-chi?"));
+    }));
+    let out = fx
+        .agent()
+        .run(vec![Message::user("Ob-havo?")], control)
+        .await
+        .unwrap();
+    assert_eq!(out.final_text, "Samarqandda 3 daraja.");
+    let second = &fx.provider.requests()[1].messages;
+    assert_eq!(second[second.len() - 2].role, Role::Assistant);
+    assert_eq!(second[second.len() - 1], Message::user("Samarqandda-chi?"));
+}
+
+#[tokio::test]
+async fn notes_go_with_the_newest_message_and_are_not_kept() {
+    let fx = fixture();
+    fx.provider.push_events(text_turn("Javob."));
+    let (control, _ctl) = RunControl::channel();
+    let asked = vec![
+        Message::user("Birinchi"),
+        Message::assistant("Ha."),
+        Message::user("Ikkinchi"),
+    ];
+    let agent = fx.agent_with(|c| c.guidance = Some("Qisqa yoz".into()));
+    let out = agent.run(asked.clone(), control).await.unwrap();
+    let request = &fx.provider.requests()[0];
+    assert!(!request.system.as_deref().unwrap().contains("Qisqa yoz"));
+    assert_eq!(request.messages[..2], asked[..2]);
+    let newest = &request.messages[2];
+    assert!(newest.text().contains("Qisqa yoz") && newest.text().ends_with("Ikkinchi"));
+    assert_eq!(newest.content.last(), asked[2].content.last());
+    assert_eq!(out.messages[..3], asked[..]);
 }
 
 #[tokio::test]

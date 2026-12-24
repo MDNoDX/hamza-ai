@@ -144,6 +144,7 @@ pub async fn run_subagent(
     let config = AgentConfig {
         name: profile.name.clone(),
         system_prompt,
+        guidance: None,
         task_class: profile.model_policy.task_class.clone(),
         budget: profile.budget,
         planner: false,

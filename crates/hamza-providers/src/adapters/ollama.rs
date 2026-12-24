@@ -34,20 +34,31 @@ pub const DEFAULT_NUM_CTX: u32 = 16_384;
 /// model when `num_ctx` changes, so there are just two sizes.
 pub const SMALL_NUM_CTX: u32 = 8_192;
 
+/// Longest answer when the request names no limit. A small model can repeat itself without end
+/// (seen with qwen3:8b in Uzbek), which would keep the Mac busy until someone cancels.
+pub const DEFAULT_NUM_PREDICT: u32 = 2_048;
+
+/// Mild penalty for repeated tokens; qwen3 ships with none (1.0). Measured 2026-12-24: at 1.0 a
+/// plain Uzbek question ended in one word repeated to the limit, at 1.1 it was answered.
+const REPEAT_PENALTY: f32 = 1.1;
+
 /// The smallest of the two sizes that holds this request and its answer. Conversation text is
 /// counted as one token per 2 bytes (measured: Uzbek Latin web text is about 2 bytes a token for
-/// qwen3), the English system prompt and tool list as one per 3 bytes. Both over-count a little,
-/// so the prompt is never cut.
+/// qwen3), the English system prompt and tool list as one per 4 (measured: 4.5). Both over-count
+/// a little, so the prompt is never cut.
 fn context_for(body: &Value, max_output: Option<u32>, max: u32) -> u32 {
     let bytes = |v: Option<&Value>| {
         v.map_or(0, |v| {
             serde_json::to_string(v).map_or(usize::MAX, |s| s.len())
         })
     };
-    let tools = bytes(body.get("tools"));
+    let system = body
+        .pointer("/messages/0")
+        .filter(|m| m["role"] == "system");
+    let english = bytes(body.get("tools")).saturating_add(bytes(system));
     let all = bytes(Some(body));
-    let prompt = tools / 3 + all.saturating_sub(tools) / 2;
-    let answer = max_output.unwrap_or(2_048) as usize;
+    let prompt = english / 4 + all.saturating_sub(english) / 2;
+    let answer = max_output.unwrap_or(DEFAULT_NUM_PREDICT) as usize;
     if prompt.saturating_add(answer) + 256 <= SMALL_NUM_CTX as usize {
         SMALL_NUM_CTX.min(max)
     } else {
@@ -63,6 +74,8 @@ pub struct LoadedModel {
     pub size_bytes: Option<u64>,
     /// Bytes in GPU (unified) memory.
     pub size_vram_bytes: Option<u64>,
+    /// Context window it was loaded with.
+    pub context_length: Option<u64>,
     /// When Ollama will unload it (RFC 3339), if reported.
     pub expires_at: Option<String>,
 }
@@ -130,7 +143,10 @@ impl OllamaProvider {
 
     /// Models currently loaded in memory (`GET /api/ps`).
     pub async fn loaded_models(&self) -> Result<Vec<LoadedModel>, ProviderError> {
-        let rb = self.client.get(join_url(&self.entry.base_url, "/api/ps"));
+        let rb = self
+            .client
+            .get(join_url(&self.entry.base_url, "/api/ps"))
+            .timeout(std::time::Duration::from_secs(2));
         let v: Value = self
             .send(rb)
             .await?
@@ -149,6 +165,7 @@ impl OllamaProvider {
                                 .and_then(Value::as_str)?
                                 .to_string(),
                             size_bytes: m.get("size").and_then(Value::as_u64),
+                            context_length: m.get("context_length").and_then(Value::as_u64),
                             size_vram_bytes: m.get("size_vram").and_then(Value::as_u64),
                             expires_at: m
                                 .get("expires_at")
@@ -240,9 +257,9 @@ fn build_body(req: &ChatRequest, keep_alive: &str, num_ctx: u32) -> Value {
         "num_ctx".into(),
         json!(context_for(&body, req.max_output_tokens, num_ctx)),
     );
-    if let Some(n) = req.max_output_tokens {
-        options.insert("num_predict".into(), json!(n));
-    }
+    let limit = req.max_output_tokens.unwrap_or(DEFAULT_NUM_PREDICT);
+    options.insert("num_predict".into(), json!(limit));
+    options.insert("repeat_penalty".into(), json!(REPEAT_PENALTY));
     if let Some(t) = req.temperature {
         options.insert("temperature".into(), json!(t));
     }
@@ -257,10 +274,21 @@ impl Provider for OllamaProvider {
     }
 
     async fn chat(&self, req: ChatRequest) -> Result<ChatStream, ProviderError> {
+        let mut body = build_body(&req, &self.keep_alive, self.num_ctx);
+        // Another context size makes Ollama load the model again and read the whole prompt from
+        // the start (about 20 s): a model that is already loaded with the large one keeps it.
+        if body["options"]["num_ctx"] != self.num_ctx
+            && let Ok(loaded) = self.loaded_models().await
+            && loaded
+                .iter()
+                .any(|m| m.name == req.model && m.context_length == Some(u64::from(self.num_ctx)))
+        {
+            body["options"]["num_ctx"] = json!(self.num_ctx);
+        }
         let rb = self
             .client
             .post(join_url(&self.entry.base_url, "/api/chat"))
-            .json(&build_body(&req, &self.keep_alive, self.num_ctx));
+            .json(&body);
         let resp = self.send(rb).await?;
         Ok(drive(
             resp,
@@ -457,6 +485,10 @@ mod tests {
             build_body(&long, "5m", DEFAULT_NUM_CTX)["options"]["num_ctx"],
             DEFAULT_NUM_CTX
         );
+        // An answer always has a limit, and repeating is discouraged.
+        let options = build_body(&short, "5m", DEFAULT_NUM_CTX)["options"].clone();
+        assert_eq!(options["num_predict"], DEFAULT_NUM_PREDICT);
+        assert!(options["repeat_penalty"].as_f64().unwrap() > 1.0);
         // A lower maximum is never exceeded.
         assert_eq!(build_body(&short, "5m", 4_096)["options"]["num_ctx"], 4_096);
     }

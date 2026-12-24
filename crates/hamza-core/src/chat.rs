@@ -5,15 +5,16 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::{Arc, Mutex};
 
+use futures_util::StreamExt;
 use hamza_agent::{
-    Agent, AgentConfig, ApprovalDecision, RunControl, RunController, SystemPromptBuilder,
-    ToolRegistry,
+    Agent, AgentConfig, ApprovalDecision, RunControl, RunController, SPOKEN_STYLE,
+    SystemPromptBuilder, ToolRegistry, opening_request,
 };
 use hamza_audit::{AuditDecision, AuditEntry};
 use hamza_policy::{GrantOrigin, GrantScope, RiskLevel, redact_secrets};
 use hamza_providers::{
-    FreeTierKind, Locality, Message, ModelRef, PrivacyTier, ProviderErrorKind, RouteError,
-    RoutePlan, RouteRequest, TaskClass, route,
+    FreeTierKind, Locality, Message, ModelRef, PrivacyTier, ProviderError, ProviderErrorKind,
+    RouteError, RoutePlan, RouteRequest, TaskClass, route,
 };
 use hamza_tasks::{NewTask, TaskErrorInfo, TaskStatus, TaskStore};
 use tokio::sync::oneshot;
@@ -51,6 +52,8 @@ struct ActiveRun {
 #[derive(Default)]
 pub(crate) struct ChatState {
     conversations: Mutex<HashMap<String, Vec<Message>>>,
+    /// The skill last called for in each conversation; it stays for the follow-ups.
+    skills: Mutex<HashMap<String, String>>,
     runs: Mutex<HashMap<String, ActiveRun>>,
     /// approval id -> (run id, answer channel)
     approvals: Mutex<HashMap<String, (String, oneshot::Sender<ApprovalDecision>)>>,
@@ -60,6 +63,23 @@ pub(crate) struct ChatState {
 }
 
 impl ChatState {
+    /// The skill `picked` for this message, or the one the conversation already uses. The flag
+    /// says whether it is new here.
+    pub(crate) fn conversation_skill(
+        &self,
+        conversation_id: &str,
+        picked: Option<&str>,
+    ) -> Option<(String, bool)> {
+        let mut skills = self.skills.lock().ok()?;
+        match picked {
+            Some(name) => {
+                let before = skills.insert(conversation_id.to_owned(), name.to_owned());
+                Some((name.to_owned(), before.as_deref() != Some(name)))
+            }
+            None => skills.get(conversation_id).map(|n| (n.clone(), false)),
+        }
+    }
+
     pub(crate) fn has_runs(&self) -> bool {
         self.runs.lock().map(|r| !r.is_empty()).unwrap_or(true)
     }
@@ -257,6 +277,7 @@ impl Inner {
             locale: "uz".into(),
             local_only: false,
             model: None,
+            spoken: false,
         };
         let skipped = self.benched().into_keys().collect();
         Ok(self
@@ -390,6 +411,52 @@ impl Inner {
             }
             Err(e) => Err(route_error(&e)),
         }
+    }
+
+    /// Before a live conversation: when its turns will go to a model on this Mac, load it and let
+    /// it read the system prompt and tools, so the first answer does not wait for that (about
+    /// 20 s for qwen3:8b on an M1 Pro, 2–3 s afterwards). Sends nothing to a cloud model and
+    /// returns `false` then.
+    pub async fn chat_warm(&self, locale: &str, local_only: bool) -> Result<bool, CoreError> {
+        self.providers.refresh_local().await;
+        let settings = self.provider_settings()?;
+        let mut skipped = self.over_budget()?;
+        skipped.extend(self.benched().into_keys());
+        let req = ChatSendRequest {
+            run_id: String::new(),
+            conversation_id: String::new(),
+            text: String::new(),
+            locale: locale.into(),
+            local_only,
+            model: None,
+            spoken: true,
+        };
+        let Routed { plan, tools, .. } = self.route_chat(&req, &settings, &skipped)?;
+        let ModelRef { provider, model } = plan.primary;
+        let local = self
+            .providers
+            .entry(&provider)
+            .is_some_and(|e| e.locality == Locality::Local);
+        if !local {
+            return Ok(false);
+        }
+        let none = ToolRegistry::new();
+        let mut opening = opening_request(
+            &model,
+            SystemPromptBuilder::new(locale).with_planner(tools).build(),
+            if tools { &self.tools } else { &none },
+            tools,
+        );
+        opening.messages = vec![Message::user("Salom")];
+        opening.max_output_tokens = Some(1);
+        let failed = |e: ProviderError| CoreError::coded("model_failed", e.to_string());
+        let provider = self
+            .providers
+            .provider(&provider, &*self.secrets)
+            .map_err(failed)?;
+        let mut stream = provider.chat(opening).await.map_err(failed)?;
+        while stream.next().await.is_some() {}
+        Ok(true)
     }
 
     pub(crate) fn audit_settings_change(&self, capability: &str, target: &str, outcome: &str) {
@@ -598,13 +665,25 @@ impl AppCore {
         } else {
             Arc::new(ToolRegistry::new())
         };
-        let mut prompt = SystemPromptBuilder::new(&req.locale).with_planner(tools_enabled);
+        // What changes from message to message goes into the notes, not the system prompt.
+        let mut notes = Vec::new();
         match memory {
-            MemoryContext::Section(section) => prompt = prompt.section(section),
+            MemoryContext::Section(section) => notes.push(section),
             MemoryContext::Withheld => notice("memory_local_only", None),
             MemoryContext::None => {}
         }
+        if req.spoken {
+            notes.push(SPOKEN_STYLE.into());
+        }
+        if let Some((section, name, new)) = self.skill_section(&req.conversation_id, &text) {
+            notes.push(section);
+            if new {
+                notice("skill_used", Some(&name));
+            }
+        }
+        let prompt = SystemPromptBuilder::new(&req.locale).with_planner(tools_enabled);
         let mut config = AgentConfig::new("hamza", prompt.build());
+        config.guidance = (!notes.is_empty()).then(|| notes.join("\n\n"));
         config.task_class = class.as_str().into();
         config.task_id = Some(task_id);
         config.planner = tools_enabled;
@@ -696,6 +775,11 @@ impl AppCore {
         if active {
             return Err(CoreError::coded("busy", "a run is active"));
         }
+        self.chat
+            .skills
+            .lock()
+            .map_err(|_| CoreError::Poisoned)?
+            .remove(conversation_id);
         self.chat
             .conversations
             .lock()
@@ -1158,6 +1242,7 @@ mod tests {
             locale: "uz".into(),
             local_only,
             model: None,
+            spoken: false,
         }
     }
 
@@ -1850,6 +1935,49 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn warming_up_reads_the_same_prompt_as_a_turn_and_never_calls_a_cloud_model() {
+        let fx = fixture();
+        let local = with_local(&fx, MockProvider::new(LOCAL));
+        local.push_events(text_turn("x"));
+        local.push_events(text_turn("Salom!"));
+        assert!(fx.core.chat_warm("uz", true).await.unwrap());
+        let (_, sink) = collector();
+        let mut turn = request("run-1", "Buni tarjima qil: olma", true);
+        turn.spoken = true;
+        fx.core.chat_send(turn, sink).await.unwrap();
+        let [warm, turn] = &local.requests()[..] else {
+            panic!("two requests");
+        };
+        assert_eq!(warm.system, turn.system);
+        assert_eq!(warm.tools, turn.tools);
+        assert_eq!(warm.max_output_tokens, Some(1));
+        assert!(!turn.system.as_deref().unwrap().contains("Spoken"));
+        assert!(turn.messages[0].text().contains("Spoken conversation"));
+
+        let fx = fixture();
+        fx.core.routing_set_free_only(false).unwrap();
+        fx.core.provider_set_key("anthropic", &test_key()).unwrap();
+        let cloud = Arc::new(MockProvider::new("anthropic"));
+        fx.core.providers.install_test_provider(
+            "anthropic",
+            cloud.clone() as Arc<dyn Provider>,
+            &[],
+        );
+        assert!(!fx.core.chat_warm("uz", false).await.unwrap());
+        assert!(cloud.requests().is_empty());
+    }
+
+    /// System prompt and the newest user message (with HAMZA's notes) of the last request.
+    fn sent(m: &MockProvider) -> String {
+        let req = m.requests().last().unwrap().clone();
+        let user = req
+            .messages
+            .iter()
+            .rfind(|m| m.role == hamza_providers::Role::User);
+        req.system.unwrap_or_default() + &user.unwrap().text()
+    }
+
+    #[tokio::test]
     async fn approved_memories_reach_local_models_and_cloud_only_after_opt_in() {
         use crate::ipc::{MemoryKindView, MemorySaveRequest};
         fn save_in(fx: &Fx, kind: MemoryKindView, text: &str) {
@@ -1871,7 +1999,7 @@ mod tests {
             "HAMZA loyihasi Tauri 2 bilan yozilgan",
         );
         save_in(&fx, MemoryKindView::Fact, "Mashinasi oq rangda");
-        let system = |m: &MockProvider| m.requests().last().unwrap().system.clone().unwrap();
+        let system = sent;
 
         // Local model: preferences + what matches the message.
         let local = with_local(&fx, MockProvider::new(LOCAL));
@@ -1979,7 +2107,7 @@ mod tests {
             .chat_send(request("run-2", "Kod izohlari", true), sink)
             .await
             .unwrap();
-        let sys = local.requests().last().unwrap().system.clone().unwrap();
+        let sys = sent(&local);
         assert!(sys.contains("Kod izohlari ingliz"), "{sys}");
 
         let edited = fx

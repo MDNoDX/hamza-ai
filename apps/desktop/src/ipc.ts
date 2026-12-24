@@ -20,6 +20,8 @@ import type {
   MemoryKindView,
   MemoryOverviewView,
   MemorySaveRequest,
+  SkillSaveRequest,
+  SkillView,
   MemoryView,
   ReminderCreateRequest,
   ReminderFiredView,
@@ -73,6 +75,8 @@ export type {
   MemoryKindView,
   MemoryOverviewView,
   MemorySaveRequest,
+  SkillSaveRequest,
+  SkillView,
   MemoryView,
   MicEventView,
   MicInfoView,
@@ -174,10 +178,15 @@ function remindersWatch(onFire: (event: ReminderFiredView) => void): Promise<nul
   return call<null>("reminders_watch", { onFire: channel });
 }
 
-function voiceListenStart(localOnly: boolean, onEvent: (event: ListenEventView) => void): Promise<null> {
+/** `conversation`: a live conversation the owner opened; no wake phrase is needed. */
+function voiceListenStart(
+  localOnly: boolean,
+  onEvent: (event: ListenEventView) => void,
+  conversation = false,
+): Promise<null> {
   const channel = new Channel<ListenEventView>();
   channel.onmessage = onEvent;
-  return call<null>("voice_listen_start", { localOnly, onEvent: channel });
+  return call<null>("voice_listen_start", { localOnly, conversation, onEvent: channel });
 }
 
 export const ipc = {
@@ -190,6 +199,8 @@ export const ipc = {
   chatCancel: (runId: string) => call<boolean>("chat_cancel", { runId }),
   chatPause: (runId: string, paused: boolean) => call<boolean>("chat_pause", { runId, paused }),
   chatInstruct: (runId: string, text: string) => call<boolean>("chat_instruct", { runId, text }),
+  /** Load the local model before a live conversation; false when a cloud model will answer. */
+  chatWarm: (locale: string, localOnly: boolean) => call<boolean>("chat_warm", { locale, localOnly }),
   chatReset: (conversationId: string) => call<null>("chat_reset", { conversationId }),
   /** Answers only an approval of the given run. */
   approvalRespond: (runId: string, approvalId: string, approve: boolean, alwaysAllow: boolean) =>
@@ -274,6 +285,15 @@ export const ipc = {
   memoryOverview: (query: string | null) => call<MemoryOverviewView>("memory_overview", { query }),
   /** Add (`id` null) or edit a memory; saving a suggestion approves it. Secrets are refused. */
   memorySave: (req: MemorySaveRequest) => call<MemoryView>("memory_save", { req }),
+  /** Skills: own ones first, then the built-in ones; each change returns the new list. */
+  skillsList: () => call<SkillView[]>("skills_list"),
+  /** `hash`: of the text the owner saw; a file changed since then is refused. */
+  skillSetEnabled: (name: string, enabled: boolean, hash: string) =>
+    call<SkillView[]>("skill_set_enabled", { name, enabled, hash }),
+  skillSave: (req: SkillSaveRequest) => call<SkillView[]>("skill_save", { req }),
+  /** macOS open panel, then a copy that stays off until reviewed; null when cancelled. */
+  skillImport: (message: string) => call<SkillView[] | null>("skill_import", { message }),
+  skillDelete: (name: string) => call<SkillView[]>("skill_delete", { name }),
   memoryDelete: (id: number) => call<null>("memory_delete", { id }),
   remindersList: () => call<ReminderView[]>("reminders_list"),
   reminderCreate: (request: ReminderCreateRequest) => call<ReminderView>("reminder_create", { request }),

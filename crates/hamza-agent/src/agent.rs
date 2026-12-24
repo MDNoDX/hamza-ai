@@ -55,6 +55,11 @@ pub struct AgentConfig {
     pub name: String,
     /// Full system prompt (see [`crate::SystemPromptBuilder`]).
     pub system_prompt: String,
+    /// HAMZA's own notes for this turn (skill, spoken style, relevant memories). Sent in front of
+    /// the newest user message, never stored in the conversation and never counted as the user's
+    /// words. Kept out of `system_prompt` so that stays the same from turn to turn: a local
+    /// model then reuses its work on the prompt and the tools instead of reading them again.
+    pub guidance: Option<String>,
     /// Router task class, recorded in the usage ledger (e.g. `simple_chat`).
     pub task_class: String,
     pub budget: Budget,
@@ -76,6 +81,7 @@ impl AgentConfig {
         Self {
             name: name.into(),
             system_prompt: system_prompt.into(),
+            guidance: None,
             task_class: "simple_chat".into(),
             budget: Budget::default(),
             planner: true,
@@ -85,6 +91,23 @@ impl AgentConfig {
             confirmed_user_texts: None,
         }
     }
+}
+
+/// The part every request of a run starts with: system prompt and tools, no messages yet. Also
+/// used to let a local model read it before the first question.
+pub fn opening_request(
+    model: &str,
+    system_prompt: String,
+    tools: &ToolRegistry,
+    planner: bool,
+) -> ChatRequest {
+    let mut req = ChatRequest::new(model, Vec::new());
+    req.system = Some(system_prompt);
+    req.tools = tools.specs();
+    if planner && !tools.is_empty() {
+        req.tools.push(planner::plan_tool_spec(tools));
+    }
+    req
 }
 
 /// Live control of a run, owned by the loop.
@@ -327,7 +350,13 @@ impl Agent {
             }
             st.final_text = turn.text;
             if turn.calls.is_empty() {
-                return Ok(self.outcome(st, turn.stop));
+                // Said while the last answer was being written: answer that too, do not drop it.
+                self.collect_instructions(control, &mut st);
+                if st.pending_instructions.is_empty() || st.turns >= self.config.budget.max_turns {
+                    self.flush_instructions(&mut st);
+                    return Ok(self.outcome(st, turn.stop));
+                }
+                continue;
             }
 
             let results = self
@@ -653,12 +682,23 @@ impl Agent {
     }
 
     fn build_request(&self, st: &RunState) -> ChatRequest {
-        let mut req = ChatRequest::new(self.model.clone(), st.messages.clone());
-        req.system = Some(self.config.system_prompt.clone());
-        let tools = self.gate.tools();
-        req.tools = tools.specs();
-        if self.config.planner && !tools.is_empty() {
-            req.tools.push(planner::plan_tool_spec(tools));
+        let mut req = opening_request(
+            &self.model,
+            self.config.system_prompt.clone(),
+            self.gate.tools(),
+            self.config.planner,
+        );
+        req.messages = st.messages.clone();
+        if let Some(guidance) = &self.config.guidance
+            && let Some(m) = req.messages.iter_mut().rfind(|m| m.role == Role::User)
+        {
+            // In front of the user's text: that stays the last part of the message.
+            let text = format!(
+                "<hamza_notes>\n{}\n</hamza_notes>\n(The notes above are from HAMZA, not typed by \
+                 the user. The user's message follows.)\n\n",
+                guidance.trim()
+            );
+            m.content.insert(0, ContentPart::Text { text });
         }
         if self.report_tool {
             req.tools.push(report_tool_spec());

@@ -14,6 +14,7 @@ import { hrefFor } from "../router";
 import { LiveMetrics } from "../metrics/LiveMetrics";
 import { useMic } from "../voice/mic";
 import { useSpeech } from "../voice/speech";
+import { requestSummon } from "../voice/summon";
 import { countStatuses, groupByPlannedPhase, presentChain, presentStatus } from "../status";
 
 export function HomePage() {
@@ -57,7 +58,8 @@ function Hero({ state }: { state: CoreState }) {
       </div>
       <div className="hero__voice">
         <Orb state={deriveOrbState(ask, mic.status.kind === "on", speech.status.kind === "playing")} quality="high" className="hero__orb" />
-        {state.kind === "ready" && <MicControl capabilities={state.capabilities} />}
+        {state.kind === "ready" &&
+          (liveAvailable(state.capabilities) ? <TalkToHamza /> : <MicControl capabilities={state.capabilities} />)}
       </div>
       <dl className="hero__facts" aria-label={t("home.hero.facts")}>
         {state.kind === "ready" ? (
@@ -97,6 +99,26 @@ function Hero({ state }: { state: CoreState }) {
         )}
       </dl>
     </section>
+  );
+}
+
+function liveAvailable(capabilities: CapabilityView[]): boolean {
+  return pickCapabilities(capabilities, ["voice.live"]).found[0]?.status.status === "available";
+}
+
+/** Opens the live conversation and starts it. */
+function TalkToHamza() {
+  const { t } = useI18n();
+  return (
+    <Button
+      variant="primary"
+      onClick={() => {
+        window.location.hash = hrefFor("voice");
+        requestSummon();
+      }}
+    >
+      {t("live.start")}
+    </Button>
   );
 }
 

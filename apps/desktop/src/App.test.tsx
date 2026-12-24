@@ -23,6 +23,7 @@ const mocks = vi.hoisted(() => ({
   voiceListenStop: vi.fn(),
   uiSessionLoad: vi.fn(),
   chatReset: vi.fn(),
+  chatWarm: vi.fn(),
   uiSessionSave: vi.fn(),
   summonCall: { current: (): void => undefined },
 }));
@@ -38,6 +39,7 @@ vi.mock("./ipc", () => ({
     chatPause: () => Promise.resolve(true),
     chatInstruct: () => Promise.resolve(true),
     chatReset: mocks.chatReset,
+    chatWarm: mocks.chatWarm,
     approvalRespond: mocks.approvalRespond,
     providersList: () => Promise.resolve([]),
     routingOptions: () => Promise.resolve({ freeOnly: true }),
@@ -170,6 +172,7 @@ beforeEach(() => {
   mocks.micStop.mockResolvedValue(true);
   mocks.uiSessionLoad.mockResolvedValue(null);
   mocks.chatReset.mockResolvedValue(null);
+  mocks.chatWarm.mockResolvedValue(false);
   mocks.uiSessionSave.mockResolvedValue(null);
   mocks.voiceSettings.mockResolvedValue({ asr: null, options: [], wake: false, wakeAvailable: false, tts: null, ttsOptions: [] });
   mocks.voiceSpeakStop.mockResolvedValue(true);
@@ -756,6 +759,162 @@ describe("Ask HAMZA with a connected model", () => {
     await waitFor(() => expect(input.value).toBe("«a.pdf» hujjatini qisqacha xulosa qilib ber: /Users/me/a.pdf"));
     expect(mocks.chatSend).not.toHaveBeenCalled();
     expect(takeAskDraft()).toBeNull();
+  });
+
+  describe("live conversation", () => {
+    const LIVE_CAP = {
+      id: "voice.live",
+      title: "Hands-free voice",
+      description: "",
+      risk: "LOW",
+      network: "optional",
+      status: { status: "available" },
+    };
+    const VOICE = {
+      asr: { provider: "gemini", model: "gemini-3.8-flash" },
+      options: [],
+      wake: false,
+      wakeAvailable: false,
+      tts: { provider: "gemini", model: "gemini-3.8-flash-tts" },
+      ttsOptions: [],
+    };
+    let hear: (e: unknown) => void;
+    let speech: (e: unknown) => void;
+    let chats: { req: { runId: string; text: string; spoken: boolean }; emit: (e: unknown) => void }[];
+
+    const say = (text: string) =>
+      act(async () => {
+        hear({ event: "speech_started" });
+        hear({ event: "transcribing" });
+        hear({ event: "transcript", data: { text, provider: "gemini", model: "m", audioMs: 900, asrMs: 300, truncated: false } });
+      });
+
+    beforeEach(() => {
+      connected();
+      mocks.capabilities.mockResolvedValue([...ready, LIVE_CAP]);
+      mocks.voiceSettings.mockResolvedValue(VOICE);
+      mocks.micStart.mockResolvedValue({ device: "AirPods", sampleRate: 48000, channels: 1 });
+      mocks.voiceListenStart.mockImplementation((_local: boolean, onEvent: (e: unknown) => void) => {
+        hear = onEvent;
+        return Promise.resolve(null);
+      });
+      chats = [];
+      mocks.chatSend.mockImplementation((req: { runId: string; text: string; spoken: boolean }, emit: (e: unknown) => void) => {
+        chats.push({ req, emit });
+        return new Promise(() => undefined);
+      });
+      mocks.voiceSpeak.mockImplementation((_t: string, _l: boolean, onEvent: (e: unknown) => void) => {
+        speech = onEvent;
+        return Promise.resolve({ provider: "gemini", model: "m", audioMs: 2000, ttsMs: 500, truncated: false });
+      });
+      mocks.voiceSpeakAppend.mockResolvedValue(true);
+    });
+
+    it("one press on Home: listens, sends the turn as spoken, reads the reply, listens again, closes the mic", async () => {
+      render(<App />);
+      fireEvent.click(await screen.findByRole("button", { name: uz.live.start }));
+      expect(await screen.findByText(uz.live.state.listening)).toBeTruthy();
+      expect(window.location.hash).toBe("#/voice");
+      expect(mocks.voiceListenStart).toHaveBeenCalledTimes(1);
+      expect(mocks.voiceListenStart).toHaveBeenCalledWith(false, expect.any(Function), true);
+      await say("Soat nechchi?");
+      expect(chats[0]?.req).toMatchObject({ text: "Soat nechchi?", spoken: true });
+      expect(screen.getByText(uz.live.state.thinking)).toBeTruthy();
+      await act(async () => {
+        chats[0]?.emit({ event: "text_delta", data: { text: "Oʻn besh." } });
+        chats[0]?.emit({ event: "done", data: { stopReason: "end_turn" } });
+      });
+      expect(mocks.voiceSpeak).toHaveBeenCalledTimes(1);
+      expect(mocks.voiceSpeak.mock.calls[0]?.[0]).toBe("Oʻn besh.");
+      expect(await screen.findByText(uz.live.state.speaking)).toBeTruthy();
+      await act(async () => speech({ event: "finished", data: { interrupted: false } }));
+      expect(screen.getByText(uz.live.state.listening)).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: uz.live.end }));
+      expect(mocks.voiceListenStop).toHaveBeenCalled();
+      expect(mocks.micStop).toHaveBeenCalled();
+      expect(screen.getByRole("button", { name: uz.live.start })).toBeTruthy();
+    });
+
+    it("speaking over an answer cancels it and the new words are sent; a stop word only stops", async () => {
+      render(<App />);
+      await go("#/voice");
+      const start = await screen.findByRole("button", { name: uz.live.start });
+      await waitFor(() => expect((start as HTMLButtonElement).disabled).toBe(false));
+      fireEvent.click(start);
+      await screen.findByText(uz.live.state.listening);
+      await say("Menga ertak ayt");
+      await say("Yoʻq, hazil ayt");
+      expect(mocks.chatCancel).toHaveBeenCalledWith(chats[0]?.req.runId);
+      expect(chats).toHaveLength(1);
+      await act(async () => chats[0]?.emit({ event: "done", data: { stopReason: "cancelled" } }));
+      expect(chats[1]?.req.text).toBe("Yoʻq, hazil ayt");
+      mocks.chatCancel.mockClear();
+      await say("Toʻxta!");
+      expect(mocks.chatCancel).toHaveBeenCalledWith(chats[1]?.req.runId);
+      await act(async () => chats[1]?.emit({ event: "done", data: { stopReason: "cancelled" } }));
+      expect(chats).toHaveLength(2);
+      expect(mocks.voiceSpeak).not.toHaveBeenCalled();
+      await say("Suhbatni tugat");
+      expect(chats).toHaveLength(2);
+      expect(await screen.findByRole("button", { name: uz.live.start })).toBeTruthy();
+    });
+
+    it("the call key interrupts the reading; leaving the page closes the microphone", async () => {
+      render(<App />);
+      await screen.findByText(uz.core.connected);
+      act(() => mocks.summonCall.current());
+      await screen.findByText(uz.live.state.listening);
+      expect(window.location.hash).toBe("#/voice");
+      await say("Salom");
+      await act(async () => {
+        chats[0]?.emit({ event: "text_delta", data: { text: "Salom!" } });
+        chats[0]?.emit({ event: "done", data: { stopReason: "end_turn" } });
+      });
+      await screen.findByText(uz.live.state.speaking);
+      mocks.voiceSpeakStop.mockClear();
+      await act(async () => mocks.summonCall.current());
+      await waitFor(() => expect(mocks.voiceSpeakStop).toHaveBeenCalled());
+      expect(mocks.voiceListenStart).toHaveBeenCalledTimes(1);
+      mocks.micStop.mockClear();
+      await go("#/home");
+      expect(mocks.micStop).toHaveBeenCalled();
+    });
+
+    it("ends by itself after three quiet minutes", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      try {
+        render(<App />);
+        fireEvent.click(await screen.findByRole("button", { name: uz.live.start }));
+        await screen.findByText(uz.live.state.listening);
+        await act(async () => undefined); // the timer starts in an effect after the text appears
+        await act(async () => vi.advanceTimersByTime(3 * 60_000 + 10));
+        expect(screen.getByText(uz.live.idleEnded)).toBeTruthy();
+        expect(mocks.micStop).toHaveBeenCalled();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("without voice set up it offers the provider whose key is saved and says what leaves the Mac", async () => {
+      const option = { providerName: "Google Gemini", cloud: true, keyPresent: true, mayTrainOnData: true };
+      mocks.voiceSettings.mockResolvedValue({
+        ...VOICE,
+        asr: null,
+        options: [
+          { ...option, provider: "openai", model: "x", modelName: "X", keyPresent: false },
+          { ...option, provider: "gemini", model: "gemini-3.8-flash", modelName: "Gemini 3.8 Flash" },
+        ],
+        ttsOptions: [{ ...option, provider: "gemini", model: "gemini-3.8-flash-tts", modelName: "Gemini TTS" }],
+      });
+      mocks.voiceSetAsr.mockResolvedValue(VOICE);
+      render(<App />);
+      await go("#/voice");
+      expect(await screen.findByText(uz.live.setup.title)).toBeTruthy();
+      expect(screen.getByText(uz.voice.trains)).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: uz.live.setup.enable }));
+      await waitFor(() => expect(mocks.voiceSetAsr).toHaveBeenCalledWith({ provider: "gemini", model: "gemini-3.8-flash" }));
+      expect(await screen.findByText(uz.live.state.off)).toBeTruthy();
+    });
   });
 
   it("hands-free is not offered when the registry does not list it as available", async () => {

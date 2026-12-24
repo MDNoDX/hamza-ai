@@ -122,6 +122,23 @@ vi.mock("../ipc", () => ({
         ],
       }),
     voiceSpeakStop: () => Promise.resolve(true),
+    voiceListenStop: () => Promise.resolve(true),
+    skillsList: () =>
+      Promise.resolve([
+        {
+          name: "tarjimon",
+          title: "Tarjimon",
+          titleEn: "Translator",
+          description: "Matnni tarjima qiladi.",
+          descriptionEn: "Translates.",
+          triggers: ["tarjima"],
+          body: "Work as a translator.",
+          hash: "h",
+          builtin: true,
+          state: "on",
+          errorCode: null,
+        },
+      ]),
     micStop: () => Promise.resolve(true),
   },
 }));
@@ -223,7 +240,7 @@ describe("catalog integrity", () => {
       "provider_auth", "provider_billing", "rate_limited", "network", "timeout", "cancelled", "invalid_request", "model_not_found",
       "provider_unavailable", "bad_response", "policy_denied", "approval_denied", "tool_failed", "tool_timeout",
       "invalid_plan", "budget_exceeded", "no_eligible_model", "keychain", "internal", "unknown", "busy",
-      "test_unsupported", "open_failed", "mic_unavailable", "mic_denied", "mic_failed", "mic_off", "no_speech", "asr_off", "asr_cloud_blocked", "tts_off", "tts_cloud_blocked", "speaker_unavailable", "speaker_failed", "metrics_unavailable", "vad_failed", "memory_sensitive", "export_failed", "not_found", "not_bundled", "not_cleanable", "trash_failed", "app_protected", "app_quit_failed", "app_open_failed", "ffmpeg_missing", "media_invalid", "media_failed", "media_exists", "media_timeout", "reveal_failed", "dedupe_refused", "echo_ignored", "document_unsupported", "pdftotext_missing", "document_too_large", "document_failed", "document_timeout", "document_locked", "documents_none", "web_bad_url", "web_private", "web_not_found", "web_status", "web_unsupported", "web_redirects", "web_other_site", "web_search_no_key", "web_search_key", "web_search_credits", "web_search_rate", "web_search_budget", "web_search_query", "web_timeout", "web_failed", "reminder_title", "reminder_past", "reminder_far", "reminder_too_many", "reminder_secret", "reminder_not_found", "shortcut_taken", "wake_needs_local_asr",
+      "test_unsupported", "open_failed", "mic_unavailable", "mic_denied", "mic_failed", "mic_off", "no_speech", "asr_off", "asr_cloud_blocked", "tts_off", "tts_cloud_blocked", "speaker_unavailable", "speaker_failed", "metrics_unavailable", "vad_failed", "memory_sensitive", "export_failed", "not_found", "not_bundled", "not_cleanable", "trash_failed", "app_protected", "app_quit_failed", "app_open_failed", "ffmpeg_missing", "media_invalid", "media_failed", "media_exists", "media_timeout", "reveal_failed", "dedupe_refused", "echo_ignored", "document_unsupported", "pdftotext_missing", "document_too_large", "document_failed", "document_timeout", "document_locked", "documents_none", "web_bad_url", "web_private", "web_not_found", "web_status", "web_unsupported", "web_redirects", "web_other_site", "web_search_no_key", "web_search_key", "web_search_credits", "web_search_rate", "web_search_budget", "web_search_query", "web_timeout", "web_failed", "reminder_title", "reminder_past", "reminder_far", "reminder_too_many", "reminder_secret", "reminder_not_found", "shortcut_taken", "wake_needs_local_asr", "skill_no_header", "skill_bad_name", "skill_empty", "skill_too_long", "skill_hidden_text", "skill_name_taken", "skill_not_found", "skill_changed", "skill_io",
     ];
     for (const code of codes) {
       expect(UZ[`errors.${code}`], code).toBeTruthy();

@@ -194,6 +194,34 @@ async fn list_models_loaded_models_and_unload() {
 }
 
 #[tokio::test]
+async fn a_loaded_model_keeps_its_large_context() {
+    use hamza_providers::Provider;
+    for (loaded, asked) in [(16_384, 16_384), (8_192, 8_192), (4_096, 8_192)] {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/api/ps"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "models":[{"name":"qwen3:8b","size":1,"context_length":loaded}]
+            })))
+            .mount(&server)
+            .await;
+        Mock::given(method("POST"))
+            .and(path("/api/chat"))
+            .and(body_partial_json(json!({"options":{"num_ctx":asked}})))
+            .respond_with(ResponseTemplate::new(200).set_body_string("{\"done\":true}\n"))
+            .expect(1)
+            .mount(&server)
+            .await;
+        let ollama = OllamaProvider::new(
+            entry_at("ollama", &server.uri()),
+            new_http_client().unwrap(),
+        );
+        let request = ChatRequest::new("qwen3:8b", vec![Message::user("salom")]);
+        assert!(ollama.chat(request).await.is_ok(), "{loaded}");
+    }
+}
+
+#[tokio::test]
 async fn dropping_the_stream_cancels_the_http_request() {
     let first = format!(
         "{}\n",
@@ -204,7 +232,10 @@ async fn dropping_the_stream_cancels_the_http_request() {
         json!({"message":{"role":"assistant","content":""},"done":false})
     );
     let (base, disconnected) = hanging_stream_server("application/x-ndjson", first, filler);
-    let p = provider_at("ollama", &base, None);
+    // The server takes one connection; at the smallest context no `/api/ps` check is made.
+    let p = OllamaProvider::new(entry_at("ollama", &base), new_http_client().unwrap())
+        .with_num_ctx(2_048);
+    use hamza_providers::Provider;
     let mut s = p.chat(req()).await.unwrap();
     assert_eq!(
         s.next().await.unwrap().unwrap(),

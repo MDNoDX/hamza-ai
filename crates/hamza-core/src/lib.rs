@@ -17,6 +17,7 @@ mod providers;
 pub mod reminders;
 pub mod search;
 pub mod shell;
+mod skills;
 pub mod storage;
 mod voice;
 pub mod wake;
@@ -784,6 +785,7 @@ mod tests {
                 "memory.manage",
                 "notes.create",
                 "reminders.manage",
+                "skills.manage",
                 "storage.cleanup",
                 "storage.scan",
                 "system.metrics",

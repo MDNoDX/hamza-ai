@@ -1,5 +1,5 @@
 import { Button, EmptyState, Skeleton, StatusBadge, type StatusTone } from "@hamza/ui";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import type { ModelRefView, ProviderView } from "@hamza/ipc-types";
 import { ApprovalCard } from "../ask/ApprovalCard";
 import { KEY_NOTICES, NewKeyButton } from "../ask/NewKeyButton";
@@ -9,14 +9,14 @@ import { HandsFree } from "../voice/HandsFree";
 import { TalkButton } from "../voice/TalkButton";
 import { useMic } from "../voice/mic";
 import { ReadAloud } from "../voice/ReadAloud";
-import { voiceTrace } from "../voice/trace";
 import { useSpeech } from "../voice/speech";
 import { MessageList } from "../ask/MessageList";
 import { newId, useAskSession } from "../ask/session";
+import { useSend } from "../ask/send";
 import { Orb } from "../orb/Orb";
 import { deriveOrbState } from "../orb/orbState";
 import { isRunning, type AskState, type PlanState, type ToolActivity } from "../ask/run";
-import { errorCode, pickCapabilities, useCore, type CoreState } from "../core";
+import { pickCapabilities, useCore, type CoreState } from "../core";
 import { CoreNotice } from "../components/CoreNotice";
 import { AskIcon, ShieldIcon } from "../components/icons";
 import { useI18n, type I18n } from "../i18n";
@@ -69,51 +69,7 @@ export function AskPage() {
     state.kind === "ready" &&
     pickCapabilities(state.capabilities, ["voice.live"]).found.some((c) => c.status.status === "available");
 
-  const send = useCallback(
-    (text: string) => {
-      if (runId) {
-        // Mid-run: the text becomes an instruction for the next safe point.
-        dispatch({ type: "instruct", userId: newId("u"), text });
-        void ipc.chatInstruct(runId, text).catch(() => undefined);
-        return;
-      }
-      const id = newId("run");
-      dispatch({ type: "send", runId: id, userId: newId("u"), assistantId: newId("a"), text });
-      voiceTrace.sent(id);
-      ipc
-        .chatSend(
-          {
-            runId: id,
-            conversationId: conversationId.current,
-            text,
-            locale: i18n.locale,
-            localOnly,
-            model: localOnly ? null : model,
-          },
-          (event) => {
-            voiceTrace.chatEvent(id, event);
-            dispatch({ type: "event", runId: id, event });
-          },
-        )
-        .then((summary) => {
-          // `done` normally arrives first; this covers a run that ended without one.
-          if (summary.outcome === "error") {
-            voiceTrace.runFailed(id);
-            dispatch({ type: "failed", runId: id, code: summary.errorCode ?? "unknown", message: "" });
-          }
-        })
-        .catch((error: unknown) => {
-          voiceTrace.runFailed(id);
-          dispatch({
-            type: "failed",
-            runId: id,
-            code: errorCode(error),
-            message: error instanceof Error ? error.message : String(error),
-          });
-        });
-    },
-    [runId, i18n.locale, localOnly, model, dispatch, conversationId],
-  );
+  const send = useSend();
 
   const stop = () => {
     if (runId) void ipc.chatCancel(runId);
@@ -158,17 +114,17 @@ export function AskPage() {
             ? {
                 voice: (
                   <>
-                    {handsFreeReady && <HandsFree localOnly={localOnly} onSend={send} />}
+                    {handsFreeReady && <HandsFree localOnly={localOnly} onSend={(text) => send(text)} />}
                     <TalkButton
                       localOnly={localOnly}
                       onText={(text) => setDictated((d) => ({ seq: (d?.seq ?? 0) + 1, text }))}
-                      onSend={send}
+                      onSend={(text) => send(text)}
                     />
                   </>
                 ),
               }
             : {})}
-          {...(reason === undefined && restored ? { onSend: send } : {})}
+          {...(reason === undefined && restored ? { onSend: (text: string) => send(text) } : {})}
           {...(reason === undefined ? {} : { disabledReason: reason })}
           {...(running ? { hint: i18n.t("ask.instructHint") } : {})}
         />
@@ -278,7 +234,8 @@ function ChatToolbar({ ask, enabled, providers, localOnly, onLocalOnly, model, o
   );
 }
 
-function RunPanel({ ask }: { ask: AskState }) {
+/** Tool activity, plan, notices and approval cards of the current run. */
+export function RunPanel({ ask }: { ask: AskState }) {
   const { t, errorMessage } = useI18n();
   const { run } = ask;
   const respond = (id: string, approve: boolean, always: boolean) => {

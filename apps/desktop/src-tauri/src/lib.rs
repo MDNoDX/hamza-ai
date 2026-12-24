@@ -68,6 +68,13 @@ async fn chat_send(
     ipc(core.chat_send(request, sink).await)
 }
 
+/// Loads the local model before a live conversation; `false` when a cloud model will answer.
+#[tauri::command]
+async fn chat_warm(core: State<'_, AppCore>, locale: String, local_only: bool) -> IpcResult<bool> {
+    let core = core.inner().clone();
+    ipc(core.chat_warm(&locale, local_only).await)
+}
+
 /// Opens the default microphone; levels stream over `on_level` until `mic_stop`.
 #[tauri::command]
 fn mic_start(core: State<'_, AppCore>, on_level: Channel<MicEventView>) -> IpcResult<MicInfoView> {
@@ -138,12 +145,17 @@ fn voice_speak_stop(core: State<'_, AppCore>) -> bool {
 async fn voice_listen_start(
     core: State<'_, AppCore>,
     local_only: bool,
+    conversation: bool,
     on_event: Channel<ListenEventView>,
 ) -> IpcResult<()> {
     let sink: ListenSink = Arc::new(move |event| {
         let _ = on_event.send(event);
     });
-    ipc(core.voice_listen_start(local_only, sink))
+    ipc(if conversation {
+        core.voice_converse_start(local_only, sink)
+    } else {
+        core.voice_listen_start(local_only, sink)
+    })
 }
 
 #[tauri::command]
@@ -384,6 +396,59 @@ async fn document_pick(
         None => Ok(None),
         Some(path) => ipc(core.document_open(&path).await).map(Some),
     }
+}
+
+#[tauri::command]
+fn skills_list(core: State<'_, AppCore>) -> IpcResult<Vec<hamza_core::ipc::SkillView>> {
+    ipc(core.skills_list())
+}
+
+#[tauri::command]
+fn skill_set_enabled(
+    core: State<'_, AppCore>,
+    name: String,
+    enabled: bool,
+    hash: String,
+) -> IpcResult<Vec<hamza_core::ipc::SkillView>> {
+    ipc(core.skill_set_enabled(&name, enabled, &hash))
+}
+
+#[tauri::command]
+fn skill_save(
+    core: State<'_, AppCore>,
+    req: hamza_core::ipc::SkillSaveRequest,
+) -> IpcResult<Vec<hamza_core::ipc::SkillView>> {
+    ipc(core.skill_save(req))
+}
+
+/// The macOS open panel (main thread), then a copy of the chosen SKILL.md. `None` when cancelled.
+#[tauri::command]
+async fn skill_import(
+    app: tauri::AppHandle,
+    core: State<'_, AppCore>,
+    message: String,
+) -> IpcResult<Option<Vec<hamza_core::ipc::SkillView>>> {
+    let (tx, rx) = std::sync::mpsc::channel();
+    app.run_on_main_thread(move || {
+        let _ = tx.send(AppCore::pick_file(&message));
+    })
+    .map_err(internal)?;
+    let picked = tauri::async_runtime::spawn_blocking(move || rx.recv())
+        .await
+        .map_err(internal)?
+        .map_err(internal)?;
+    match ipc(picked)? {
+        None => Ok(None),
+        Some(path) => ipc(core.skill_import(&path)).map(Some),
+    }
+}
+
+#[tauri::command]
+fn skill_delete(
+    core: State<'_, AppCore>,
+    name: String,
+) -> IpcResult<Vec<hamza_core::ipc::SkillView>> {
+    ipc(core.skill_delete(&name))
 }
 
 /// Read a document again (e.g. after it changed on disk).
@@ -875,6 +940,7 @@ pub fn run() -> tauri::Result<()> {
             chat_pause,
             chat_instruct,
             chat_reset,
+            chat_warm,
             approval_respond,
             providers_list,
             provider_set_key,
@@ -929,6 +995,11 @@ pub fn run() -> tauri::Result<()> {
             memory_overview,
             memory_save,
             memory_delete,
+            skills_list,
+            skill_set_enabled,
+            skill_save,
+            skill_import,
+            skill_delete,
             reminders_list,
             reminder_create,
             reminder_set_enabled,

@@ -1665,3 +1665,108 @@ textarea:focus-visible,
   gap: var(--hz-space-3);
   margin-top: var(--hz-space-3);
 }
+
+/* Live voice conversation */
+.live {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: var(--hz-space-3);
+  max-width: 720px;
+  margin: 0 auto;
+}
+.live__orb {
+  --orb-size: 260px;
+}
+.live__orb .orb__label {
+  display: none;
+}
+.live__state {
+  margin: 0;
+  font-size: var(--hz-text-xl);
+  text-align: center;
+}
+.live__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--hz-space-3);
+}
+.live__captions {
+  display: grid;
+  gap: var(--hz-space-2);
+  width: 100%;
+  max-height: 34vh;
+  overflow-y: auto;
+}
+.live__captions p {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.live__heard {
+  color: var(--hz-color-text-muted);
+}
+.live__reply {
+  font-size: var(--hz-text-lg);
+}
+.live__who {
+  margin-right: var(--hz-space-1);
+  font-size: var(--hz-text-xs);
+  color: var(--hz-color-text-subtle);
+}
+.live__warn {
+  margin: 0;
+  color: var(--hz-color-warning);
+}
+.live__note {
+  margin: 0;
+  font-size: var(--hz-text-xs);
+  color: var(--hz-color-text-muted);
+}
+.live__foot {
+  display: grid;
+  justify-items: center;
+  gap: var(--hz-space-2);
+  text-align: center;
+}
+
+/* Skills */
+.skill__text {
+  flex-basis: 100%;
+  min-width: 0;
+}
+.skill__text pre {
+  max-height: 320px;
+  margin: var(--hz-space-2) 0;
+  padding: var(--hz-space-3);
+  overflow: auto;
+  border-radius: var(--hz-radius-md);
+  background: var(--hz-color-bg-deep);
+  font-family: var(--hz-font-mono);
+  font-size: var(--hz-text-xs);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.skill .reminder__main {
+  flex: 1 1 260px;
+}
+.skill .setup__actions {
+  flex-wrap: wrap;
+  margin-top: 0;
+}
+.skill-form,
+.skill-form__row {
+  display: grid;
+  gap: var(--hz-space-2);
+}
+.skill-form input,
+.skill-form textarea {
+  width: 100%;
+  padding: var(--hz-space-2) var(--hz-space-3);
+  border: 1px solid var(--hz-color-border);
+  border-radius: var(--hz-radius-md);
+  background: var(--hz-color-bg-deep);
+  color: var(--hz-color-text);
+  font: inherit;
+}

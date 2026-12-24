@@ -7,6 +7,8 @@ import { ActivityPage } from "./pages/ActivityPage";
 import { AskPage } from "./pages/AskPage";
 import { DestinationPage } from "./pages/DestinationPage";
 import { HomePage } from "./pages/HomePage";
+import { LivePage } from "./pages/LivePage";
+import { SkillsPage } from "./skills/SkillsPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { StoragePage } from "./storage/StoragePage";
 import { AppsPage } from "./apps/AppsPage";
@@ -30,6 +32,10 @@ function Page({ route }: { route: DestinationId }) {
       return <HomePage />;
     case "ask":
       return <AskPage />;
+    case "voice":
+      return <LivePage />;
+    case "skills":
+      return <SkillsPage />;
     case "activity":
       return <ActivityPage />;
     case "settings":
@@ -57,13 +63,19 @@ function Page({ route }: { route: DestinationId }) {
   }
 }
 
-/** The global "call HAMZA" key: go to Ask and start listening. */
+/** The global "call HAMZA" key: start a live conversation, or listen on Ask when voice is not set up. */
 function Summoner({ navigate }: { navigate: (id: DestinationId) => void }) {
   useEffect(() => {
     if (!isTauri()) return;
     const call = () => {
-      navigate("ask");
-      requestSummon();
+      void ipc
+        .voiceSettings()
+        .then((v) => v.asr !== null && v.tts !== null)
+        .catch(() => false)
+        .then((live) => {
+          navigate(live ? "voice" : "ask");
+          requestSummon();
+        });
     };
     void ipc
       .summonWatch(call)

@@ -31,6 +31,32 @@ pub trait AudioOut: Send + Sync {
         sample_rate: u32,
         on_event: Box<dyn FnMut(PlaybackEvent) + Send>,
     ) -> Result<Box<dyn Playback>, VoiceError>;
+
+    /// Only the user hears it (headphones), so the microphone does not pick it up.
+    fn is_private(&self) -> bool {
+        false
+    }
+}
+
+/// Whether an output device's name says it is worn on or in the ears. An unknown name counts as
+/// a speaker: then HAMZA does not listen while it speaks, and never hears itself.
+pub fn is_headphones(name: &str) -> bool {
+    let name = name.to_lowercase();
+    [
+        "airpods",
+        "headphone",
+        "earphone",
+        "headset",
+        "earbud",
+        "buds",
+        "beats fit",
+        "beats studio",
+        "naushnik",
+        "наушник",
+        "quloqchin",
+    ]
+    .iter()
+    .any(|w| name.contains(w))
 }
 
 /// A running playback; dropping it stops it.
@@ -71,6 +97,13 @@ impl Drop for CpalPlayback {
 }
 
 impl AudioOut for CpalOut {
+    fn is_private(&self) -> bool {
+        cpal::default_host()
+            .default_output_device()
+            .and_then(|d| d.description().ok())
+            .is_some_and(|d| is_headphones(d.name()))
+    }
+
     fn play(
         &self,
         samples: Vec<f32>,
@@ -215,4 +248,24 @@ where
             None,
         )
         .map_err(|e| VoiceError::Backend(e.to_string()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_worn_devices_count_as_headphones() {
+        for n in [
+            "AirPods Pro #2",
+            "External Headphones",
+            "Galaxy Buds2",
+            "Наушники",
+        ] {
+            assert!(is_headphones(n), "{n}");
+        }
+        for n in ["MacBook Pro Speakers", "JBL Flip 5", "LG TV", ""] {
+            assert!(!is_headphones(n), "{n}");
+        }
+    }
 }

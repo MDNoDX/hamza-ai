@@ -1,6 +1,6 @@
 # Project Status
 
-Last updated: 2026-12-09 (Phase 5: voice, memory, one-item Keychain vault, free-first routing with key failover — see NEXT_STEPS)
+Last updated: 2026-12-24 (live conversation page, skills — see BUILD_LOG)
 
 | Phase | Status | Notes |
 |---|---|---|
@@ -17,7 +17,8 @@ Last updated: 2026-12-09 (Phase 5: voice, memory, one-item Keychain vault, free-
 | 10 Software engineering | PLANNED | New order in `UPDATED_MASTER_ROADMAP.md` |
 | 11 Documents & research | IN_DEVELOPMENT | 11a (P-46): new crate `hamza-docs` — PDF text with the owner's Poppler `pdftotext`, DOCX/DOC/RTF/ODT/HTML with macOS `textutil -noload`, plain text; agent tool `document_read` (READ_ONLY, External output, read in parts); Studio → Hujjatlar page with a hand-off to Ask. 11b (P-47): XLSX sheets and PPTX slides with notes, read in-process (own read-only ZIP reader with zip-bomb limits). Tested with real pdftotext/textutil and real openpyxl/python-pptx files in Rust tests, the page with mocks; not yet tried in the packaged app. 11c (P-48): `document_create` makes new DOCX/XLSX files in ~/Documents/HAMZA after approval (checked with textutil, python-docx, openpyxl; not yet in Office or the packaged app). 11d (P-49): `hamza-web` + `web_fetch` read one public page with links for cited answers (SSRF-safe, per-site approval, secret-in-URL refusal); Ask → Tadqiqot page. Checked on example.com and Wikipedia, and on 2026-12-20 in the packaged app (Research page, local-model chat with approval; summary cites the page after the 16K context fix, P-52). 11e (P-51): web search with the owner's Brave key (`web_search`, query shown for approval, 900/month cap inside Brave's free credit) on the Research page and for the agent; tested against a fake Brave API only — no real key yet. A real browser (Playwright) for JavaScript pages is still planned |
 | 12 Automations | IN_DEVELOPMENT | 12a (P-53): local reminders — Tasks → Eslatmalar page (add, pause, resume, delete), agent tool `reminder_create` behind approval, watcher thread, macOS notification (bundled app) + in-app alert; audited. Unit/page tests pass; a real notification in the packaged app is not yet confirmed. Scheduled workflows that prepare drafts are next |
-| 13–14 | PLANNED | New order in `UPDATED_MASTER_ROADMAP.md` |
+| 13 Self-development | IN_DEVELOPMENT | Skills (P-60) IMPLEMENTED: 13 built-in, own, `SKILL.md` import with review; chosen without a model. Tests pass and the choice was checked live with qwen3:8b. Self-diagnostics, self-repair and skill generation are PLANNED |
+| 14 | PLANNED | New order in `UPDATED_MASTER_ROADMAP.md` |
 
 ## Phase 2 exit check (2026-12-06)
 

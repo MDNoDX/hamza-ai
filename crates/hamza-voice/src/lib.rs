@@ -22,7 +22,7 @@ pub use echo::{ECHO_WINDOW, is_echo};
 pub use endpoint::{Chunker, EndpointConfig, EndpointEvent, Endpointer, SpeechDetector};
 pub use level::{LEVELS_PER_SECOND, Level, LevelMeter};
 pub use listen::{ECHO_TAIL, ListenEvent, ListenPause, Listener, Tap};
-pub use playback::{AudioOut, CpalOut, Playback, PlaybackEvent};
+pub use playback::{AudioOut, CpalOut, Playback, PlaybackEvent, is_headphones};
 pub use recorder::Recorder;
 pub use silero::{SILERO_CHUNK, SileroVad, VadError};
 

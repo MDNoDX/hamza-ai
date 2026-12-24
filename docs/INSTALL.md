@@ -28,9 +28,12 @@ va Applicationsʼga qoʻyadi. Faqat tekshirish uchun: `scripts/install.sh --chec
   Kalit faqat macOS Keychainʼda saqlanadi.
 
 ### Ovoz bilan ishlatish
-1. Sozlamalar → Ovoz: nutqni matnga aylantirish modelini tanlang (odatda oʻchiq).
-2. Istalgan ilovada **⌥ Space** ni bosing: HAMZA ochiladi va tinglaydi. Tugmani Sozlamalar → Fon
-   rejimida almashtirish yoki oʻchirish mumkin.
+1. **Ovoz** sahifasini oching va nutq modellarini tanlang (odatda oʻchiq): biri gapingizni matnga
+   aylantiradi, biri javobni oʻqiydi. Bulut modeli tanlansa, ovozingiz oʻsha provayderga yuboriladi.
+2. **Suhbatni boshlash** tugmasini yoki istalgan ilovada **⌥ Space** ni bosing va gapiring. HAMZA javobni
+   ovozda aytadi va yana tinglaydi. Tugmani Sozlamalar → Fon rejimida almashtirish mumkin.
+   Quloqchin bilan HAMZAning gapini boʻlsangiz ham boʻladi; karnayda uni tugma bilan toʻxtating.
+   «Toʻxta» — oʻqishni toʻxtatadi, «Suhbatni tugat» — suhbatni yopadi.
 3. «Hamza, …» deb nom bilan chaqirish faqat nutq modeli shu Macʼda ishlasa yoqiladi. Hozir buning
    uchun alohida mahalliy nutq serveri kerak (`~/ai-voice`); u HAMZA bilan birga kelmaydi.
 
@@ -71,9 +74,11 @@ and 5–10 GB of disk space, which `cargo clean` frees again.
   the macOS Keychain.
 
 ### Using your voice
-1. Settings → Voice: pick a speech-to-text model (off by default).
-2. Press **⌥ Space** in any app: HAMZA opens and listens. Change or turn off the key in Settings →
-   Background mode.
+1. Open the **Voice** page and choose the speech models (off by default): one turns your speech into
+   text, one reads replies aloud. With a cloud model your voice is sent to that provider.
+2. Press **Start conversation**, or **⌥ Space** in any app, and talk. HAMZA answers aloud and listens
+   again. Change the key in Settings → Background mode. With headphones you can talk over HAMZA; on
+   loudspeakers stop it with the button. "Stop" ends the reading, "end the conversation" closes it.
 3. Calling it by name ("Hamza, …") is offered only when the speech model runs on this Mac. Today that
    needs a separate local speech server (`~/ai-voice`), which does not come with HAMZA.
 

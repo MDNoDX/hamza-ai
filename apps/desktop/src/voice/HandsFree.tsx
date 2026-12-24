@@ -1,153 +1,39 @@
 import { Button } from "@hamza/ui";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { errorCode } from "../core";
+import { useEffect, useRef } from "react";
 import { useI18n } from "../i18n";
-import { ipc, type ListenEventView } from "../ipc";
-import { useMic } from "./mic";
 import { useSpeech } from "./speech";
 import { onSummon } from "./summon";
-import { voiceTrace } from "./trace";
+import { useHandsFree } from "./useHandsFree";
 
-type Phase =
-  | { kind: "off" }
-  | { kind: "starting" }
-  | { kind: "listening" }
-  | { kind: "woke" }
-  | { kind: "hearing" }
-  | { kind: "transcribing" };
-
-/**
- * Hands-free mode for the Ask page: the native side detects the end of each sentence (Silero
- * VAD on the Mac) and sends the turn to the chosen speech-to-text model; the text is sent as a
- * message. HAMZA does not listen while it reads aloud. Listening stops when the page is left.
- */
+/** Hands-free switch of the Ask page: each finished spoken turn is sent as a message. */
 export function HandsFree({ localOnly, onSend }: { localOnly: boolean; onSend: (text: string) => void }) {
   const { t, errorMessage } = useI18n();
-  const mic = useMic();
   const speech = useSpeech();
-  const [phase, setPhase] = useState<Phase>({ kind: "off" });
-  const [error, setError] = useState<string | null>(null);
-  const generation = useRef(0);
-  const [wake, setWake] = useState(false);
-  const send = useRef(onSend);
-  send.current = onSend;
-
-  const onEvent = useCallback((gen: number, e: ListenEventView) => {
-    if (gen !== generation.current) return;
-    switch (e.event) {
-      case "speech_started":
-        setError(null);
-        setPhase({ kind: "hearing" });
-        return;
-      case "transcribing":
-        voiceTrace.speechEnded();
-        setPhase({ kind: "transcribing" });
-        return;
-      case "transcript": {
-        const text = e.data.text.trim();
-        setPhase({ kind: "listening" });
-        if (!text) {
-          voiceTrace.transcribed(null);
-          setError("no_speech");
-          return;
-        }
-        voiceTrace.transcribed({ asrMs: e.data.asrMs, audioMs: e.data.audioMs });
-        send.current(text);
-        return;
-      }
-      case "woke":
-        voiceTrace.transcribed(null);
-        setError(null);
-        setPhase({ kind: "woke" });
-        return;
-      case "ignored":
-        voiceTrace.transcribed(null);
-        setPhase({ kind: "listening" });
-        return;
-      case "failed":
-        voiceTrace.transcribed(null);
-        setError(e.data.code);
-        setPhase({ kind: "listening" });
-    }
-  }, []);
-
-  const stop = useCallback(() => {
-    generation.current++;
-    setPhase({ kind: "off" });
-    void ipc.voiceListenStop().catch(() => undefined);
-  }, []);
-
-  const start = useCallback(async () => {
-    const gen = ++generation.current;
-    setError(null);
-    setPhase({ kind: "starting" });
-    if (mic.status.kind !== "on" && !(await mic.start())) {
-      if (gen === generation.current) setPhase({ kind: "off" }); // the mic shows its own message
-      return;
-    }
-    try {
-      await ipc.voiceListenStart(localOnly, (e) => onEvent(gen, e));
-      const settings = await ipc.voiceSettings().catch(() => null);
-      if (gen !== generation.current) return;
-      setWake(settings?.wake ?? false);
-      // A turn may already have started while the settings were read.
-      setPhase((p) => (p.kind === "starting" ? { kind: "listening" } : p));
-    } catch (e) {
-      if (gen !== generation.current) return;
-      setError(errorCode(e));
-      setPhase({ kind: "off" });
-    }
-  }, [mic, localOnly, onEvent]);
+  const listen = useHandsFree({ localOnly, onText: onSend });
+  const { phase, error, wake, start, stop } = listen;
 
   // The "call HAMZA" key: start listening, or start over (being called needs no wake word).
-  const startRef = useRef(start);
-  startRef.current = start;
-  const kind = useRef(phase.kind);
-  kind.current = phase.kind;
+  const latest = useRef(listen);
+  latest.current = listen;
   useEffect(
     () =>
       onSummon("handsFree", () => {
-        if (kind.current === "off" || kind.current === "listening" || kind.current === "woke") void startRef.current();
+        const now = latest.current;
+        if (now.phase === "off" || now.phase === "listening" || now.phase === "woke") void now.start();
       }),
     [],
   );
 
-  // The privacy switch changed while listening: restart under the new rule.
-  const on = phase.kind !== "off";
-
-  const previousLocal = useRef(localOnly);
-  useEffect(() => {
-    if (previousLocal.current === localOnly) return;
-    previousLocal.current = localOnly;
-    if (on) void start();
-  }, [localOnly, on, start]);
-
-  // The mic closed (stopped, failed, or another window took it): listening is over.
-  useEffect(() => {
-    if (on && phase.kind !== "starting" && mic.status.kind !== "on") {
-      generation.current++;
-      setPhase({ kind: "off" });
-    }
-  }, [on, phase.kind, mic.status.kind]);
-
-  // Leaving the Ask page stops listening.
-  useEffect(
-    () => () => {
-      generation.current++;
-      void ipc.voiceListenStop().catch(() => undefined);
-    },
-    [],
-  );
-
+  const on = phase !== "off";
   const speaking = speech.status.kind === "playing" || speech.status.kind === "preparing";
   const status =
-    phase.kind === "off" || phase.kind === "starting"
+    phase === "off" || phase === "starting"
       ? null
       : speaking
         ? t("handsFree.paused")
-        : wake && phase.kind === "listening"
+        : wake && phase === "listening"
           ? t("handsFree.listeningWake")
-          : t(`handsFree.${phase.kind}`);
+          : t(`handsFree.${phase}`);
 
   return (
     <span className="talk">
@@ -166,7 +52,7 @@ export function HandsFree({ localOnly, onSend }: { localOnly: boolean; onSend: (
         variant={on ? "primary" : "ghost"}
         size="sm"
         aria-pressed={on}
-        disabled={phase.kind === "starting"}
+        disabled={phase === "starting"}
         onClick={() => (on ? stop() : void start())}
       >
         {t("handsFree.toggle")}

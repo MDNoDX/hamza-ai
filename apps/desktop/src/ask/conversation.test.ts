@@ -18,6 +18,16 @@ describe("conversationReducer", () => {
     expect(s.messages).toEqual([{ id: "u1", role: "user", text: "hello", status: "complete" }]);
   });
 
+  it("a run that goes on after an instruction answers in a new bubble; an empty one is dropped", () => {
+    const base: ConversationEvent[] = [
+      { type: "assistant-start", id: "a1" },
+      { type: "user", id: "u2", text: "davomi" },
+    ];
+    expect(run([...base, { type: "assistant-next", id: "a1" }]).messages.map((m) => m.id)).toEqual(["u2"]);
+    const kept = run([base[0]!, { type: "assistant-delta", id: "a1", text: "Ha" }, base[1]!, { type: "assistant-next", id: "a1" }]);
+    expect(kept.messages[0]).toMatchObject({ id: "a1", text: "Ha", status: "complete" });
+  });
+
   it("streams assistant deltas into one message and completes it", () => {
     const s = run([
       { type: "user", id: "u1", text: "hi" },

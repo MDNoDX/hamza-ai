@@ -184,7 +184,13 @@ function applyEvent(state: AskState, event: ChatEventView): AskState {
       const steps = plan.steps.map((s) => (s.idx === event.data.idx ? { ...s, status: event.data.status } : s));
       return { ...state, run: { ...run, plan: { ...plan, steps } } };
     }
-    case "instruction_received":
+    case "instruction_received": {
+      // What comes next answers the instruction: it gets its own bubble below it.
+      const next = `${id}+`;
+      let conversation = conv({ type: "assistant-next", id });
+      conversation = conversationReducer(conversation, { type: "assistant-start", id: next });
+      return { ...state, conversation, run: { ...run, assistantId: next } };
+    }
     case "usage":
       return state;
     case "error":

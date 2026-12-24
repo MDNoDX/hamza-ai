@@ -42,8 +42,13 @@ pub(crate) fn redact_request_for_cloud(req: &mut ChatRequest) {
     if let Some(system) = req.system.as_mut() {
         clean(system);
     }
-    for m in req.messages.iter_mut().filter(|m| m.role != Role::User) {
-        for part in m.content.iter_mut() {
+    for m in req.messages.iter_mut() {
+        // In a user message only the last part is the user's; notes in front are HAMZA's own.
+        let own = match m.role {
+            Role::User => m.content.len().saturating_sub(1),
+            _ => m.content.len(),
+        };
+        for part in m.content.iter_mut().take(own) {
             match part {
                 ContentPart::Text { text } => clean(text),
                 ContentPart::ToolResult { content, .. } => clean(content),
@@ -581,7 +586,15 @@ mod tests {
         let mut req = ChatRequest::new(
             "m",
             vec![
-                Message::user("my password: kept-as-typed"),
+                Message {
+                    role: Role::User,
+                    content: [
+                        "memory: wifi password: Zxcv!2026",
+                        "my password: kept-as-typed",
+                    ]
+                    .map(|text| ContentPart::Text { text: text.into() })
+                    .into(),
+                },
                 Message {
                     role: Role::Tool,
                     content: vec![ContentPart::ToolResult {
@@ -605,6 +618,7 @@ mod tests {
         let sent = serde_json::to_string(&req).unwrap();
         assert!(!sent.contains("482913"), "{sent}");
         assert!(!sent.contains("Qwerty!2026"), "{sent}");
+        assert!(!sent.contains("Zxcv!2026"), "HAMZA's notes: {sent}");
         assert!(!sent.contains("731904"), "tool-call arguments: {sent}");
         assert!(sent.contains("notes_create") && sent.contains("\"c2\""));
         assert!(sent.contains("kept-as-typed"), "{sent}");

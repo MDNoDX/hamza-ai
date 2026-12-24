@@ -54,7 +54,7 @@ export const uz = {
       title: "HAMZA bilan suhbat",
       summary: "Bulutli yoki mahalliy model bilan suhbat; biror narsani oʻzgartirishdan oldin tasdiq soʻraladi.",
     },
-    voice: { title: "Jonli ovoz", summary: "Bosib gaplashish va gapni boʻlish imkoniyati bilan qoʻlsiz suhbat." },
+    voice: { title: "Jonli ovoz", summary: "HAMZA bilan ovozda suhbat: bir marta bosing, gapiring, javobini eshiting." },
     research: { title: "Tadqiqot", summary: "Haqiqiy sahifalarni ochib, manba keltiradigan veb tadqiqot." },
     memory: {
       title: "Xotira",
@@ -77,7 +77,7 @@ export const uz = {
     settings: { title: "Sozlamalar", summary: "Ushbu versiya, uning maʼlumotlar jildi va interfeys sozlamalari." },
     models: { title: "AI modellar", summary: "Bulutli provayderlar va mahalliy modellar — hajmi, RAM va litsenziyasi bilan." },
     integrations: { title: "Integratsiyalar", summary: "Ulangan hisoblar: minimal ruxsatlar va bir bosishda bekor qilish." },
-    skills: { title: "Koʻnikmalar", summary: "Oʻrnatilgan koʻnikmalar; yaratilganlari faqat tasdiqingizdan keyin ishlaydi." },
+    skills: { title: "Koʻnikmalar", summary: "Tarjima, xat, reja va boshqa ishlar uchun tayyor hamda oʻzingiz yozgan koʻrsatmalar." },
   },
 
   core: {
@@ -234,7 +234,7 @@ export const uz = {
       },
     },
     voice: {
-      live: { title: "Qoʻlsiz ovoz", description: "Tugma bosmasdan gapiring: gap tugashi shu Macʼda aniqlanadi, keyin tur siz tanlagan nutqni matnga aylantirish modeliga yuboriladi. HAMZA ovozda oʻqiyotganda tinglamaydi." },
+      live: { title: "Qoʻlsiz ovoz", description: "Tugma bosmasdan gapiring: gap tugashi shu Macʼda aniqlanadi, keyin tur siz tanlagan nutqni matnga aylantirish modeliga yuboriladi. Quloqchin taqilsa, HAMZA gapirayotganda ham tinglaydi va gapini boʻlish mumkin; karnayda oʻz ovozini eshitmasligi uchun kutadi." },
       mic: {
         title: "Mikrofon",
         description: "Mac mikrofoni orqali tinglash; hozircha faqat ovoz balandligi ishlatiladi, audio saqlanmaydi.",
@@ -251,7 +251,7 @@ export const uz = {
     skills: {
       manage: {
         title: "Koʻnikmalar",
-        description: "Koʻnikmalarni yuklash; yaratilganlarini faqat tasdiqdan keyin yoqish.",
+        description: "Bitta ish turi uchun tayyor va oʻzingiz yozgan koʻrsatmalar (tarjima, xat, reja…). Faqat matn: koʻnikma hech narsani ishga tushirmaydi, qoʻshilgani esa oʻqib chiqmaguningizcha oʻchiq turadi.",
       },
     },
     integrations: {
@@ -294,6 +294,15 @@ export const uz = {
     speaker_failed: "Ovoz chiqarish toʻxtab qoldi (qurilma uzilgan boʻlishi mumkin).",
     vad_failed: "Gap tugashini aniqlovchi model ishga tushmadi. «Gapirish» tugmasidan foydalaning.",
     metrics_unavailable: "macOS tizim koʻrsatkichlarini bermadi. Birozdan keyin qayta urinib koʻriladi.",
+    skill_no_header: "Fayl boshida nomi va tavsifi yoʻq (SKILL.md koʻrinishida emas).",
+    skill_bad_name: "Buyruq nomida faqat lotin kichik harflari, raqam va bitta chiziqcha boʻlsin (64 belgigacha).",
+    skill_empty: "Tavsif va koʻrsatma matni kerak.",
+    skill_too_long: "Koʻnikma juda uzun: koʻrsatma 12 000 belgigacha boʻlishi mumkin.",
+    skill_hidden_text: "Matnda koʻrinmaydigan belgilar bor. Xavfsizlik uchun qabul qilinmadi.",
+    skill_name_taken: "Bu buyruq nomi band. Boshqa nom tanlang.",
+    skill_not_found: "Bunday koʻnikma topilmadi.",
+    skill_changed: "Koʻnikma matni siz koʻrganingizdan keyin oʻzgargan. Qaytadan oʻqib chiqing.",
+    skill_io: "Koʻnikma faylini oʻqib yoki yozib boʻlmadi.",
     memory_sensitive: "Bu parol, kalit yoki karta raqamiga oʻxshaydi — bunday narsalar xotiraga saqlanmaydi.",
     export_failed: "Eksport fayli yozilmadi. «Yuklanmalar» papkasiga yozish ruxsatini tekshiring.",
     not_found: "Bu yozuv endi mavjud emas. Roʻyxat yangilandi.",
@@ -583,6 +592,7 @@ export const uz = {
     audit_integrity:
       "Audit jurnali tekshiruvdan oʻtmadi: xavfsizlik uchun vositalarga ruxsat berilmaydi. Faollik sahifasini koʻring.",
     tools_unavailable: "Tanlangan model vositalar bilan ishlay olmaydi, shuning uchun HAMZA faqat matn bilan javob beradi.",
+    skill_used: "Koʻnikma ishlatilmoqda: /{provider}",
     memory_local_only:
       "Xotira bu suhbatga berilmadi: u faqat shu Macʼdagi modellarga beriladi. Sozlamalar → Xotira boʻlimida oʻzgartirish mumkin.",
   },
@@ -935,6 +945,63 @@ export const uz = {
     ttsCloudNote: "Bulut: javob matni shu provayder serverlariga yuboriladi.",
   },
 
+  skills: {
+    lead: "Koʻnikma — bitta ish turini yaxshi bajarish uchun koʻrsatma. HAMZA uni gapingizdagi soʻzlardan oʻzi tanlaydi yoki siz «/nomi» deb chaqirasiz. Koʻnikma faqat matn: hech narsani ishga tushirmaydi va ruxsatlarni oʻzgartirmaydi. Matni savolingiz bilan birga tanlangan modelga yuboriladi.",
+    own: "Oʻzingizniki",
+    ownEmpty: "Hali oʻzingizning koʻnikmangiz yoʻq. Yangisini yozing yoki SKILL.md faylini qoʻshing.",
+    builtin: "HAMZA bilan kelganlari",
+    create: "Yangi koʻnikma",
+    import: "SKILL.md faylini qoʻshish",
+    importPrompt: "SKILL.md faylini tanlang. Uni oʻqib, yoqmaguningizcha ishlamaydi.",
+    imported: "Koʻnikma qoʻshildi, lekin hali oʻchiq. Matnini oʻqing, keyin yoqing.",
+    use: "Ishlatish",
+    show: "Matnini koʻrish",
+    hide: "Yopish",
+    edit: "Tahrirlash",
+    remove: "Savatga",
+    confirmRemove: "Ha, Savatga",
+    cancel: "Bekor qilish",
+    save: "Saqlash va yoqish",
+    enable: "«{title}» yoqilgan",
+    review: "Oʻqidim, yoqish",
+    needsReview: "Yangi yoki oʻzgargan matn: oʻqib, tasdiqlamaguningizcha oʻchiq.",
+    triggers: "Chaqiruvchi soʻzlar: {words}",
+    form: {
+      title: "Nomi",
+      name: "Buyruq (lotin kichik harflari, raqam va chiziqcha)",
+      description: "Nima qiladi",
+      triggers: "Chaqiruvchi soʻzlar (vergul bilan)",
+      body: "Koʻrsatma: HAMZA buni qanday bajarsin",
+    },
+  },
+  live: {
+    start: "Suhbatni boshlash",
+    end: "Suhbatni tugatish",
+    interrupt: "Gapini boʻlish",
+    state: {
+      off: "Tayyor. Bir marta bosing va gaplashavering",
+      starting: "Mikrofon ochilmoqda…",
+      listening: "Sizni tinglayapman",
+      hearing: "Eshityapman…",
+      transcribing: "Gapingizni matnga aylantiryapman…",
+      thinking: "Oʻylayapman…",
+      speaking: "Gapiryapman",
+      approval: "Tasdigʻingiz kerak: pastdagi kartani koʻring",
+    },
+    hint: "«Toʻxta» yoki «boʻldi» desangiz jim boʻladi, «suhbatni tugat» desangiz suhbat yopiladi. Quloqchin taqsangiz, HAMZAning gapini ovozingiz bilan boʻlasiz; karnayda esa «Gapini boʻlish»ni bosing.",
+    idleEnded: "Uch daqiqa jimlikdan keyin suhbat yopildi va mikrofon oʻchirildi.",
+    models: "Nutqni taniydi: {asr}. Gapiradi: {tts}.",
+    change: "Oʻzgartirish",
+    fullText: "Toʻliq suhbat matni",
+    setup: {
+      title: "Ovozni yoqing",
+      lead: "Jonli suhbat uchun nutqni matnga aylantiradigan va javobni ovozda oʻqiydigan model kerak.",
+      offer: "Tavsiya: tinglash uchun {asr}, gapirish uchun {tts}. Suhbat paytida ovozingiz va javob matni shu xizmatga yuboriladi.",
+      enable: "Ovozni yoqish",
+      noKey: "Saqlangan kalitlar orasida ovozli modeli bor provayder yoʻq. Sozlamalarda Google Gemini kalitini qoʻshing yoki shu Mac ichidagi ovoz modelini tanlang.",
+      settings: "Ovoz sozlamalari",
+    },
+  },
   talk: {
     start: "Gapirish",
     stop: "Tugatish",

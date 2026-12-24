@@ -151,6 +151,9 @@ pub struct ChatSendRequest {
     /// Keep this conversation on this Mac (privacy tier P0: local models only).
     pub local_only: bool,
     pub model: Option<ModelRefView>,
+    /// Said aloud in a live conversation: the answer is short and made to be heard.
+    #[serde(default)]
+    pub spoken: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -636,6 +639,54 @@ pub enum ListenEventView {
     Failed {
         code: String,
     },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum SkillStateView {
+    On,
+    Off,
+    /// The file is new or changed since the owner turned it on: off until they read it again.
+    NeedsReview,
+    /// The file cannot be used (see `error_code`).
+    Broken,
+}
+
+/// One skill: instructions for one kind of work, shown in full.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct SkillView {
+    /// Also its command: `/name`.
+    pub name: String,
+    pub title: String,
+    pub title_en: Option<String>,
+    pub description: String,
+    pub description_en: Option<String>,
+    /// Words in a message that call for it.
+    pub triggers: Vec<String>,
+    pub body: String,
+    /// SHA-256 of the text shown; sent back when the owner turns the skill on.
+    pub hash: String,
+    /// Comes with HAMZA (cannot be edited or deleted, only turned off).
+    pub builtin: bool,
+    pub state: SkillStateView,
+    pub error_code: Option<String>,
+}
+
+/// A skill the owner wrote in HAMZA's own form.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct SkillSaveRequest {
+    pub name: String,
+    pub title: String,
+    pub description: String,
+    pub triggers: Vec<String>,
+    pub body: String,
+    /// Editing an existing skill (otherwise a taken name is refused).
+    pub replace: bool,
 }
 
 /// Streamed while a reply is read aloud.

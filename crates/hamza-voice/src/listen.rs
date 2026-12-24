@@ -29,13 +29,30 @@ pub const ECHO_TAIL: Duration = Duration::from_millis(300);
 pub struct ListenPause {
     owner: AtomicU64,
     next: AtomicU64,
+    /// HAMZA speaks into headphones: the microphone does not hear it, so listening goes on and
+    /// the user may interrupt by speaking.
+    open: AtomicBool,
     /// When the pause was last lifted (for the echo check after a reading).
     quiet_since: Mutex<Option<Instant>>,
 }
 
 impl ListenPause {
+    /// A reading that may be interrupted by voice (headphones): counts as a reading for the echo
+    /// check, but does not stop the listener.
+    pub fn hold_open(&self) -> u64 {
+        let token = self.hold();
+        self.open.store(true, Ordering::SeqCst);
+        token
+    }
+
+    /// A reading that may be interrupted by voice is going on.
+    pub fn is_open(&self) -> bool {
+        self.owner.load(Ordering::SeqCst) != 0 && self.open.load(Ordering::SeqCst)
+    }
+
     /// Pause for a new reading; returns its token.
     pub fn hold(&self) -> u64 {
+        self.open.store(false, Ordering::SeqCst);
         let token = self
             .next
             .fetch_add(1, Ordering::SeqCst)
@@ -70,7 +87,7 @@ impl ListenPause {
 
     /// Paused now, or the pause was lifted less than `window` ago.
     pub fn recently_paused(&self, window: Duration) -> bool {
-        self.is_paused()
+        self.owner.load(Ordering::SeqCst) != 0
             || self
                 .quiet_since
                 .lock()
@@ -80,7 +97,7 @@ impl ListenPause {
     }
 
     pub fn is_paused(&self) -> bool {
-        self.owner.load(Ordering::SeqCst) != 0
+        self.owner.load(Ordering::SeqCst) != 0 && !self.open.load(Ordering::SeqCst)
     }
 }
 

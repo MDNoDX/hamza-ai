@@ -238,6 +238,16 @@ pub fn move_to_trash(home: &Path, path: &Path) -> Result<(), SystemError> {
     trash(path)
 }
 
+/// Move a folder that lies directly in one of HAMZA's own folders to the Trash.
+pub fn trash_own(root: &Path, path: &Path) -> Result<(), SystemError> {
+    let own =
+        path.parent() == Some(root) && std::fs::symlink_metadata(path).is_ok_and(|m| m.is_dir());
+    if !own {
+        return Err(SystemError::Unavailable("not HAMZA's own folder".into()));
+    }
+    trash(path)
+}
+
 #[cfg(target_os = "macos")]
 pub(crate) fn trash(path: &Path) -> Result<(), SystemError> {
     use objc2_foundation::{NSFileManager, NSString, NSURL};

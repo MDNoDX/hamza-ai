@@ -325,7 +325,7 @@ mod tests {
     fn builtin_catalog_registers_cleanly_and_is_honest() {
         let reg = CapabilityRegistry::with_builtins().unwrap();
         assert!(!reg.is_empty());
-        // Only what has code and tests is marked implemented (Phase 5: voice; Phase 7: Mac control; Phase 9: media.gif, audio.process; Phase 11: documents.read, documents.pdf, documents.office, web.read, web.search).
+        // Only what has code and tests is marked implemented (Phase 5: voice; Phase 7: Mac control; Phase 9: media.gif, audio.process; Phase 11: documents.read, documents.pdf, documents.office, web.read, web.search; Phase 13: skills.manage).
         let mut implemented: Vec<_> = builtin_catalog()
             .into_iter()
             .filter(|c| c.implementation == Implementation::Implemented)
@@ -350,6 +350,7 @@ mod tests {
                 "memory.manage",
                 "notes.create",
                 "reminders.manage",
+                "skills.manage",
                 "storage.cleanup",
                 "storage.scan",
                 "system.metrics",

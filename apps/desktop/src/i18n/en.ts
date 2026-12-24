@@ -32,7 +32,7 @@ export const en: Messages = {
       title: "Ask HAMZA",
       summary: "Talk to a cloud or local model, with approvals for anything that acts.",
     },
-    voice: { title: "Live Voice", summary: "Hands-free conversation with push-to-talk and barge-in." },
+    voice: { title: "Live Voice", summary: "Talk with HAMZA: press once, speak, hear the answer." },
     research: { title: "Research", summary: "Web research that opens real pages and cites them." },
     memory: {
       title: "Memory",
@@ -55,7 +55,7 @@ export const en: Messages = {
     settings: { title: "Settings", summary: "This build, its data folder and your interface preferences." },
     models: { title: "AI Models", summary: "Cloud providers and local models with size, RAM and license." },
     integrations: { title: "Integrations", summary: "Connected accounts with minimal scopes and one-click revoke." },
-    skills: { title: "Skills", summary: "Installed skills; generated ones run only after your approval." },
+    skills: { title: "Skills", summary: "Ready-made and your own guidance for translation, letters, planning and more." },
   },
 
   core: {
@@ -203,7 +203,7 @@ export const en: Messages = {
       process: { title: "Audio tools", description: "Even out loudness and convert to m4a, mp3 or wav (with your installed ffmpeg); saved as a new file in Movies/HAMZA." },
     },
     voice: {
-      live: { title: "Hands-free voice", description: "Speak without pressing a button: the end of each sentence is detected on this Mac, then the turn goes to your speech-to-text model. HAMZA does not listen while it reads aloud." },
+      live: { title: "Hands-free voice", description: "Speak without pressing a button: the end of each sentence is detected on this Mac, then the turn goes to your speech-to-text model. With headphones it keeps listening while it speaks, so you can interrupt; on speakers it waits, so it does not hear itself." },
       mic: {
         title: "Microphone",
         description: "Listen through the Mac's microphone; only the sound level is used so far, no audio is kept.",
@@ -220,7 +220,7 @@ export const en: Messages = {
     skills: {
       manage: {
         title: "Skills",
-        description: "Load skills and activate generated ones only after approval.",
+        description: "Ready-made and own guidance for one kind of work (translation, letters, planning…). Text only: a skill runs nothing, and an imported one stays off until you have read it.",
       },
     },
     integrations: {
@@ -263,6 +263,15 @@ export const en: Messages = {
     speaker_failed: "Playback stopped (the device may have been disconnected).",
     vad_failed: "The end-of-speech detector did not start. Use the Talk button instead.",
     metrics_unavailable: "macOS did not return system readings. HAMZA will try again shortly.",
+    skill_no_header: "The file has no name and description at the top (not in SKILL.md form).",
+    skill_bad_name: "Use only lower-case letters, digits and single hyphens in the command (up to 64).",
+    skill_empty: "A description and instructions are needed.",
+    skill_too_long: "The skill is too long: instructions can have up to 12,000 characters.",
+    skill_hidden_text: "The text contains invisible characters. It was refused for safety.",
+    skill_name_taken: "This command name is taken. Choose another.",
+    skill_not_found: "No such skill was found.",
+    skill_changed: "The skill's text changed after you saw it. Read it again.",
+    skill_io: "The skill file could not be read or written.",
     memory_sensitive: "This looks like a password, key or card number — such things are never stored in memory.",
     export_failed: "The export file was not written. Check that HAMZA may write to Downloads.",
     not_found: "This item no longer exists. The list was refreshed.",
@@ -552,6 +561,7 @@ export const en: Messages = {
     audit_integrity:
       "The audit log failed its check: for safety, no tool is allowed. See the Activity page.",
     tools_unavailable: "The chosen model cannot use tools, so HAMZA answers with text only.",
+    skill_used: "Using the skill /{provider}",
     memory_local_only: "Memory was not given to this chat: it goes only to models on this Mac. You can change this in Settings → Memory.",
   },
 
@@ -902,6 +912,63 @@ export const en: Messages = {
     ttsCloudNote: "Cloud: the reply text is sent to this provider's servers.",
   },
 
+  skills: {
+    lead: "A skill is guidance for doing one kind of work well. HAMZA picks it from the words you use, or you call it with “/name”. A skill is only text: it runs nothing and changes no permission. Its text goes to the chosen model together with your question.",
+    own: "Your own",
+    ownEmpty: "You have no skills of your own yet. Write one or add a SKILL.md file.",
+    builtin: "Included with HAMZA",
+    create: "New skill",
+    import: "Add a SKILL.md file",
+    importPrompt: "Choose a SKILL.md file. It does nothing until you have read it and turned it on.",
+    imported: "The skill was added but is still off. Read its text, then turn it on.",
+    use: "Use",
+    show: "Show text",
+    hide: "Close",
+    edit: "Edit",
+    remove: "Move to Trash",
+    confirmRemove: "Yes, to the Trash",
+    cancel: "Cancel",
+    save: "Save and turn on",
+    enable: "“{title}” is on",
+    review: "I have read it, turn on",
+    needsReview: "New or changed text: off until you have read and approved it.",
+    triggers: "Words that call it: {words}",
+    form: {
+      title: "Title",
+      name: "Command (lower-case letters, digits and hyphens)",
+      description: "What it does",
+      triggers: "Words that call it (separated by commas)",
+      body: "Instructions: how HAMZA should do it",
+    },
+  },
+  live: {
+    start: "Start talking",
+    end: "End conversation",
+    interrupt: "Interrupt",
+    state: {
+      off: "Ready. Press once and just talk",
+      starting: "Opening the microphone…",
+      listening: "Listening to you",
+      hearing: "Hearing you…",
+      transcribing: "Turning your speech into text…",
+      thinking: "Thinking…",
+      speaking: "Speaking",
+      approval: "I need your approval: see the card below",
+    },
+    hint: "Say “stop” or “enough” and HAMZA goes quiet; say “end the conversation” to close it. With headphones you can interrupt by speaking; on speakers press “Interrupt”.",
+    idleEnded: "The conversation closed after three quiet minutes and the microphone is off.",
+    models: "Understands speech: {asr}. Speaks: {tts}.",
+    change: "Change",
+    fullText: "Full conversation text",
+    setup: {
+      title: "Turn on voice",
+      lead: "A live conversation needs a model that turns speech into text and one that reads the reply aloud.",
+      offer: "Suggested: {asr} to listen, {tts} to speak. During a conversation your voice and the reply text go to this service.",
+      enable: "Turn on voice",
+      noKey: "None of the saved keys belongs to a provider with voice models. Add a Google Gemini key in Settings, or choose the voice model that runs on this Mac.",
+      settings: "Voice settings",
+    },
+  },
   talk: {
     start: "Talk",
     stop: "Done",

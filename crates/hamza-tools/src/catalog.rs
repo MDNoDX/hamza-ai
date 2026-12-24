@@ -320,13 +320,15 @@ pub fn builtin_catalog() -> Vec<Capability> {
             network: NetworkNeed::Offline,
             implementation: Implementation::Implemented,
         },
-        planned(
-            "skills.manage",
-            "Skills",
-            "Load skills and activate generated ones only after approval.",
-            RiskLevel::Modifying,
-            13,
-        ),
+        Capability {
+            id: "skills.manage".into(),
+            title: "Skills".into(),
+            description: "Ready-made and own instructions for one kind of work (translation, letters, planning…). Text only: a skill runs nothing, and an imported one stays off until you have read it.".into(),
+            risk: RiskLevel::Low,
+            dependencies: vec![],
+            network: NetworkNeed::Offline,
+            implementation: Implementation::Implemented,
+        },
         Capability {
             id: "integrations.connect".into(),
             title: "Integrations".into(),

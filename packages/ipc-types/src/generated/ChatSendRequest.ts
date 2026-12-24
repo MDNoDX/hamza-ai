@@ -12,4 +12,8 @@ locale: string,
 /**
  * Keep this conversation on this Mac (privacy tier P0: local models only).
  */
-localOnly: boolean, model: ModelRefView | null, };
+localOnly: boolean, model: ModelRefView | null, 
+/**
+ * Said aloud in a live conversation: the answer is short and made to be heard.
+ */
+spoken: boolean, };

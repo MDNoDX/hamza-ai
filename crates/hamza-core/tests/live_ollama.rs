@@ -32,6 +32,7 @@ fn req(run: &str, conv: &str, text: &str) -> ChatSendRequest {
         locale: "uz".into(),
         local_only: true,
         model: None,
+        spoken: false,
     }
 }
 

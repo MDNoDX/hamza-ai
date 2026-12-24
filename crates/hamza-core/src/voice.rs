@@ -866,7 +866,13 @@ impl AppCore {
             return Err(CoreError::coded("cancelled", "read-aloud was stopped"));
         }
 
-        let token = self.voice.listen_pause.hold();
+        // Headphones: keep listening, so the owner can interrupt by speaking.
+        let private = self.voice.out.lock().is_ok_and(|o| o.is_private());
+        let token = if private {
+            self.voice.listen_pause.hold_open()
+        } else {
+            self.voice.listen_pause.hold()
+        };
         let reading = Reading {
             core: self.clone(),
             sink,
@@ -1064,14 +1070,28 @@ impl AppCore {
         let runtime = tokio::runtime::Handle::try_current()
             .map_err(|_| CoreError::coded("internal", "no async runtime"))?;
         // Turned on by the owner: that is a call, so the first turn needs no wake word.
-        self.listen_start_on(runtime, local_only, WakeGate::called(Instant::now()), sink)
+        let gate = WakeGate::called(Instant::now());
+        self.listen_start_on(runtime, local_only, Some(gate), sink)
+    }
+
+    /// A live conversation the owner opened on purpose: like [`Self::voice_listen_start`], but
+    /// every turn is for HAMZA, so no name is needed. A listener that reopens by itself (sleep,
+    /// device change) goes back to the wake phrase if the owner uses it.
+    pub fn voice_converse_start(
+        &self,
+        local_only: bool,
+        sink: ListenSink,
+    ) -> Result<(), CoreError> {
+        let runtime = tokio::runtime::Handle::try_current()
+            .map_err(|_| CoreError::coded("internal", "no async runtime"))?;
+        self.listen_start_on(runtime, local_only, None, sink)
     }
 
     fn listen_start_on(
         &self,
         runtime: tokio::runtime::Handle,
         local_only: bool,
-        gate: WakeGate,
+        gate: Option<WakeGate>,
         sink: ListenSink,
     ) -> Result<(), CoreError> {
         let settings = self.voice_settings()?;
@@ -1080,7 +1100,7 @@ impl AppCore {
             .clone()
             .ok_or_else(|| CoreError::coded("asr_off", "speech-to-text is not set up"))?;
         self.voice_model_ready(&choice, &settings.options, local_only, "asr_off")?;
-        let mut wake = settings.wake.then_some(gate);
+        let mut wake = gate.filter(|_| settings.wake);
         self.voice_listen_stop();
         let (tap, rate) = {
             let mic = self.voice_mic()?;
@@ -1103,6 +1123,7 @@ impl AppCore {
         let detector = factory().map_err(|e| CoreError::coded("vad_failed", e))?;
         let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<Utterance>();
         let events = sink.clone();
+        let owner = Arc::downgrade(&self.shared());
         let listener = Listener::start(
             tap,
             rate,
@@ -1110,7 +1131,16 @@ impl AppCore {
             EndpointConfig::default(),
             self.voice.listen_pause.clone(),
             Box::new(move |e| match e {
-                ListenEvent::SpeechStarted => events(ListenEventView::SpeechStarted),
+                ListenEvent::SpeechStarted => {
+                    // Speaking over HAMZA (headphones only, see `hold_open`) interrupts it.
+                    if let Some(inner) = owner.upgrade() {
+                        let core = AppCore { inner };
+                        if core.voice.listen_pause.is_open() {
+                            core.voice_speak_stop();
+                        }
+                    }
+                    events(ListenEventView::SpeechStarted)
+                }
                 ListenEvent::Utterance(u) => {
                     events(ListenEventView::Transcribing);
                     let _ = tx.send(u);
@@ -1197,7 +1227,7 @@ impl AppCore {
         let mut outcome = format!("microphone reopened after {why} on {}", info.device);
         if let Some((local_only, listen_sink, runtime)) = listen {
             // Nobody called HAMZA here (sleep, device switch): it has to hear its name first.
-            let gate = WakeGate::default();
+            let gate = Some(WakeGate::default());
             match self.listen_start_on(runtime, local_only, gate, listen_sink.clone()) {
                 Ok(()) => outcome.push_str("; hands-free resumed"),
                 Err(e) => {
@@ -1830,8 +1860,12 @@ mod tests {
     #[derive(Default)]
     struct HoldOut {
         pending: StdMutex<Vec<OnPlayback>>,
+        headphones: bool,
     }
     impl AudioOut for HoldOut {
+        fn is_private(&self) -> bool {
+            self.headphones
+        }
         fn play(
             &self,
             _samples: Vec<f32>,
@@ -2101,7 +2135,7 @@ mod tests {
         let (sink, _) = collect();
         core.mic_start(sink).unwrap();
         core.set_speech_detector(Arc::new(|| Ok(Box::new(Loud) as Box<dyn SpeechDetector>)));
-        core.voice_listen_start(true, listen).unwrap();
+        core.voice_listen_start(true, listen.clone()).unwrap();
         let tone: Vec<f32> = (0..16_000).map(|i| 0.3 * (i as f32 * 0.07).sin()).collect();
         tap.write(tone.iter().copied().chain(std::iter::repeat_n(0.0, 16_000)));
         let mut next = async || {
@@ -2126,6 +2160,13 @@ mod tests {
         assert_eq!(next().await, ListenEventView::SpeechStarted);
         assert_eq!(next().await, ListenEventView::Transcribing);
         assert_eq!(next().await, ListenEventView::Ignored);
+
+        // A live conversation the owner opened: every turn is for HAMZA, no name needed.
+        core.voice_converse_start(true, listen).unwrap();
+        tap.write(tone.iter().copied().chain(std::iter::repeat_n(0.0, 16_000)));
+        assert_eq!(next().await, ListenEventView::SpeechStarted);
+        assert_eq!(next().await, ListenEventView::Transcribing);
+        assert!(matches!(next().await, ListenEventView::Transcript(_)));
         core.voice_listen_stop();
         core.mic_stop();
     }
@@ -2256,6 +2297,74 @@ mod tests {
             1,
             "the queued turn never left the Mac"
         );
+    }
+
+    /// Someone speaks while HAMZA reads aloud: the events up to the turn's text, and whether
+    /// HAMZA is still reading.
+    async fn speak_over_hamza(headphones: bool) -> (Vec<ListenEventView>, bool) {
+        let (_dir, core) = open_core();
+        with_clip(&core, speech(1.0));
+        choose_flash(&core);
+        core.voice_set_tts(Some(VoiceChoiceView {
+            provider: "gemini".into(),
+            model: "gemini-3.8-flash-tts".into(),
+        }))
+        .unwrap();
+        let out = Arc::new(HoldOut {
+            headphones,
+            ..Default::default()
+        });
+        core.set_audio_out(out.clone());
+        core.mic_stop();
+        let (sink, _) = collect();
+        let tap = Arc::new(hamza_voice::Tap::new(16_000));
+        core.set_mic_source(Arc::new(TapMic(tap.clone())));
+        core.mic_start(sink).unwrap();
+        core.set_speech_detector(Arc::new(|| Ok(Box::new(Loud) as Box<dyn SpeechDetector>)));
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+        let listen: ListenSink = Arc::new(move |e| {
+            let _ = tx.send(e);
+        });
+        core.voice_listen_start(false, listen).unwrap();
+        core.voice_speak("Poytaxt Toshkent shahri.", false, false, Arc::new(|_| {}))
+            .await
+            .unwrap();
+        assert_eq!(out.count(), 1);
+
+        let tone = (0..16_000).map(|i| 0.3 * (i as f32 * 0.07).sin());
+        tap.write(tone.chain(std::iter::repeat_n(0.0, 16_000)));
+        let mut events = Vec::new();
+        while let Ok(Some(e)) = tokio::time::timeout(Duration::from_millis(1_500), rx.recv()).await
+        {
+            let last = matches!(e, ListenEventView::Transcript(_));
+            events.push(e);
+            if last {
+                break;
+            }
+        }
+        let reading = core.voice.playing.lock().unwrap().is_some();
+        core.voice_speak_stop();
+        core.voice_listen_stop();
+        core.mic_stop();
+        (events, reading)
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn with_headphones_the_owner_interrupts_hamza_by_speaking() {
+        let (events, reading) = speak_over_hamza(true).await;
+        assert_eq!(events.first(), Some(&ListenEventView::SpeechStarted));
+        assert!(matches!(
+            events.last(),
+            Some(ListenEventView::Transcript(_))
+        ));
+        assert!(!reading, "the reading stopped");
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn on_speakers_hamza_does_not_listen_to_itself() {
+        let (events, reading) = speak_over_hamza(false).await;
+        assert_eq!(events, vec![]);
+        assert!(reading, "nothing interrupted the reading");
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

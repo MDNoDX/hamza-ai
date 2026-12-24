@@ -530,3 +530,14 @@
 ## 2026-12-24 — MIT license and third-party notices (P-57, P-58)
 - `LICENSE` (MIT); `scripts/notices.mjs` writes `THIRD_PARTY_NOTICES.txt` (367 components); CI fails
   when it is out of date; Settings shows it on request. 527 Rust, 159 web and 6 script tests pass.
+
+## 2026-12-24 — Live conversation and skills (P-59, P-60, P-61)
+- Voice page: one button, talk, hear the answer, HAMZA listens again. Commands "toʻxta" and "suhbatni
+  tugat" work without a model. With headphones the owner can talk over HAMZA. An instruction that arrived
+  while the last answer was being written used to be lost; now it is answered.
+- Skills page: 13 built-in skills, own skills, `SKILL.md` import with review. New crate `hamza-skills`.
+- Live test with qwen3:8b (`crates/hamza-core/tests/live_skills.rs`, 49 s): the right skill was chosen in
+  all cases, translations were correct, first text after 0.4–5.2 s once warmed up (warm-up 21 s).
+- Quality limit seen in the same test: qwen3:8b writes weak Uzbek. Its explanation of photosynthesis was
+  wrong and repetitive, and its letter was poor. Skills do not fix that; a better model does.
+- NOT tested: the real microphone, headphones barge-in, cloud speech models, and the new pages by the owner.

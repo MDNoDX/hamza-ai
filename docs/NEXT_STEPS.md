@@ -2,6 +2,14 @@
 
 > Phase order: `UPDATED_MASTER_ROADMAP.md`. Phase 4 leftovers: `PHASE_04_NEXT_STEPS.md`.
 
+## After the live conversation and skills slice (2026-12-24)
+Owner checks in the installed app (tests use fakes only):
+1. Voice page → "Suhbatni boshlash", talk for a few turns with the cloud voice; say "toʻxta".
+2. The same with headphones: talk over HAMZA while it reads.
+3. Skills page: open a skill, press "Ishlatish"; write one of your own.
+Next: a local model with better Uzbek than qwen3:8b (a download, so the owner decides); echo
+cancellation for barge-in on loudspeakers; streaming speech (Gemini Live) for shorter pauses.
+
 ## Ideas from the OpenUltron review (2026-12-15)
 Full review: `research/07-openultron-review.md`. Decision P-41: keep HAMZA's architecture and port
 only small ideas, each through `hamza-policy` and audit, never as a bypass.
