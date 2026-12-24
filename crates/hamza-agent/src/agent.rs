@@ -102,7 +102,8 @@ fn without_tag(notes: &str) -> String {
     let mut from = 0;
     for (at, _) in lower.match_indices(TAG) {
         out.push_str(&notes[from..at]);
-        out.push_str("notes");
+        // Brackets are not part of the tag, so the text around it cannot join into a new one.
+        out.push_str("[removed]");
         from = at + TAG.len();
     }
     out.push_str(&notes[from..]);
