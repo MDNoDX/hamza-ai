@@ -1064,6 +1064,14 @@ export const en: Messages = {
       ftsOff: "FTS5 missing",
       dataDir: "Data folder",
     },
+    licenses: {
+      title: "Open-source licenses",
+      description: "The libraries and the voice model inside HAMZA, with their license texts.",
+      text: "License texts",
+      show: "Show the texts",
+      hide: "Hide",
+      failed: "The license texts could not be opened.",
+    },
     registry: {
       title: "Capability registry",
       description: "Every capability this build knows about, with its live status.",

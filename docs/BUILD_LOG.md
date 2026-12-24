@@ -526,3 +526,7 @@
   restore turns local-only on. When the messages were too long
   to keep, the core forgets that conversation as well, so no unseen history is sent. (3) Release workflow: actions pinned to commits, write access only in the
   job that creates the draft. 527 Rust and 158 web tests pass.
+
+## 2026-12-24 — MIT license and third-party notices (P-57, P-58)
+- `LICENSE` (MIT); `scripts/notices.mjs` writes `THIRD_PARTY_NOTICES.txt` (367 components); CI fails
+  when it is out of date; Settings shows it on request. 527 Rust, 159 web and 6 script tests pass.

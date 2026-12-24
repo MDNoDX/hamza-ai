@@ -1097,6 +1097,14 @@ export const uz = {
       ftsOff: "FTS5 yoʻq",
       dataDir: "Maʼlumotlar jildi",
     },
+    licenses: {
+      title: "Ochiq kodli litsenziyalar",
+      description: "HAMZA ichidagi kutubxonalar va ovoz modeli, ularning litsenziya matnlari (ingliz tilida).",
+      text: "Litsenziya matnlari",
+      show: "Matnlarni koʻrsatish",
+      hide: "Yashirish",
+      failed: "Litsenziya matnlari ochilmadi.",
+    },
     registry: {
       title: "Imkoniyatlar reyestri",
       description: "Bu versiya biladigan barcha imkoniyatlar va ularning jonli holati.",

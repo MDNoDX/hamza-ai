@@ -59,7 +59,10 @@ jobs:
         run: pnpm test
 
       - name: Script tests
-        run: node --test scripts/license-scan.test.mjs
+        run: node --test scripts/license-scan.test.mjs scripts/notices.test.mjs
+
+      - name: Third-party notices are up to date
+        run: node scripts/notices.mjs --check
 
   license-scan:
     name: License gate

@@ -140,9 +140,6 @@ Done: Talk while hands-free is on: the listener ignores audio while Talk records
     conversation is still there.
 27. Owner decisions before publishing the repo: whether the commit
     history may show your e-mail address, and whether to pay for Apple notarization.
-28. Before the first public DMG: `THIRD_PARTY_NOTICES` (LICENSE_COMPLIANCE rule 5) is not generated or
-    shipped yet. The bundled MIT/BSD/Apache/MPL libraries and the Silero model need their notices in
-    the app.
 
 ## Waiting on the owner
 1. Answer open questions: Apple Developer Program membership; commercial intent; which
