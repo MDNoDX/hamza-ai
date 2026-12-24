@@ -88,14 +88,26 @@ pub fn valid_name(name: &str) -> bool {
             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
 }
 
-/// Characters the owner could not see when approving the text: controls, zero-width, direction
-/// overrides and tag characters.
+/// Whether the text holds characters the owner could not see when approving it: controls,
+/// Unicode's Default_Ignorable_Code_Point set, blank fillers and interlinear marks. The emoji
+/// style mark U+FE0F is fine right after a symbol.
+fn has_hidden(text: &str) -> bool {
+    let mut before = ' ';
+    text.chars().any(|c| {
+        let symbol =
+            matches!(before, '©' | '®' | '\u{2100}'..='\u{2bff}' | '\u{1f000}'..='\u{1faff}');
+        before = c;
+        (c.is_control() && !matches!(c, '\n' | '\t')) || (hidden(c) && !(c == '\u{fe0f}' && symbol))
+    })
+}
+
 fn hidden(c: char) -> bool {
-    (c.is_control() && !matches!(c, '\n' | '\t'))
-        || matches!(c,
-            '\u{ad}' | '\u{61c}' | '\u{180e}' | '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}'
-            | '\u{2060}'..='\u{206f}' | '\u{feff}' | '\u{fff9}'..='\u{fffb}'
-            | '\u{e0000}'..='\u{e0fff}')
+    matches!(c,
+        '\u{ad}' | '\u{34f}' | '\u{61c}' | '\u{115f}'..='\u{1160}' | '\u{17b4}'..='\u{17b5}'
+        | '\u{180b}'..='\u{180f}' | '\u{200b}'..='\u{200f}' | '\u{2028}'..='\u{202e}'
+        | '\u{2060}'..='\u{206f}' | '\u{2800}' | '\u{3164}' | '\u{fe00}'..='\u{fe0f}'
+        | '\u{feff}' | '\u{ffa0}' | '\u{fff0}'..='\u{fffb}' | '\u{1bca0}'..='\u{1bca3}'
+        | '\u{1d173}'..='\u{1d17a}' | '\u{e0000}'..='\u{e0fff}')
 }
 
 /// Parse a `SKILL.md`: `---`, `key: value` lines, `---`, instructions. Unknown keys are ignored
@@ -106,7 +118,7 @@ pub fn parse(file: &str) -> Result<Skill, SkillError> {
         .strip_prefix('\u{feff}')
         .unwrap_or(file)
         .replace("\r\n", "\n");
-    if text.chars().any(hidden) {
+    if has_hidden(&text) {
         return Err(SkillError::HiddenText);
     }
     let rest = text.strip_prefix("---\n").ok_or(SkillError::NoHeader)?;
@@ -276,12 +288,27 @@ mod tests {
         }
         assert_eq!(code(&file("name: a", "b")), "skill_empty");
         assert_eq!(code(&file("name: a\ndescription: d", "")), "skill_empty");
-        for c in ['\u{200b}', '\u{202e}', '\u{e0041}', '\u{1b}'] {
+        for c in [
+            '\u{200b}',
+            '\u{202e}',
+            '\u{e0041}',
+            '\u{1b}',
+            '\u{34f}',
+            '\u{115f}',
+            '\u{1160}',
+            '\u{3164}',
+            '\u{ffa0}',
+            '\u{fe00}',
+            '\u{fe0f}',
+            '\u{e0100}',
+            '\u{2800}',
+        ] {
             assert_eq!(
                 code(&file("name: a\ndescription: d", &format!("x{c}y"))),
                 "skill_hidden_text"
             );
         }
+        assert!(parse(&file("name: a\ndescription: d", "Yurak ❤\u{fe0f} oʻz")).is_ok());
         let long = "x".repeat(MAX_BODY_CHARS + 1);
         assert_eq!(
             code(&file("name: a\ndescription: d", &long)),

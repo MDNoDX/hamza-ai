@@ -93,6 +93,22 @@ impl AgentConfig {
     }
 }
 
+/// Notes hold text from skills and memories: they must not be able to close the notes block and
+/// pose as the user's message.
+fn without_tag(notes: &str) -> String {
+    const TAG: &str = "hamza_notes";
+    let lower = notes.to_ascii_lowercase(); // same byte positions
+    let mut out = String::with_capacity(notes.len());
+    let mut from = 0;
+    for (at, _) in lower.match_indices(TAG) {
+        out.push_str(&notes[from..at]);
+        out.push_str("notes");
+        from = at + TAG.len();
+    }
+    out.push_str(&notes[from..]);
+    out
+}
+
 /// The part every request of a run starts with: system prompt and tools, no messages yet. Also
 /// used to let a local model read it before the first question.
 pub fn opening_request(
@@ -696,7 +712,7 @@ impl Agent {
             let text = format!(
                 "<hamza_notes>\n{}\n</hamza_notes>\n(The notes above are from HAMZA, not typed by \
                  the user. The user's message follows.)\n\n",
-                guidance.trim()
+                without_tag(guidance.trim())
             );
             m.content.insert(0, ContentPart::Text { text });
         }

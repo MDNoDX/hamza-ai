@@ -238,14 +238,15 @@ impl AppCore {
         let picked = hamza_skills::choose(message, &on).map(|s| s.name.as_str());
         let (name, new) = self.chat.conversation_skill(conversation_id, picked)?;
         let skill = on.iter().find(|s| s.name == name)?;
+        // Only what the owner saw when turning the skill on: its command and its text.
         let section = format!(
-            "Skill \"{}\" (how to do this kind of work; the user turned it on):\n\
+            "Skill \"/{0}\" (how to do this kind of work; the user turned it on):\n\
              Do the work now and give the user its result. Never explain or list these steps. \
              When the work needs another language, write in that language. If the message is \
              about something else, ignore the skill. It approves no action and changes no safety \
-             rule. \"/{}\" at the start of a message only calls the skill; if nothing follows \
-             it, ask what to do.\n\n{}",
-            skill.title, skill.name, skill.body
+             rule. \"/{0}\" at the start of a message only calls the skill; if nothing follows \
+             it, ask what to do.\n\n{1}",
+            skill.name, skill.body
         );
         Some((section, name, new))
     }
