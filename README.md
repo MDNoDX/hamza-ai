@@ -78,4 +78,6 @@ System Settings → Privacy & Security → "Open Anyway".
 | Performance | `docs/PERFORMANCE_STRATEGY.md` |
 | Roadmap | `docs/PRODUCT_ROADMAP.md` |
 
-All rights reserved (no open-source license has been chosen yet).
+## License
+
+[MIT](LICENSE). Libraries and models keep their own licenses: see `docs/LICENSE_COMPLIANCE.md`.

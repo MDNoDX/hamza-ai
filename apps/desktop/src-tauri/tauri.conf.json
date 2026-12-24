@@ -32,7 +32,8 @@
     "targets": ["app", "dmg"],
     "category": "Productivity",
     "shortDescription": "Local-first personal AI companion for macOS",
-    "copyright": "All rights reserved.",
+    "license": "MIT",
+    "copyright": "Copyright © 2026 Nodirbek Madaminov. MIT License.",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

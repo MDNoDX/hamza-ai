@@ -138,12 +138,15 @@ Done: Talk while hands-free is on: the listener ignores audio while Talk records
     speech-to-text model chosen) listens. With the local `ai-voice` model turn on «Hamza» in
     Sozlamalar → Ovoz and call it by name. Close the window, wait two minutes, open it again: the
     conversation is still there.
-27. Owner decisions before publishing the repo: choose a license (none yet), whether the commit
+27. Owner decisions before publishing the repo: whether the commit
     history may show your e-mail address, and whether to pay for Apple notarization.
+28. Before the first public DMG: `THIRD_PARTY_NOTICES` (LICENSE_COMPLIANCE rule 5) is not generated or
+    shipped yet. The bundled MIT/BSD/Apache/MPL libraries and the Silero model need their notices in
+    the app.
 
 ## Waiting on the owner
-1. Answer open questions: Apple Developer Program membership; commercial intent; HAMZA's own
-   license; which cloud provider keys come first.
+1. Answer open questions: Apple Developer Program membership; commercial intent; which
+   cloud provider keys come first.
 2. ~~Approve the private GitHub repo~~ — done 2026-12-06: https://github.com/MDNoDX/hamza-ai
    (private). Pushes still need owner approval per change set.
 

@@ -67,5 +67,5 @@ is resident; others queue. See `PERFORMANCE_STRATEGY.md`.
    DMG is ad-hoc signed for your own Mac.
 2. **Commercial intent**: if HAMZA will be sold, several model/tool licenses tighten (Remotion,
    SD 3.5 revenue cap, LTX-2 cap). Default catalog already avoids non-commercial weights.
-3. **Project license** for HAMZA itself (currently private, all rights reserved).
+3. **Project license** for HAMZA itself: answered 2026-12-24, MIT (P-57).
 4. **Which cloud providers' keys** you will add first (Anthropic is assumed primary).
