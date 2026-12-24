@@ -2208,7 +2208,7 @@ mod tests {
         let (_dir, core) = open_core();
         let asr = with_clip(&core, speech(1.0));
         choose_flash(&core);
-        asr.delay_ms.store(400, Ordering::SeqCst);
+        asr.delay_ms.store(800, Ordering::SeqCst);
         core.mic_stop();
         let (sink, _) = collect();
         let tap = Arc::new(hamza_voice::Tap::new(16_000));
@@ -2235,8 +2235,16 @@ mod tests {
                 transcribing += 1;
             }
         }
+        // "Transcribing" is announced before the request goes out: wait until the first one has.
+        tokio::time::timeout(Duration::from_secs(5), async {
+            while asr.seen.lock().unwrap().is_empty() {
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+        })
+        .await
+        .unwrap();
         assert!(core.voice_listen_stop());
-        tokio::time::sleep(Duration::from_millis(1_000)).await;
+        tokio::time::sleep(Duration::from_millis(1_200)).await;
         while let Ok(e) = rx.try_recv() {
             assert!(
                 !matches!(e, ListenEventView::Transcript(_)),
