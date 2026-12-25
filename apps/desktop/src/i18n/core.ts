@@ -1,5 +1,6 @@
 import { createElement, Fragment, type ReactNode } from "react";
 import type { DependencyView } from "@hamza/ipc-types";
+import { catalogForPlatform } from "../platform";
 import { en } from "./en";
 import {
   DEFAULT_LOCALE,
@@ -12,7 +13,10 @@ import {
 } from "./types";
 import { uz } from "./uz";
 
-export const CATALOGS: Readonly<Record<Locale, Messages>> = { uz, en };
+export const CATALOGS: Readonly<Record<Locale, Messages>> = {
+  uz: catalogForPlatform(uz, "uz"),
+  en: catalogForPlatform(en, "en"),
+};
 
 export function isLocale(value: unknown): value is Locale {
   return typeof value === "string" && (LOCALES as readonly string[]).includes(value);

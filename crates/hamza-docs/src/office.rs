@@ -350,6 +350,52 @@ fn drawing_text(xml: &str) -> Result<String, DocError> {
     Ok(out)
 }
 
+/// Paragraphs of a Word document (`word/document.xml`, where text is in `t`) or an OpenDocument
+/// text (`content.xml`, where text is anywhere in a `p` or `h`). For systems without textutil.
+pub fn rich_text(zip: &Zip) -> Result<String, DocError> {
+    let (xml, word) = match part(zip, "word/document.xml")? {
+        Some(x) => (x, true),
+        None => (
+            part(zip, "content.xml")?
+                .ok_or_else(|| DocError::Failed("the document has no text part".into()))?,
+            false,
+        ),
+    };
+    let mut reader = Reader::from_str(&xml);
+    let mut out = String::new();
+    let (mut run, mut para) = (0usize, 0usize);
+    loop {
+        match reader.read_event().map_err(xml_err)? {
+            Event::Start(e) => match local(&e).as_str() {
+                "t" => run += 1,
+                "p" | "h" => para += 1,
+                _ => {}
+            },
+            Event::Empty(e) => match local(&e).as_str() {
+                "br" | "cr" | "line-break" | "p" | "h" => out.push('\n'),
+                "tab" if para > 0 => out.push('\t'),
+                "s" if para > 0 => out.push(' '),
+                _ => {}
+            },
+            Event::End(e) => match e.local_name().as_ref() {
+                "t" => run = run.saturating_sub(1),
+                "p" | "h" => {
+                    para = para.saturating_sub(1);
+                    out.push('\n');
+                }
+                _ => {}
+            },
+            Event::Text(t) if para > 0 && (run > 0 || !word) => {
+                out.push_str(&t.xml_content(XmlVersion::Implicit1_0));
+            }
+            Event::GeneralRef(r) if para > 0 && (run > 0 || !word) => out.push_str(&entity(&r)),
+            Event::Eof => break,
+            _ => {}
+        }
+    }
+    Ok(out)
+}
+
 /// Text of every slide in deck order, each under `# <number>`, with speaker notes as `> `
 /// lines. Returns the text and the number of slides.
 pub fn pptx_text(zip: &Zip, budget: usize) -> Result<(String, u32), DocError> {

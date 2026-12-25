@@ -37,6 +37,23 @@ pub const MAX_PDF_PAGES: u32 = 300;
 pub const MAX_CHARS: usize = 200_000;
 const RUN_LIMIT: Duration = Duration::from_secs(60);
 const SEARCH: &[&str] = &["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin"];
+
+/// The usual install folders (a macOS GUI app has no shell PATH); on Windows the PATH.
+fn search_dirs() -> Vec<PathBuf> {
+    if cfg!(windows) {
+        let path = std::env::var_os("PATH").unwrap_or_default();
+        std::env::split_paths(&path)
+            .filter(|d| d.is_absolute())
+            .collect()
+    } else {
+        SEARCH.iter().map(PathBuf::from).collect()
+    }
+}
+
+/// A program's file name on this system (`x.exe` on Windows).
+fn exe(name: &str) -> String {
+    format!("{name}{}", std::env::consts::EXE_SUFFIX)
+}
 const TEXTUTIL: &str = "/usr/bin/textutil";
 
 #[derive(Debug, Error, Clone, PartialEq, Eq)]
@@ -124,16 +141,16 @@ pub struct DocReader {
 impl DocReader {
     /// Find Poppler in the usual install folders (a GUI app has no shell PATH).
     pub fn locate() -> Self {
-        Self::locate_in(SEARCH.iter().map(PathBuf::from), PathBuf::from(TEXTUTIL))
+        Self::locate_in(search_dirs(), PathBuf::from(TEXTUTIL))
     }
 
     pub fn locate_in(dirs: impl IntoIterator<Item = PathBuf>, textutil: PathBuf) -> Self {
         let dir = dirs
             .into_iter()
-            .find(|d| d.join("pdftotext").is_file() && d.join("pdfinfo").is_file());
+            .find(|d| d.join(exe("pdftotext")).is_file() && d.join(exe("pdfinfo")).is_file());
         Self {
-            pdftotext: dir.as_ref().map(|d| d.join("pdftotext")),
-            pdfinfo: dir.map(|d| d.join("pdfinfo")),
+            pdftotext: dir.as_ref().map(|d| d.join(exe("pdftotext"))),
+            pdfinfo: dir.map(|d| d.join(exe("pdfinfo"))),
             textutil,
         }
     }
@@ -193,6 +210,20 @@ impl DocReader {
                     pages.is_some_and(|p| p > MAX_PDF_PAGES),
                 )
             }
+            DocKind::Rich if !self.textutil.is_file() => {
+                let ext = path.extension().unwrap_or_default().to_ascii_lowercase();
+                if ext != "docx" && ext != "odt" {
+                    return Err(DocError::Unsupported(ext.to_string_lossy().into_owned()));
+                }
+                let bytes = tokio::fs::read(path)
+                    .await
+                    .map_err(|e| DocError::Failed(e.kind().to_string()))?;
+                let text =
+                    tokio::task::spawn_blocking(move || office::rich_text(&zip::Zip::open(bytes)?))
+                        .await
+                        .map_err(|e| DocError::Failed(e.to_string()))??;
+                (text, None, false)
+            }
             DocKind::Rich => {
                 let args = [
                     "-convert".to_string(),
@@ -246,7 +277,10 @@ impl DocReader {
 }
 
 async fn run(exe: &Path, args: &[String]) -> Result<Vec<u8>, DocError> {
-    let child = Command::new(exe)
+    let mut command = Command::new(exe);
+    #[cfg(windows)]
+    command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    let child = command
         .args(args)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -387,6 +421,38 @@ mod tests {
                 .unwrap_err()
                 .code(),
             "document_failed"
+        );
+    }
+
+    #[tokio::test]
+    async fn word_and_odt_are_read_without_textutil() {
+        let dir = tempfile::tempdir().unwrap();
+        let r = DocReader::locate_in([], dir.path().join("no-textutil"));
+        let docx = dir.path().join("x.docx");
+        let made = docx_bytes("Shartnoma & ilova", "Birinchi band\nIkkinchi *band*").unwrap();
+        std::fs::write(&docx, made).unwrap();
+        let t = r.read(&docx, 1000).await.unwrap();
+        assert_eq!(t.kind, DocKind::Rich);
+        assert!(t.text.starts_with("Shartnoma & ilova\n"), "{t:?}");
+        assert!(t.text.contains("Birinchi band"), "{t:?}");
+
+        let odt = dir.path().join("x.odt");
+        let xml = "<office:document-content xmlns:office=\"o\" xmlns:text=\"t\"><style>no</style>\
+                   <text:h>Sarlavha</text:h><text:p>Bir <text:span>ikki</text:span>&amp;</text:p>\
+                   </office:document-content>";
+        std::fs::write(
+            &odt,
+            zip::make_zip(&[("content.xml", xml.as_bytes())], true),
+        )
+        .unwrap();
+        let t = r.read(&odt, 1000).await.unwrap();
+        assert_eq!(t.text.trim(), "Sarlavha\nBir ikki&");
+
+        let rtf = dir.path().join("x.rtf");
+        std::fs::write(&rtf, "{}").unwrap();
+        assert_eq!(
+            r.read(&rtf, 10).await.unwrap_err().code(),
+            "document_unsupported"
         );
     }
 

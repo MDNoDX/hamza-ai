@@ -11,6 +11,8 @@ publish.workspace = true
 # hamza-system, hamza-tasks.
 # The audit log is written through the `AgentHost` trait implemented by hamza-core.
 [dependencies]
+# CC0/MIT-0/Apache-2.0 (already in the tree). `canonicalize` that gives plain `C:` paths on Windows.
+dunce.workspace = true
 async-trait.workspace = true
 # Local date/time + UTC offset for the `system_time` demo tool (MIT/Apache-2.0).
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }

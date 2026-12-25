@@ -1,0 +1,15 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "targets": ["nsis"],
+    "shortDescription": "Local-first personal AI companion for Windows",
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": ["Uzbek", "English", "Russian"],
+        "customLanguageFiles": { "Uzbek": "./windows/Uzbek.nsh" },
+        "displayLanguageSelector": true
+      }
+    }
+  }
+}

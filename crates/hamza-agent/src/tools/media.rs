@@ -18,7 +18,8 @@ const OUTPUT: &str = "_output";
 
 /// Where HAMZA writes media it makes.
 pub fn media_dir(home: &Path) -> PathBuf {
-    home.join("Movies/HAMZA")
+    home.join(if cfg!(windows) { "Videos" } else { "Movies" })
+        .join("HAMZA")
 }
 
 fn ffmpeg() -> Result<Ffmpeg, ToolError> {

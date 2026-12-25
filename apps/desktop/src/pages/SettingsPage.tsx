@@ -1,3 +1,4 @@
+import { IS_WINDOWS } from "../platform";
 import { Card, Skeleton } from "@hamza/ui";
 import { useCore } from "../core";
 import { CapabilityList } from "../components/CapabilityList";
@@ -154,7 +155,7 @@ function ShortcutsCard() {
         {SECTIONS.map((s, i) => (
           <div key={s.id} className="facts__row">
             <dt>
-              <kbd>⌘</kbd>
+              <kbd>{IS_WINDOWS ? "Ctrl" : "⌘"}</kbd>
               <kbd>{i + 1}</kbd>
             </dt>
             <dd>{t(`nav.sections.${s.id}`)}</dd>

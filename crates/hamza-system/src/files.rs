@@ -8,12 +8,13 @@
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::Read;
-use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use sha2::{Digest, Sha256};
+
+use crate::storage::{unix_mtime, volume};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct FileBudget {
@@ -95,7 +96,7 @@ pub fn scan(root: &Path, budget: FileBudget) -> std::io::Result<FileReport> {
             "not a folder",
         ));
     }
-    let dev = root_meta.dev();
+    let dev = volume(&root_meta);
     let mut all: Vec<FileEntry> = Vec::new();
     let mut stack = vec![root.to_path_buf()];
     let mut seen = 0u64;
@@ -111,7 +112,7 @@ pub fn scan(root: &Path, budget: FileBudget) -> std::io::Result<FileReport> {
                 break 'walk;
             }
             let Ok(meta) = e.metadata() else { continue };
-            if meta.dev() != dev {
+            if volume(&meta) != dev {
                 continue;
             }
             let ft = meta.file_type();
@@ -127,7 +128,7 @@ pub fn scan(root: &Path, budget: FileBudget) -> std::io::Result<FileReport> {
                 all.push(FileEntry {
                     path: e.path(),
                     bytes: meta.len(),
-                    modified: meta.mtime(),
+                    modified: unix_mtime(&meta).unwrap_or(0),
                 });
             }
         }
@@ -263,17 +264,11 @@ pub fn trash_duplicate(remove: &Path, keep: &Path, hash: &str) -> Result<(), Ded
         return Err(DedupeError::NotAFile);
     }
     let (a, b) = (
-        std::fs::canonicalize(remove).map_err(|_| DedupeError::NotAFile)?,
-        std::fs::canonicalize(keep).map_err(|_| DedupeError::NotAFile)?,
+        dunce::canonicalize(remove).map_err(|_| DedupeError::NotAFile)?,
+        dunce::canonicalize(keep).map_err(|_| DedupeError::NotAFile)?,
     );
-    let same_inode = |x: &Path, y: &Path| {
-        let (Ok(m), Ok(n)) = (std::fs::metadata(x), std::fs::metadata(y)) else {
-            return false;
-        };
-        m.dev() == n.dev() && m.ino() == n.ino()
-    };
     // A hard link is the same data: removing "one" would remove nothing.
-    if a == b || same_inode(&a, &b) {
+    if a == b || same_file::is_same_file(&a, &b).unwrap_or(true) {
         return Err(DedupeError::SameFile);
     }
     if content_hash(&b).as_deref() != Some(hash) || content_hash(&a).as_deref() != Some(hash) {
@@ -294,7 +289,7 @@ mod tests {
     #[test]
     fn finds_the_biggest_files_and_only_true_duplicates() {
         let d = tempfile::tempdir().unwrap();
-        let root = std::fs::canonicalize(d.path()).unwrap();
+        let root = dunce::canonicalize(d.path()).unwrap();
         let big: Vec<u8> = (0..300_000u32).map(|i| (i % 251) as u8).collect();
         write(&root.join("a/movie.mp4"), &big);
         write(&root.join("b/movie copy.mp4"), &big);
@@ -336,7 +331,7 @@ mod tests {
     #[test]
     fn a_duplicate_is_removed_only_while_an_identical_copy_stays() {
         let d = tempfile::tempdir().unwrap();
-        let root = std::fs::canonicalize(d.path()).unwrap();
+        let root = dunce::canonicalize(d.path()).unwrap();
         let (a, b, c) = (root.join("a.bin"), root.join("b.bin"), root.join("c.bin"));
         write(&a, &[1u8; 70_000]);
         write(&b, &[1u8; 70_000]);

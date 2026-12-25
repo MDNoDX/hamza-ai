@@ -10,6 +10,10 @@ mod host;
 mod instant;
 pub mod ipc;
 pub mod keychain;
+#[cfg(target_os = "macos")]
+mod keychain_macos;
+#[cfg(windows)]
+mod keychain_windows;
 mod ledger;
 mod media;
 mod memory;
@@ -51,11 +55,17 @@ use crate::ipc::{
     AppInfo, AuditRecordView, AuditSummary, CapabilityStatusView, CapabilityView, ChainView,
     DependencyView, IpcError, NetworkNeedView, RiskLevelView,
 };
-use crate::keychain::{KeychainStore, SecretAnchorStore, SecretStore, VaultStore};
+use crate::keychain::{SecretAnchorStore, SecretStore, system_store};
 use crate::providers::{ProviderService, ProviderSettings};
 pub use crate::voice::{DetectorFactory, ListenSink, MicSink, SpeechSink};
 
 pub use crate::chat::EventSink;
+
+/// Opens web pages, folders and settings pages with the system's own opener.
+pub mod launch {
+    pub use hamza_system::SystemError;
+    pub use hamza_system::launch::{open_path, open_url, reveal};
+}
 
 pub const APP_NAME: &str = "HAMZA";
 pub const DB_FILE: &str = "hamza.db";
@@ -175,14 +185,10 @@ impl std::ops::Deref for AppCore {
 }
 
 impl AppCore {
-    /// Open HAMZA's state in `data_dir` (created with mode 0700 if missing), using the macOS
-    /// login Keychain for secrets and the audit anchor, and record the start in the audit log.
+    /// Open HAMZA's state in `data_dir` (created with mode 0700 if missing), using the system's
+    /// secret store (macOS Keychain, Windows Credential Manager) for secrets and the audit anchor, and record the start in the audit log.
     pub fn open(data_dir: &Path, home: &Path) -> Result<Self, CoreError> {
-        Self::open_with(
-            data_dir,
-            home,
-            Arc::new(VaultStore::new(KeychainStore::hamza())),
-        )
+        Self::open_with(data_dir, home, system_store())
     }
 
     /// Like [`AppCore::open`] with an explicit secret store (tests use `MemorySecretStore`).
@@ -201,7 +207,7 @@ impl AppCore {
         let custom = providers::load_custom_entries(db.conn())?;
         // Tools may write only inside the workspace; the rest of HAMZA's data dir (database,
         // WAL) is a protected root for them.
-        let guard = PathGuard::macos_defaults(home)
+        let guard = PathGuard::system_defaults(home)
             .protect(data_dir)
             .except(&workspace);
         let mut tools = ToolRegistry::new();
@@ -608,6 +614,17 @@ fn status_view(s: CapabilityStatus) -> CapabilityStatusView {
     }
 }
 
+/// On Windows the folder is inside the user's AppData, which only that user (and
+/// administrators) can open.
+#[cfg(not(unix))]
+fn create_private_dir(dir: &Path) -> Result<(), CoreError> {
+    std::fs::create_dir_all(dir).map_err(|source| CoreError::DataDir {
+        path: dir.to_path_buf(),
+        source,
+    })
+}
+
+#[cfg(unix)]
 fn create_private_dir(dir: &Path) -> Result<(), CoreError> {
     use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
     let err = |source| CoreError::DataDir {
@@ -634,7 +651,6 @@ fn create_private_dir(dir: &Path) -> Result<(), CoreError> {
 mod tests {
     use super::*;
     use crate::keychain::MemorySecretStore;
-    use std::os::unix::fs::PermissionsExt;
 
     fn open_test(data: &Path, home: &Path) -> AppCore {
         AppCore::open_with(data, home, Arc::new(MemorySecretStore::new())).unwrap()
@@ -646,8 +662,12 @@ mod tests {
         let data = tmp.path().join("ai.hamza.desktop");
         let core = open_test(&data, tmp.path());
 
-        let mode = std::fs::metadata(&data).unwrap().permissions().mode();
-        assert_eq!(mode & 0o777, 0o700);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = std::fs::metadata(&data).unwrap().permissions().mode();
+            assert_eq!(mode & 0o777, 0o700);
+        }
 
         let info = core.app_info().unwrap();
         assert_eq!(info.name, "HAMZA");

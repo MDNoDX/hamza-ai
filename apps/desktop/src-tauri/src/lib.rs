@@ -565,27 +565,19 @@ fn media_transcribe_cancel(core: State<'_, AppCore>) -> bool {
     core.media_transcribe_cancel()
 }
 
+/// The result of handing something to the system's opener, as an IPC answer.
+fn launched(result: Result<(), hamza_core::launch::SystemError>, code: &str) -> IpcResult<()> {
+    result.map_err(|e| IpcError {
+        code: code.into(),
+        message: e.to_string(),
+    })
+}
+
 /// Show a Studio output in the Finder (only files in ~/Movies/HAMZA).
 #[tauri::command]
 fn media_reveal(core: State<'_, AppCore>, path: String) -> IpcResult<()> {
     let p = ipc(core.media_output_path(std::path::Path::new(&path)))?;
-    let ok = std::process::Command::new("/usr/bin/open")
-        .arg("-R")
-        .arg(&p)
-        .status()
-        .map_err(|e| IpcError {
-            code: "reveal_failed".into(),
-            message: e.to_string(),
-        })?
-        .success();
-    if ok {
-        Ok(())
-    } else {
-        Err(IpcError {
-            code: "reveal_failed".into(),
-            message: "the Finder did not open".into(),
-        })
-    }
+    launched(hamza_core::launch::reveal(&p), "reveal_failed")
 }
 
 /// Read one public web page for the Research page (URL checks, no private networks, audited).
@@ -631,58 +623,26 @@ fn web_search_remove_key(
 /// Open Brave's API dashboard (a compiled-in https address) in the default browser.
 #[tauri::command]
 fn web_search_open_key_page() -> IpcResult<()> {
-    std::process::Command::new("/usr/bin/open")
-        .arg(hamza_core::search::KEY_PAGE)
-        .status()
-        .ok()
-        .filter(std::process::ExitStatus::success)
-        .map(|_| ())
-        .ok_or_else(|| IpcError {
-            code: "open_failed".into(),
-            message: "could not open the browser".into(),
-        })
+    launched(
+        hamza_core::launch::open_url(hamza_core::search::KEY_PAGE),
+        "open_failed",
+    )
 }
 
 /// Open ~/Documents/HAMZA (where HAMZA saves the Word/Excel files it creates) in the Finder.
 #[tauri::command]
 fn documents_reveal(core: State<'_, AppCore>) -> IpcResult<()> {
     let dir = ipc(core.documents_output_dir())?;
-    let ok = std::process::Command::new("/usr/bin/open")
-        .arg(&dir)
-        .status()
-        .map_err(|e| IpcError {
-            code: "reveal_failed".into(),
-            message: e.to_string(),
-        })?
-        .success();
-    if ok {
-        Ok(())
-    } else {
-        Err(IpcError {
-            code: "reveal_failed".into(),
-            message: "the Finder did not open".into(),
-        })
-    }
+    launched(hamza_core::launch::open_path(&dir), "reveal_failed")
 }
 
 /// Open one fixed System Settings privacy pane (the owner changes the permission there).
 #[tauri::command]
 fn permissions_open(pane: PrivacyPaneView) -> IpcResult<()> {
-    let status = std::process::Command::new("/usr/bin/open")
-        .arg(AppCore::privacy_pane_url(pane))
-        .status()
-        .map_err(|e| IpcError {
-            code: "open_failed".into(),
-            message: e.to_string(),
-        })?;
-    if status.success() {
-        Ok(())
-    } else {
-        Err(IpcError {
-            code: "open_failed".into(),
-            message: "System Settings did not open".into(),
-        })
-    }
+    launched(
+        hamza_core::launch::open_url(AppCore::privacy_pane_url(pane)),
+        "open_failed",
+    )
 }
 
 /// Running apps and the busiest processes; runs on a blocking thread (~0.3 s).
@@ -818,16 +778,7 @@ fn grant_revoke(core: State<'_, AppCore>, grant_id: i64) -> IpcResult<()> {
 #[tauri::command]
 fn provider_open_key_page(core: State<'_, AppCore>, provider_id: String) -> IpcResult<()> {
     let url = ipc(core.provider_key_url(&provider_id))?;
-    std::process::Command::new("/usr/bin/open")
-        .arg(&url)
-        .status()
-        .ok()
-        .filter(std::process::ExitStatus::success)
-        .map(|_| ())
-        .ok_or_else(|| IpcError {
-            code: "open_failed".into(),
-            message: "could not open the browser".into(),
-        })
+    launched(hamza_core::launch::open_url(&url), "open_failed")
 }
 
 #[tauri::command]
@@ -868,7 +819,13 @@ fn tasks_recent(core: State<'_, AppCore>, limit: u32) -> IpcResult<Vec<TaskView>
 }
 
 pub fn run() -> tauri::Result<()> {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    // Must be the first plugin: a second start shows the running HAMZA and ends.
+    #[cfg(windows)]
+    let builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _dir| {
+        shell::show_main(app);
+    }));
+    builder
         .manage(shell::Tray::default())
         .manage(shell::Summon::default())
         .manage(shell::UiState::default())

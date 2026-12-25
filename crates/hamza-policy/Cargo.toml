@@ -9,6 +9,8 @@ publish.workspace = true
 
 # Must not depend on any other hamza-* crate.
 [dependencies]
+# CC0/MIT-0/Apache-2.0 (already in the tree). `canonicalize` that gives plain `C:` paths on Windows.
+dunce.workspace = true
 regex = "1"
 serde.workspace = true
 thiserror.workspace = true

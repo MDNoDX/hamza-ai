@@ -34,8 +34,7 @@ pub struct LocalVoiceProvider {
 
 impl LocalVoiceProvider {
     pub fn new(entry: ProviderEntry, client: reqwest::Client) -> Self {
-        let token_file =
-            std::env::var_os("HOME").map(|h| PathBuf::from(h).join("ai-voice/.server-token"));
+        let token_file = std::env::home_dir().map(|h| h.join("ai-voice/.server-token"));
         Self {
             entry,
             client,

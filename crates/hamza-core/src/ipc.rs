@@ -411,6 +411,8 @@ impl SummonKeyView {
             Self::Off => None,
             Self::AltSpace => Some("Alt+Space"),
             Self::CtrlAltSpace => Some("Control+Alt+Space"),
+            // Win+Shift+Space belongs to Windows (it switches the keyboard language).
+            Self::CmdShiftSpace if cfg!(windows) => Some("Control+Shift+Space"),
             Self::CmdShiftSpace => Some("Super+Shift+Space"),
         }
     }

@@ -38,19 +38,11 @@ fn write_new(path: &Path, contents: &str) -> Result<(), CoreError> {
 }
 
 impl AppCore {
-    /// The macOS open panel. MUST be called on the main thread (the desktop shell hops there);
+    /// The system's open panel. MUST be called on the main thread (the desktop shell hops there);
     /// `Ok(None)` when the owner cancels.
     pub fn pick_file(message: &str) -> Result<Option<PathBuf>, CoreError> {
         let message: String = message.chars().take(200).collect();
-        #[cfg(target_os = "macos")]
-        {
-            hamza_system::picker::pick_file(&message).map_err(|e| CoreError::coded("internal", e))
-        }
-        #[cfg(not(target_os = "macos"))]
-        {
-            let _ = message;
-            Err(CoreError::coded("internal", "the open panel is macOS only"))
-        }
+        hamza_system::picker::pick_file(&message).map_err(|e| CoreError::coded("internal", e))
     }
 
     /// Where the Studio saves what it makes.
@@ -419,9 +411,9 @@ impl AppCore {
 
     /// A Studio output the Finder may reveal: only files directly in `~/Movies/HAMZA`.
     pub fn media_output_path(&self, path: &Path) -> Result<PathBuf, CoreError> {
-        let dir = std::fs::canonicalize(self.media_dir())
+        let dir = dunce::canonicalize(self.media_dir())
             .map_err(|_| CoreError::coded("media_invalid", "no Studio files yet"))?;
-        let p = std::fs::canonicalize(path)
+        let p = dunce::canonicalize(path)
             .map_err(|_| CoreError::coded("media_invalid", "the file is gone"))?;
         if p.parent() == Some(dir.as_path()) && p.is_file() {
             Ok(p)

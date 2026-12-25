@@ -53,9 +53,9 @@
   --hz-gradient-planned: linear-gradient(90deg, #3b5bff, #5ea8ff);
 
   /* Typography */
-  --hz-font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
-  --hz-font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", system-ui, sans-serif;
-  --hz-font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --hz-font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable", "Segoe UI", "Inter", system-ui, sans-serif;
+  --hz-font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI Variable", "Segoe UI", "Inter", system-ui, sans-serif;
+  --hz-font-mono: ui-monospace, "SF Mono", Menlo, "Cascadia Mono", Consolas, monospace;
   --hz-text-xs: 12px;
   --hz-text-sm: 13px;
   --hz-text-md: 15px;

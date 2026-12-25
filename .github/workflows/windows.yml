@@ -1,0 +1,58 @@
+# Lint, test and package HAMZA on Windows. Every push to main keeps the installer as an artifact
+# for a week; releases are made by release.yml.
+name: Windows
+
+on:
+  push:
+    branches: [main, "windows/**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  test:
+    name: Lint and test
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      # Tauri embeds the frontend at compile time; the tests do not need the real one.
+      - run: mkdir -Force apps/desktop/dist; '<!doctype html>' > apps/desktop/dist/index.html
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo test --workspace --no-fail-fast
+      # The runner is thrown away: the real Credential Manager may be used here.
+      - run: cargo test -p hamza-core keychain -- --ignored
+
+  installer:
+    name: Installer
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm tauri build --bundles nsis
+      - name: Install, start, uninstall
+        run: scripts/smoke-windows.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HAMZA-windows
+          path: target/release/bundle/nsis/*.exe
+          retention-days: 7
+          if-no-files-found: error

@@ -132,7 +132,7 @@ fn candidate_tokens(text: &str, home: Option<&str>) -> Vec<String> {
 
 /// True when every target equals a whole token of one of `user_texts` (see module docs).
 pub fn targets_confirmed_by_user(targets: &[Target], user_texts: &[String]) -> bool {
-    let home = std::env::var("HOME").ok();
+    let home = std::env::home_dir().and_then(|h| h.into_os_string().into_string().ok());
     let tokens: Vec<String> = user_texts
         .iter()
         .flat_map(|u| candidate_tokens(u, home.as_deref()))

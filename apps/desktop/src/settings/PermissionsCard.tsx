@@ -4,6 +4,7 @@ import type { AccessView, PermissionsView, PrivacyPaneView } from "@hamza/ipc-ty
 import { errorCode } from "../core";
 import { useI18n } from "../i18n";
 import { ipc, isTauri } from "../ipc";
+import { IS_WINDOWS } from "../platform";
 
 const TONE: Record<AccessView, StatusTone> = { granted: "available", not_granted: "missing", unknown: "neutral" };
 
@@ -15,6 +16,8 @@ const ROWS: readonly { pane: PrivacyPaneView; key: keyof PermissionsView | null 
   { pane: "screen_recording", key: "screenRecording" },
   { pane: "accessibility", key: null },
 ];
+/** Windows asks desktop apps for the microphone only. */
+const SHOWN = IS_WINDOWS ? ROWS.filter((r) => r.pane === "microphone") : ROWS;
 
 /** macOS privacy permissions: status where macOS allows a silent check, and a link to change. */
 export function PermissionsCard() {
@@ -38,7 +41,7 @@ export function PermissionsCard() {
     <Card title={t("permissions.title")} description={t("permissions.description")}>
       {view && (
         <ul className="providers" aria-label={t("permissions.title")}>
-          {ROWS.map(({ pane, key }) => {
+          {SHOWN.map(({ pane, key }) => {
             const state = key ? view[key] : null;
             return (
               <li key={pane} className="provider">

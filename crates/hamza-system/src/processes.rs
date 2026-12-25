@@ -22,6 +22,14 @@ pub const PROTECTED_BUNDLES: &[&str] = &[
     "com.apple.systemuiserver",
     "com.apple.controlcenter",
     "com.apple.WindowManager",
+    // Windows: the id is the program's file name.
+    "hamza-desktop.exe",
+    "explorer.exe",
+    "applicationframehost.exe",
+    "searchhost.exe",
+    "shellexperiencehost.exe",
+    "startmenuexperiencehost.exe",
+    "textinputhost.exe",
 ];
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -176,7 +184,48 @@ fn running_apps() -> Vec<AppInfo> {
         .collect()
 }
 
-#[cfg(not(target_os = "macos"))]
+/// Programs with a window. PowerShell is the way to ask without unsafe calls (about a second).
+#[cfg(windows)]
+fn running_apps() -> Vec<AppInfo> {
+    let out = crate::launch::windows_program(r"System32\WindowsPowerShell\v1.0\powershell.exe")
+        .args(["-NoProfile", "-NonInteractive", "-Command"])
+        .arg(
+            "[Console]::OutputEncoding = [Text.Encoding]::UTF8; \
+             Get-Process | Where-Object { $_.MainWindowHandle -ne 0 } | \
+             ForEach-Object { ($_.Id, $_.ProcessName, $_.Description) -join [char]9 }",
+        )
+        .output();
+    match out {
+        Ok(o) => parse_windows(&String::from_utf8_lossy(&o.stdout), std::process::id()),
+        Err(_) => Vec::new(),
+    }
+}
+
+/// Lines of `pid <tab> program <tab> description`.
+#[cfg(any(windows, test))]
+fn parse_windows(list: &str, own: u32) -> Vec<AppInfo> {
+    list.lines()
+        .filter_map(|line| {
+            let mut parts = line.trim_end().splitn(3, '\t');
+            let pid: u32 = parts.next()?.trim().parse().ok()?;
+            let program = parts.next().filter(|p| !p.is_empty())?;
+            let description = parts.next().map(str::trim).filter(|d| !d.is_empty());
+            let id = format!("{}.exe", program.to_lowercase());
+            Some(AppInfo {
+                pid,
+                name: description.unwrap_or(program).to_owned(),
+                can_quit: pid != own && quittable(Some(&id)),
+                bundle_id: Some(id),
+                active: false,
+                hidden: false,
+                cpu_percent: None,
+                memory_bytes: None,
+            })
+        })
+        .collect()
+}
+
+#[cfg(not(any(target_os = "macos", windows)))]
 fn running_apps() -> Vec<AppInfo> {
     Vec::new()
 }
@@ -203,7 +252,28 @@ pub fn request_quit(pid: u32, bundle_id: &str) -> Result<bool, SystemError> {
     Ok(app.terminate())
 }
 
-#[cfg(not(target_os = "macos"))]
+/// `taskkill` without `/F` posts the same close request as the window's own X button.
+#[cfg(windows)]
+pub fn request_quit(pid: u32, bundle_id: &str) -> Result<bool, SystemError> {
+    if pid == std::process::id() || !quittable(Some(bundle_id)) {
+        return Err(SystemError::Unavailable("this app is protected".into()));
+    }
+    let same = running_apps()
+        .iter()
+        .any(|a| a.pid == pid && a.can_quit && a.bundle_id.as_deref() == Some(bundle_id));
+    if !same {
+        return Err(SystemError::Unavailable(
+            "that process is no longer this app".into(),
+        ));
+    }
+    crate::launch::windows_program(r"System32\taskkill.exe")
+        .args(["/PID", &pid.to_string()])
+        .output()
+        .map(|o| o.status.success())
+        .map_err(|e| SystemError::Unavailable(e.to_string()))
+}
+
+#[cfg(not(any(target_os = "macos", windows)))]
 pub fn request_quit(_pid: u32, _bundle_id: &str) -> Result<bool, SystemError> {
     Err(SystemError::Unavailable("macOS only".into()))
 }
@@ -220,6 +290,26 @@ mod tests {
         assert!(quittable(Some("com.apple.Safari")));
         assert!(request_quit(std::process::id(), "com.example.app").is_err());
         assert!(request_quit(1, "com.apple.dock").is_err());
+    }
+
+    #[test]
+    fn windows_programs_are_listed_and_system_ones_kept() {
+        let list = "4242\tnotepad\tNotepad\r\n77\texplorer\tWindows Explorer\r\n9\ttool\t\r\nx\ty\tz\r\n5\tmine\tMe\r\n";
+        let apps = parse_windows(list, 5);
+        let seen: Vec<_> = apps
+            .iter()
+            .map(|a| (a.pid, a.name.as_str(), a.can_quit))
+            .collect();
+        assert_eq!(
+            seen,
+            [
+                (4242, "Notepad", true),
+                (77, "Windows Explorer", false),
+                (9, "tool", true),
+                (5, "Me", false)
+            ]
+        );
+        assert_eq!(apps[0].bundle_id.as_deref(), Some("notepad.exe"));
     }
 
     #[test]

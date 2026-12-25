@@ -1,5 +1,4 @@
 use std::ffi::OsStr;
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
 use crate::Dependency;
@@ -50,7 +49,7 @@ impl SystemProbe {
         self.search_dirs
             .iter()
             .filter(|d| d.is_absolute())
-            .map(|d| d.join(name))
+            .map(|d| d.join(format!("{name}{}", std::env::consts::EXE_SUFFIX)))
             .find(|p| is_executable_file(p))
     }
 }
@@ -67,8 +66,15 @@ impl DependencyProbe for SystemProbe {
     }
 }
 
+#[cfg(unix)]
 fn is_executable_file(p: &Path) -> bool {
+    use std::os::unix::fs::PermissionsExt;
     std::fs::metadata(p).is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
+}
+
+#[cfg(not(unix))]
+fn is_executable_file(p: &Path) -> bool {
+    p.is_file()
 }
 
 #[cfg(test)]
@@ -76,8 +82,10 @@ mod tests {
     use super::*;
     use std::fs;
 
+    #[cfg(unix)]
     #[test]
     fn finds_only_executable_regular_files() {
+        use std::os::unix::fs::PermissionsExt;
         let dir = tempfile::tempdir().unwrap();
         let exe = dir.path().join("tool");
         fs::write(&exe, b"#!/bin/sh\n").unwrap();
@@ -105,7 +113,8 @@ mod tests {
     #[test]
     fn system_probe_finds_sh_and_never_claims_unchecked_deps() {
         let probe = SystemProbe::from_env();
-        assert!(probe.is_satisfied(&Dependency::Binary { name: "sh".into() }));
+        let shell = if cfg!(windows) { "cmd" } else { "sh" };
+        assert!(probe.is_satisfied(&Dependency::Binary { name: shell.into() }));
         assert!(!probe.is_satisfied(&Dependency::ApiKey {
             provider: "anthropic".into()
         }));

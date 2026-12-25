@@ -315,7 +315,7 @@ struct Fx {
 
 fn fixture_with(provider: MockProvider, notes_rel: &str) -> Fx {
     let dir = tempfile::tempdir().unwrap();
-    let root = fs::canonicalize(dir.path()).unwrap();
+    let root = dunce::canonicalize(dir.path()).unwrap();
     fs::create_dir_all(root.join("protected")).unwrap();
     let notes = root.join(notes_rel);
     let guard = PathGuard::new().protect(root.join("protected"));

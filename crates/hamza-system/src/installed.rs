@@ -1,6 +1,6 @@
 //! Installed apps (Phase 7): read from the standard Applications folders' bundles, and open one
 //! by bundle id with `/usr/bin/open -b` (macOS's own launcher). Only apps found here can be
-//! opened.
+//! opened. On Windows the list comes from the Start menu (see `start_menu`).
 
 use std::path::{Path, PathBuf};
 
@@ -16,7 +16,14 @@ pub struct InstalledApp {
     pub path: String,
 }
 
+/// Start menu folders of all users and of this one.
+#[cfg(windows)]
+pub fn app_roots(home: &Path) -> Vec<PathBuf> {
+    crate::start_menu::roots(home)
+}
+
 /// Folders searched (one level, plus `Utilities`).
+#[cfg(not(windows))]
 pub fn app_roots(home: &Path) -> Vec<PathBuf> {
     vec![
         PathBuf::from("/Applications"),
@@ -27,6 +34,7 @@ pub fn app_roots(home: &Path) -> Vec<PathBuf> {
     ]
 }
 
+#[cfg(not(windows))]
 fn read_bundle(app: &Path) -> Option<InstalledApp> {
     let info = plist::Value::from_file(app.join("Contents/Info.plist")).ok()?;
     let dict = info.as_dictionary()?;
@@ -49,7 +57,13 @@ fn read_bundle(app: &Path) -> Option<InstalledApp> {
     })
 }
 
+#[cfg(windows)]
+pub fn installed_apps(roots: &[PathBuf]) -> Vec<InstalledApp> {
+    crate::start_menu::apps(roots)
+}
+
 /// Apps in `roots`, sorted by name, one entry per bundle id (the first root wins).
+#[cfg(not(windows))]
 pub fn installed_apps(roots: &[PathBuf]) -> Vec<InstalledApp> {
     let mut seen = std::collections::HashSet::new();
     let mut apps: Vec<InstalledApp> = roots
@@ -76,12 +90,24 @@ pub fn valid_bundle_id(id: &str) -> bool {
 
 /// Open (or bring forward) the installed app `bundle_id`. Refused unless it is in `apps`.
 pub fn open_app(bundle_id: &str, apps: &[InstalledApp]) -> Result<(), SystemError> {
-    if !valid_bundle_id(bundle_id) || !apps.iter().any(|a| a.bundle_id == bundle_id) {
-        return Err(SystemError::Unavailable("not an installed app".into()));
-    }
+    let app = apps
+        .iter()
+        .find(|a| a.bundle_id == bundle_id)
+        .filter(|_| valid_bundle_id(bundle_id))
+        .ok_or_else(|| SystemError::Unavailable("not an installed app".into()))?;
+    launch(app)
+}
+
+#[cfg(windows)]
+fn launch(app: &InstalledApp) -> Result<(), SystemError> {
+    crate::start_menu::open(app)
+}
+
+#[cfg(not(windows))]
+fn launch(app: &InstalledApp) -> Result<(), SystemError> {
     let status = std::process::Command::new("/usr/bin/open")
         .arg("-b")
-        .arg(bundle_id)
+        .arg(&app.bundle_id)
         .status()
         .map_err(|e| SystemError::Unavailable(e.to_string()))?;
     if status.success() {
@@ -93,6 +119,24 @@ pub fn open_app(bundle_id: &str, apps: &[InstalledApp]) -> Result<(), SystemErro
     }
 }
 
+#[cfg(windows)]
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn this_pc_lists_its_apps_and_opens_only_those() {
+        let apps = installed_apps(&app_roots(&std::env::home_dir().unwrap()));
+        assert!(apps.iter().any(|a| a.bundle_id == "windows.calculator"));
+        assert!(
+            apps.iter().any(|a| a.bundle_id.starts_with("start.")),
+            "{apps:?}"
+        );
+        assert!(open_app("start.not-there.00000000", &apps).is_err());
+    }
+}
+
+#[cfg(not(windows))]
 #[cfg(test)]
 mod tests {
     use super::*;

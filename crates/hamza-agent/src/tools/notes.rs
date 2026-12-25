@@ -283,7 +283,7 @@ mod tests {
     #[tokio::test]
     async fn creates_verifies_and_never_overwrites() {
         let dir = tempfile::tempdir().unwrap();
-        let notes = fs::canonicalize(dir.path()).unwrap().join("notes");
+        let notes = dunce::canonicalize(dir.path()).unwrap().join("notes");
         let tool = NotesCreateTool::new(&notes);
         let input = tool
             .prepare(json!({"title": "Salom dunyo", "body": "Birinchi qator\nIkkinchi"}))

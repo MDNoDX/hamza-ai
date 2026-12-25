@@ -51,17 +51,34 @@ pub struct Ffmpeg {
 
 const SEARCH: &[&str] = &["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin"];
 
+/// The usual install folders (a macOS GUI app has no shell PATH); on Windows the PATH.
+fn search_dirs() -> Vec<PathBuf> {
+    if cfg!(windows) {
+        let path = std::env::var_os("PATH").unwrap_or_default();
+        std::env::split_paths(&path)
+            .filter(|d| d.is_absolute())
+            .collect()
+    } else {
+        SEARCH.iter().map(PathBuf::from).collect()
+    }
+}
+
+/// A program's file name on this system (`x.exe` on Windows).
+fn exe(name: &str) -> String {
+    format!("{name}{}", std::env::consts::EXE_SUFFIX)
+}
+
 impl Ffmpeg {
     /// Find ffmpeg and ffprobe in the usual install folders (a GUI app has no shell PATH).
     pub fn locate() -> Result<Self, MediaError> {
-        Self::locate_in(SEARCH.iter().map(PathBuf::from))
+        Self::locate_in(search_dirs())
     }
 
     pub fn locate_in(dirs: impl IntoIterator<Item = PathBuf>) -> Result<Self, MediaError> {
         dirs.into_iter()
             .map(|d| Self {
-                ffmpeg: d.join("ffmpeg"),
-                ffprobe: d.join("ffprobe"),
+                ffmpeg: d.join(exe("ffmpeg")),
+                ffprobe: d.join(exe("ffprobe")),
             })
             .find(|f| f.ffmpeg.is_file() && f.ffprobe.is_file())
             .ok_or(MediaError::MissingFfmpeg)
@@ -73,7 +90,10 @@ impl Ffmpeg {
         args: &[String],
         limit: Duration,
     ) -> Result<Vec<u8>, MediaError> {
-        let child = Command::new(exe)
+        let mut command = Command::new(exe);
+        #[cfg(windows)]
+        command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+        let child = command
             .args(args)
             .stdin(Stdio::null())
             .stdout(Stdio::piped())

@@ -144,6 +144,7 @@ mod tests {
 
     /// Real speech from macOS `say` (English voice), read back as 16 kHz WAV. Skipped where `say`
     /// or `afconvert` is missing.
+    #[cfg(target_os = "macos")]
     #[test]
     fn spoken_sentence_starts_and_ends_one_turn() {
         let dir = tempfile_dir();

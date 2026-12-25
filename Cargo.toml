@@ -28,6 +28,7 @@ hamza-web = { path = "crates/hamza-web" }
 hamza-media = { path = "crates/hamza-media" }
 
 async-trait = "0.1"
+dunce = "1"
 futures-util = "0.3"
 # macOS TLS via Security.framework (no C toolchain needed); see DECISIONS.md (Phase 4).
 reqwest = { version = "0.13", default-features = false, features = ["json", "stream", "native-tls", "http2", "charset", "system-proxy"] }

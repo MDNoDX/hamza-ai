@@ -1,4 +1,4 @@
-//! macOS Keychain secret store (SECURITY_ARCHITECTURE §7).
+//! Secret store: the macOS Keychain or the Windows Credential Manager (SECURITY_ARCHITECTURE §7).
 //!
 //! Secrets (provider API keys, later OAuth tokens) live only in the user's login keychain as
 //! generic-password items under service [`KEYCHAIN_SERVICE`], one item per account. They are
@@ -17,10 +17,6 @@ use std::fmt;
 use std::sync::{Arc, Mutex};
 
 use hamza_audit::{Anchor, AnchorError, AnchorStore};
-use security_framework::item::{ItemClass, ItemSearchOptions};
-use security_framework::passwords::{
-    PasswordOptions, delete_generic_password, generic_password, set_generic_password,
-};
 use thiserror::Error;
 use zeroize::Zeroize;
 
@@ -32,12 +28,6 @@ pub const AUDIT_ANCHOR_ACCOUNT: &str = "audit:anchor";
 const API_KEY_MIN: usize = 8;
 const API_KEY_MAX: usize = 512;
 const ACCOUNT_MAX: usize = 64;
-
-// OSStatus codes (Security/SecBase.h).
-const ERR_SEC_ITEM_NOT_FOUND: i32 = -25300;
-const ERR_SEC_USER_CANCELED: i32 = -128;
-const ERR_SEC_AUTH_FAILED: i32 = -25293;
-const ERR_SEC_INTERACTION_NOT_ALLOWED: i32 = -25308;
 
 /// Errors from secret storage. Variants carry account names and OS status codes only, never
 /// the secret value.
@@ -65,21 +55,6 @@ pub enum KeychainError {
     Poisoned,
 }
 
-impl KeychainError {
-    fn from_os(e: security_framework::base::Error) -> Self {
-        let code = e.code();
-        match code {
-            ERR_SEC_USER_CANCELED | ERR_SEC_AUTH_FAILED | ERR_SEC_INTERACTION_NOT_ALLOWED => {
-                KeychainError::Denied { code }
-            }
-            _ => KeychainError::Os {
-                code,
-                message: e.message().unwrap_or_default(),
-            },
-        }
-    }
-}
-
 /// A secret held in memory. No `Serialize`, redacted `Debug`/`Display`, zeroed on drop.
 ///
 /// Zeroing covers this buffer only: copies made by the OS (CFData passed to the Keychain) or
@@ -98,7 +73,7 @@ impl SecretValue {
         &self.0
     }
 
-    fn from_bytes(bytes: Vec<u8>) -> Result<Self, KeychainError> {
+    pub(crate) fn from_bytes(bytes: Vec<u8>) -> Result<Self, KeychainError> {
         String::from_utf8(bytes).map(SecretValue).map_err(|e| {
             let mut bytes = e.into_bytes();
             bytes.zeroize();
@@ -192,7 +167,7 @@ pub fn validate_api_key(raw: &str) -> Result<SecretValue, KeychainError> {
 }
 
 /// Accounts are `<kind>:<name>` in lowercase ASCII (`provider:openai`, `audit:anchor`).
-fn validate_account(account: &str) -> Result<(), KeychainError> {
+pub(crate) fn validate_account(account: &str) -> Result<(), KeychainError> {
     let charset_ok = account.chars().all(|c| {
         c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, ':' | '_' | '-' | '.')
     });
@@ -206,7 +181,8 @@ fn validate_account(account: &str) -> Result<(), KeychainError> {
     }
 }
 
-/// Generic-password items in the user's login keychain.
+/// Generic-password items in the user's login keychain, or generic credentials of the Windows
+/// user.
 #[derive(Debug, Clone)]
 pub struct KeychainStore {
     service: String,
@@ -241,49 +217,16 @@ impl KeychainStore {
     }
 }
 
-impl SecretStore for KeychainStore {
-    fn set(&self, account: &str, value: &SecretValue) -> Result<(), KeychainError> {
-        validate_account(account)?;
-        set_generic_password(&self.service, account, value.expose().as_bytes())
-            .map_err(KeychainError::from_os)
+/// The production store. macOS keeps one vault item (see [`VaultStore`]); Windows never asks for
+/// a password but limits an item to 2560 bytes, so every secret is its own item there.
+pub fn system_store() -> Arc<dyn SecretStore> {
+    #[cfg(windows)]
+    {
+        Arc::new(KeychainStore::hamza())
     }
-
-    fn get(&self, account: &str) -> Result<Option<SecretValue>, KeychainError> {
-        validate_account(account)?;
-        match generic_password(PasswordOptions::new_generic_password(
-            &self.service,
-            account,
-        )) {
-            Ok(bytes) => SecretValue::from_bytes(bytes).map(Some),
-            Err(e) if e.code() == ERR_SEC_ITEM_NOT_FOUND => Ok(None),
-            Err(e) => Err(KeychainError::from_os(e)),
-        }
-    }
-
-    fn delete(&self, account: &str) -> Result<(), KeychainError> {
-        validate_account(account)?;
-        match delete_generic_password(&self.service, account) {
-            Ok(()) => Ok(()),
-            Err(e) if e.code() == ERR_SEC_ITEM_NOT_FOUND => Ok(()),
-            Err(e) => Err(KeychainError::from_os(e)),
-        }
-    }
-
-    fn exists(&self, account: &str) -> Result<bool, KeychainError> {
-        validate_account(account)?;
-        // Attributes only: no secret data is read, so no access prompt for the data.
-        let found = ItemSearchOptions::new()
-            .class(ItemClass::generic_password())
-            .service(&self.service)
-            .account(account)
-            .load_attributes(true)
-            .limit(1)
-            .search();
-        match found {
-            Ok(items) => Ok(!items.is_empty()),
-            Err(e) if e.code() == ERR_SEC_ITEM_NOT_FOUND => Ok(false),
-            Err(e) => Err(KeychainError::from_os(e)),
-        }
+    #[cfg(not(windows))]
+    {
+        Arc::new(VaultStore::new(KeychainStore::hamza()))
     }
 }
 

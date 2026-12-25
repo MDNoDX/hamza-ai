@@ -2,7 +2,7 @@
 
 use std::fs;
 use std::io;
-use std::path::{Component, Path, PathBuf};
+use std::path::{Component, Path, PathBuf, Prefix};
 
 use thiserror::Error;
 
@@ -69,6 +69,53 @@ impl PathGuard {
             sensitive: Vec::new(),
             protected_names: Vec::new(),
         }
+    }
+
+    /// The default rules of the system HAMZA runs on.
+    pub fn system_defaults(home: &Path) -> Self {
+        if cfg!(windows) {
+            Self::windows_defaults(home)
+        } else {
+            Self::macos_defaults(home)
+        }
+    }
+
+    /// Default Windows rules: system and program folders cannot be modified; stored
+    /// credentials and browser profiles are secret.
+    pub fn windows_defaults(home: &Path) -> Self {
+        let dir = |var: &str, usual: &str| {
+            std::env::var_os(var)
+                .map(PathBuf::from)
+                .filter(|p| p.is_absolute())
+                .unwrap_or_else(|| PathBuf::from(usual))
+        };
+        let mut guard = Self::new()
+            .protect(dir("SystemRoot", r"C:\Windows"))
+            .protect(dir("ProgramFiles", r"C:\Program Files"))
+            .protect(dir("ProgramFiles(x86)", r"C:\Program Files (x86)"))
+            .protect(dir("ProgramData", r"C:\ProgramData"))
+            .protect_name(".git")
+            .protect_name("$Recycle.Bin")
+            .protect_name("System Volume Information")
+            .protect(home.join("NTUSER.DAT"));
+        for app_data in ["Local", "Roaming"] {
+            let microsoft = home.join("AppData").join(app_data).join("Microsoft");
+            for sub in ["Credentials", "Crypto", "Protect", "Vault"] {
+                let secret = microsoft.join(sub);
+                guard = guard.protect(&secret).sensitive(&secret);
+            }
+        }
+        for sub in [
+            &["AppData", "Local", "Google", "Chrome", "User Data"][..],
+            &["AppData", "Local", "Microsoft", "Edge", "User Data"],
+            &["AppData", "Local", "BraveSoftware"],
+            &["AppData", "Roaming", "Mozilla", "Firefox"],
+            &[".ssh"],
+            &[".gnupg"],
+        ] {
+            guard = guard.sensitive(sub.iter().fold(home.to_path_buf(), |p, s| p.join(s)));
+        }
+        guard
     }
 
     /// Default macOS rules from SECURITY_ARCHITECTURE §5 for the given home directory.
@@ -155,6 +202,9 @@ impl PathGuard {
 
     /// Returns the protected root that contains `canonical`, if any.
     pub fn protected_root(&self, canonical: &Path) -> Option<PathBuf> {
+        if let Some(share) = off_disk(canonical) {
+            return Some(share);
+        }
         // Exceptions widen what is allowed, so they match exactly (case-sensitive): folding
         // may only ever widen deny lists. On a case-insensitive volume canonicalize already
         // returns the on-disk case for existing paths.
@@ -173,9 +223,11 @@ impl PathGuard {
     }
 
     pub fn is_sensitive(&self, canonical: &Path) -> bool {
-        self.sensitive
-            .iter()
-            .any(|r| starts_with_fold(canonical, r))
+        off_disk(canonical).is_some()
+            || self
+                .sensitive
+                .iter()
+                .any(|r| starts_with_fold(canonical, r))
     }
 
     /// Resolve a target that is about to be modified and reject protected locations.
@@ -238,12 +290,50 @@ impl Default for PathGuard {
 fn starts_with_fold(path: &Path, root: &Path) -> bool {
     let mut path = path.components();
     root.components().all(|r| {
-        path.next().is_some_and(|p| {
-            p.as_os_str()
+        path.next().is_some_and(|p| match (drive(p), drive(r)) {
+            (Some(a), Some(b)) => a == b,
+            _ => p
+                .as_os_str()
                 .as_encoded_bytes()
-                .eq_ignore_ascii_case(r.as_os_str().as_encoded_bytes())
+                .eq_ignore_ascii_case(r.as_os_str().as_encoded_bytes()),
         })
     })
+}
+
+/// The drive letter of a Windows prefix: `C:` and `\\?\C:` are the same place.
+fn drive(c: Component<'_>) -> Option<u8> {
+    match c {
+        Component::Prefix(p) => match p.kind() {
+            Prefix::Disk(d) | Prefix::VerbatimDisk(d) => Some(d.to_ascii_uppercase()),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// Windows network shares and device paths (`\\server\share`, `\\.\pipe`): another name for a
+/// place the rules may cover (`\\localhost\C$`), so HAMZA treats them as protected and secret.
+fn off_disk(path: &Path) -> Option<PathBuf> {
+    match path.components().next() {
+        Some(c @ Component::Prefix(p)) if drive(c).is_none() => Some(PathBuf::from(p.as_os_str())),
+        _ => None,
+    }
+}
+
+/// A file name Windows would read as something else: a stream (`.git::$INDEX_ALLOCATION`), a
+/// device (`NUL`), or a name whose trailing dots or spaces it drops (`.git.` opens `.git`).
+fn misread_by_windows(name: &str) -> bool {
+    let stem = name.split('.').next().unwrap_or(name).trim_end();
+    let numbered = |p: &str| {
+        stem.get(..3).is_some_and(|s| s.eq_ignore_ascii_case(p)) && stem.chars().count() == 4
+    };
+    name.ends_with(['.', ' '])
+        || name.contains(|c: char| c < ' ' || matches!(c, ':' | '<' | '>' | '"' | '|' | '?' | '*'))
+        || ["CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"]
+            .iter()
+            .any(|d| stem.eq_ignore_ascii_case(d))
+        || numbered("COM")
+        || numbered("LPT")
 }
 
 fn validate_input(input: &Path) -> Result<(), PathError> {
@@ -254,6 +344,13 @@ fn validate_input(input: &Path) -> Result<(), PathError> {
     if !input.is_absolute() {
         return Err(PathError::NotAbsolute(input.to_path_buf()));
     }
+    if cfg!(windows)
+        && input
+            .components()
+            .any(|c| matches!(c, Component::Normal(n) if n.to_str().is_none_or(misread_by_windows)))
+    {
+        return Err(PathError::Malformed);
+    }
     Ok(())
 }
 
@@ -262,7 +359,7 @@ fn canonicalize_lenient(input: &Path) -> Result<PathBuf, PathError> {
     let mut existing = input.to_path_buf();
     let mut rest: Vec<std::ffi::OsString> = Vec::new();
     loop {
-        match fs::canonicalize(&existing) {
+        match dunce::canonicalize(&existing) {
             Ok(mut canonical) => {
                 for name in rest.iter().rev() {
                     canonical.push(name);
@@ -292,7 +389,7 @@ fn canonicalize_lenient(input: &Path) -> Result<PathBuf, PathError> {
 /// start) still gets its existing ancestors canonicalized, so it matches canonical targets
 /// later even when an ancestor is a symlink (macOS `/var` -> `/private/var`).
 fn canonical_or_raw(path: &Path) -> PathBuf {
-    if let Ok(c) = fs::canonicalize(path) {
+    if let Ok(c) = dunce::canonicalize(path) {
         return c;
     }
     let mut rest = Vec::new();
@@ -303,7 +400,7 @@ fn canonical_or_raw(path: &Path) -> PathBuf {
         } else {
             break;
         }
-        if let Ok(c) = fs::canonicalize(parent) {
+        if let Ok(c) = dunce::canonicalize(parent) {
             return rest.iter().rev().fold(c, |acc, n| acc.join(n));
         }
         cur = parent;
@@ -314,7 +411,18 @@ fn canonical_or_raw(path: &Path) -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(unix)]
     use std::os::unix::fs::symlink;
+
+    /// Needs the right to make links (an administrator, or Windows developer mode).
+    #[cfg(windows)]
+    fn symlink(target: impl AsRef<Path>, link: impl AsRef<Path>) -> io::Result<()> {
+        if target.as_ref().is_dir() {
+            std::os::windows::fs::symlink_dir(target, link)
+        } else {
+            std::os::windows::fs::symlink_file(target, link)
+        }
+    }
     use tempfile::TempDir;
 
     #[test]
@@ -322,7 +430,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         // The raw temp path goes through the /var symlink on macOS.
         let guard = PathGuard::new().sensitive(dir.path().join(".ssh"));
-        let root = fs::canonicalize(dir.path()).unwrap();
+        let root = dunce::canonicalize(dir.path()).unwrap();
         assert!(guard.is_sensitive(&root.join(".ssh/id_ed25519")));
         assert!(!guard.is_sensitive(&root.join("ssh")));
     }
@@ -330,7 +438,7 @@ mod tests {
     fn tmp() -> (TempDir, PathBuf) {
         let dir = tempfile::tempdir().unwrap();
         // macOS: /var/folders/... is a symlink into /private/var.
-        let root = fs::canonicalize(dir.path()).unwrap();
+        let root = dunce::canonicalize(dir.path()).unwrap();
         (dir, root)
     }
 
@@ -493,6 +601,67 @@ mod tests {
     }
 
     #[test]
+    fn names_windows_would_read_as_something_else() {
+        for bad in [
+            ".git.",
+            ".git ",
+            ".git::$INDEX_ALLOCATION",
+            "a:b",
+            "NUL",
+            "nul.txt",
+            "com1",
+            "LPT9.log",
+            "a\u{1}",
+            "CONOUT$",
+        ] {
+            assert!(misread_by_windows(bad), "{bad:?}");
+        }
+        for good in [
+            "hisobot.docx",
+            ".gitignore",
+            "comic",
+            "console.log",
+            "Oʻzbek matn",
+            "lpt",
+        ] {
+            assert!(!misread_by_windows(good), "{good:?}");
+        }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn windows_defaults_cover_every_spelling_of_a_place() {
+        let home = PathBuf::from(std::env::var_os("USERPROFILE").unwrap());
+        let guard = PathGuard::system_defaults(&home);
+        for p in [
+            r"C:\Windows\System32\drivers\etc\hosts",
+            r"c:\windows\new.txt",
+            r"\\?\C:\Windows\new.txt",
+            r"\\localhost\C$\Users\x",
+            r"C:\Program Files\x.txt",
+        ] {
+            assert!(guard.protected_root(Path::new(p)).is_some(), "{p}");
+        }
+        assert!(guard.is_sensitive(&home.join(r".ssh\id_ed25519")));
+        assert!(guard.is_sensitive(Path::new(r"\\server\share\a")));
+        assert!(
+            guard
+                .protected_root(&home.join(r"Documents\a.txt"))
+                .is_none()
+        );
+        assert!(!guard.is_sensitive(&home.join(r"Documents\a.txt")));
+        for p in [r"C:\x\.git.\hooks", r"C:\x\.git::$INDEX_ALLOCATION\a"] {
+            assert!(
+                guard
+                    .check_modify(Path::new(p), LinkMode::FollowFinal)
+                    .is_err(),
+                "{p}"
+            );
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
     fn exceptions_lift_only_their_subtree() {
         let guard = PathGuard::new().protect("/usr").except("/usr/local");
         assert!(guard.protected_root(Path::new("/usr/bin/true")).is_some());
@@ -510,6 +679,7 @@ mod tests {
         assert!(guard.protected_root(Path::new("/USR/bin/true")).is_some());
     }
 
+    #[cfg(unix)]
     #[test]
     fn macos_defaults_protect_system_and_keychains() {
         let home = Path::new("/Users/someone");

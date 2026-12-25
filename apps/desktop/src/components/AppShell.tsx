@@ -1,6 +1,7 @@
 import { Button, StatusBadge } from "@hamza/ui";
 import { useEffect, useRef, type ReactNode } from "react";
 import { useCore, type CoreState } from "../core";
+import { hasShortcutKey } from "../platform";
 import { useI18n } from "../i18n";
 import { SECTIONS, sectionOf, type DestinationId } from "../navigation";
 import { RefreshIcon } from "./icons";
@@ -47,10 +48,10 @@ export function AppShell({
     document.title = route === "home" ? "HAMZA" : `${title} · HAMZA`;
   }, [route, title]);
 
-  // ⌘1–⌘7 jump between sections.
+  // ⌘1–⌘7 (Ctrl+1–7 on Windows) jump between sections.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (!event.metaKey || event.altKey || event.ctrlKey || event.shiftKey) return;
+      if (!hasShortcutKey(event) || event.altKey || event.shiftKey) return;
       const n = Number(event.key);
       const target = Number.isInteger(n) && n >= 1 ? SECTIONS[n - 1] : undefined;
       const landing = target?.destinations[0];

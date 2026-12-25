@@ -11,18 +11,10 @@ use crate::ipc::FileReportView;
 use crate::{AppCore, CoreError};
 
 impl AppCore {
-    /// The macOS open panel for one folder. MUST run on the main thread; `Ok(None)` on cancel.
+    /// The system's open panel for one folder. MUST run on the main thread; `Ok(None)` on cancel.
     pub fn pick_folder(message: &str) -> Result<Option<PathBuf>, CoreError> {
         let message: String = message.chars().take(200).collect();
-        #[cfg(target_os = "macos")]
-        {
-            hamza_system::picker::pick_folder(&message).map_err(|e| CoreError::coded("internal", e))
-        }
-        #[cfg(not(target_os = "macos"))]
-        {
-            let _ = message;
-            Err(CoreError::coded("internal", "the open panel is macOS only"))
-        }
+        hamza_system::picker::pick_folder(&message).map_err(|e| CoreError::coded("internal", e))
     }
 
     /// A folder HAMZA may look into: resolved, not secret, not a protected system folder.

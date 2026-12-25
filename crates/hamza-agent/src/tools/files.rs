@@ -148,7 +148,7 @@ mod tests {
     #[tokio::test]
     async fn finds_duplicates_in_the_authorized_folder() {
         let d = tempfile::tempdir().unwrap();
-        let root = std::fs::canonicalize(d.path()).unwrap();
+        let root = dunce::canonicalize(d.path()).unwrap();
         std::fs::write(root.join("a.bin"), vec![9u8; 80_000]).unwrap();
         std::fs::write(root.join("b.bin"), vec![9u8; 80_000]).unwrap();
         let t = FilesFindTool::new();

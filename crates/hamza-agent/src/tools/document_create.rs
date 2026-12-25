@@ -20,7 +20,7 @@ const PREVIEW_LINES: usize = 6;
 
 /// Where created documents go: `~/Documents/HAMZA`.
 pub fn documents_dir(home: &Path) -> PathBuf {
-    home.join("Documents/HAMZA")
+    home.join("Documents").join("HAMZA")
 }
 
 pub struct DocumentCreateTool {
@@ -314,7 +314,7 @@ mod tests {
     #[tokio::test]
     async fn creates_a_workbook_verifies_it_and_never_overwrites() {
         let home = tempfile::tempdir().unwrap();
-        let home = std::fs::canonicalize(home.path()).unwrap();
+        let home = dunce::canonicalize(home.path()).unwrap();
         let tool = DocumentCreateTool::new(&home);
         let raw = json!({"format": "xlsx", "title": "Oylik byudjet", "sheets": [
             {"name": "Byudjet", "rows": [["Oy", "Summa"], ["Yanvar", 100], ["=1+1", true, null]]}
@@ -350,7 +350,7 @@ mod tests {
     #[tokio::test]
     async fn creates_a_word_document() {
         let home = tempfile::tempdir().unwrap();
-        let home = std::fs::canonicalize(home.path()).unwrap();
+        let home = dunce::canonicalize(home.path()).unwrap();
         let tool = DocumentCreateTool::new(&home);
         let input = tool
             .prepare(json!({"format": "docx", "title": "!!!", "body": "# Reja\n- bir"}))

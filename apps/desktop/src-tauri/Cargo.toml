@@ -20,5 +20,9 @@ tauri = { version = "2", features = ["tray-icon"] }
 # Rust-side only: the key that calls HAMZA from any app (no JS permission is granted).
 tauri-plugin-global-shortcut = "2"
 
+[target.'cfg(windows)'.dependencies]
+# macOS starts an app once by itself; on Windows a second start must show the running one.
+tauri-plugin-single-instance = "2"
+
 [lints]
 workspace = true

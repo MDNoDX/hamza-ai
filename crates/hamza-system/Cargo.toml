@@ -16,6 +16,10 @@ thiserror.workspace = true
 plist = { version = "1", default-features = false }
 # Duplicate check: full-content hash (MIT/Apache-2.0, already in the workspace).
 sha2.workspace = true
+# Unlicense/MIT (already in the tree). Tells hard links to the same data apart from copies.
+same-file = "1"
+# CC0/MIT-0/Apache-2.0 (already in the tree). `canonicalize` without Windows' `\\\\?\\` prefix.
+dunce.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
 # MIT/Apache-2.0 (already in the tree via Tauri). Only NSFileManager trash is used.
@@ -30,6 +34,16 @@ objc2-core-graphics = { version = "0.3", default-features = false, features = ["
 objc2-user-notifications = { version = "0.3", default-features = false, features = ["std", "block2", "bitflags", "UNUserNotificationCenter", "UNNotificationContent", "UNNotificationRequest", "UNNotificationSound", "UNNotificationTrigger"] }
 # MIT (already in the tree via objc2). Completion handlers for the notification center.
 block2 = { version = "0.6", default-features = false, features = ["std"] }
+
+[target.'cfg(windows)'.dependencies]
+# MIT. Moves files to the Recycle Bin.
+trash = { version = "5", default-features = false }
+# MIT/Apache-2.0. Toast notifications.
+tauri-winrt-notification = "0.9"
+# MIT. The file and folder open dialogs.
+rfd = { version = "0.18", default-features = false }
+# ISC. Battery state.
+starship-battery = "0.12"
 
 [dev-dependencies]
 tempfile.workspace = true

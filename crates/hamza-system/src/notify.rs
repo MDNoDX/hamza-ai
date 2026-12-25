@@ -1,4 +1,4 @@
-//! Native macOS notifications through `UNUserNotificationCenter`.
+//! Native notifications: `UNUserNotificationCenter` on macOS, a toast on Windows.
 //!
 //! The framework only works inside a bundled `.app` (a bare `cargo run` / `tauri dev` binary
 //! would make it throw), so outside a bundle [`notify`] reports [`Notified::NotBundled`] and
@@ -40,10 +40,35 @@ pub fn notify(id: &str, title: &str, body: &str) -> Notified {
     {
         mac::notify(id, title, body)
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(windows)]
+    {
+        let _ = id;
+        toast(title, body)
+    }
+    #[cfg(not(any(target_os = "macos", windows)))]
     {
         let _ = (id, title, body);
         Notified::NotBundled
+    }
+}
+
+/// Windows shows toasts only for an app with a Start menu shortcut that carries its id; the
+/// installer makes it. A development build has none.
+#[cfg(windows)]
+fn toast(title: &str, body: &str) -> Notified {
+    use tauri_winrt_notification::Toast;
+    let installed = std::env::current_exe()
+        .is_ok_and(|exe| !exe.components().any(|c| c.as_os_str() == "target"));
+    if !installed {
+        return Notified::NotBundled;
+    }
+    match Toast::new("ai.hamza.desktop")
+        .title(title)
+        .text1(body)
+        .show()
+    {
+        Ok(()) => Notified::Shown,
+        Err(_) => Notified::Failed,
     }
 }
 

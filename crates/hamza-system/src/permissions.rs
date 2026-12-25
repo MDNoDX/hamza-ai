@@ -25,6 +25,15 @@ pub enum Pane {
 }
 
 pub fn pane_url(pane: Pane) -> &'static str {
+    if cfg!(windows) {
+        return match pane {
+            Pane::Microphone => "ms-settings:privacy-microphone",
+            Pane::ScreenRecording | Pane::Accessibility => "ms-settings:privacy",
+            Pane::FullDiskAccess | Pane::FilesAndFolders => {
+                "ms-settings:privacy-broadfilesystemaccess"
+            }
+        };
+    }
     match pane {
         Pane::Microphone => {
             "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone"
@@ -92,7 +101,11 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         assert_eq!(probe(dir.path()), Access::Granted);
         assert_eq!(probe(&dir.path().join("missing")), Access::Unknown);
-        assert!(pane_url(Pane::Microphone).starts_with("x-apple.systempreferences:"));
+        assert!(pane_url(Pane::Microphone).starts_with(if cfg!(windows) {
+            "ms-settings:"
+        } else {
+            "x-apple.systempreferences:"
+        }));
         // A home with none of the folders is inconclusive, never "granted".
         assert_eq!(full_disk_access(dir.path()), Access::Unknown);
         std::fs::create_dir_all(dir.path().join("Library/Mail")).unwrap();

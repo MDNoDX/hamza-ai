@@ -4,14 +4,17 @@
 
 pub mod files;
 pub mod installed;
+pub mod launch;
 pub mod notify;
 pub mod permissions;
-#[cfg(target_os = "macos")]
 pub mod picker;
 pub mod processes;
+#[cfg(any(windows, test))]
+mod start_menu;
 pub mod storage;
 
 use std::path::Path;
+#[cfg(not(windows))]
 use std::process::Command;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -129,11 +132,17 @@ impl MetricsReader {
     }
 }
 
-/// The volume user data lives on (APFS data volume on macOS, else `/`).
+/// The volume user data lives on (the home folder's drive on Windows, the APFS data volume on
+/// macOS, else `/`).
 fn read_volume() -> Option<Volume> {
     let disks = Disks::new_with_refreshed_list().ok()?;
     let pick = |mp: &str| disks.iter().find(|d| d.mount_point() == Path::new(mp));
-    let d = pick("/System/Volumes/Data").or_else(|| pick("/"))?;
+    let d = if cfg!(windows) {
+        let home = std::env::home_dir()?;
+        disks.iter().find(|d| home.starts_with(d.mount_point()))
+    } else {
+        pick("/System/Volumes/Data").or_else(|| pick("/"))
+    }?;
     Some(Volume {
         mount_point: d.mount_point().display().to_string(),
         total_bytes: d.total_space(),
@@ -141,6 +150,7 @@ fn read_volume() -> Option<Volume> {
     })
 }
 
+#[cfg(not(windows))]
 fn run(program: &str, args: &[&str]) -> Option<String> {
     let out = Command::new(program).args(args).output().ok()?;
     out.status
@@ -148,6 +158,7 @@ fn run(program: &str, args: &[&str]) -> Option<String> {
         .then(|| String::from_utf8_lossy(&out.stdout).into_owned())
 }
 
+#[cfg(not(windows))]
 fn read_pressure() -> Option<Pressure> {
     parse_pressure(&run(
         "/usr/sbin/sysctl",
@@ -155,8 +166,35 @@ fn read_pressure() -> Option<Pressure> {
     )?)
 }
 
+/// Windows has no such level; `None` is shown as "not reported".
+#[cfg(windows)]
+fn read_pressure() -> Option<Pressure> {
+    None
+}
+
+#[cfg(not(windows))]
 fn read_battery() -> Option<Battery> {
     parse_pmset(&run("/usr/bin/pmset", &["-g", "batt"])?)
+}
+
+#[cfg(windows)]
+fn read_battery() -> Option<Battery> {
+    use starship_battery::{Manager, State, units};
+    let battery = Manager::new().ok()?.batteries().ok()?.next()?.ok()?;
+    let percent = battery.state_of_charge().get::<units::ratio::percent>();
+    let state = battery.state();
+    Some(Battery {
+        percent: percent.round().clamp(0.0, 100.0) as u8,
+        charging: state == State::Charging,
+        source: if state == State::Discharging {
+            PowerSource::Battery
+        } else {
+            PowerSource::Ac
+        },
+        minutes_remaining: battery
+            .time_to_empty()
+            .map(|t| t.get::<units::time::minute>() as u32),
+    })
 }
 
 pub fn parse_pressure(s: &str) -> Option<Pressure> {
@@ -242,11 +280,9 @@ mod tests {
         assert!(first.cpu_cores >= 1);
         assert!(first.memory_total_bytes > 1 << 30);
         assert!(first.memory_available_bytes <= first.memory_total_bytes);
-        if cfg!(target_os = "macos") {
-            let v = first.volume.expect("data volume");
-            assert!(v.available_bytes <= v.total_bytes && v.total_bytes > 0);
-            assert!(first.pressure.is_some());
-        }
+        let v = first.volume.expect("the volume of the home folder");
+        assert!(v.available_bytes <= v.total_bytes && v.total_bytes > 0);
+        assert_eq!(first.pressure.is_some(), cfg!(target_os = "macos"));
         std::thread::sleep(Duration::from_millis(250));
         let second = r.read().unwrap();
         let cpu = second.cpu_percent.expect("CPU after two samples");

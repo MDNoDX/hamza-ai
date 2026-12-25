@@ -1,6 +1,7 @@
 //! Background mode (Phase 6a): keep running in the menu bar when the window closes, and start
 //! at login through a per-user LaunchAgent plist (`~/Library/LaunchAgents`), the documented
-//! mechanism launchd reads at login. Nothing runs as root; removing the plist undoes it.
+//! mechanism launchd reads at login. On Windows it is a value in the user's own "Run" registry
+//! key. Nothing runs as root; removing the plist or the value undoes it.
 
 use std::path::{Path, PathBuf};
 
@@ -17,11 +18,13 @@ pub const LOGIN_LABEL: &str = "ai.hamza.desktop.login";
 /// Command-line flag: start hidden in the menu bar (used by the login item).
 pub const BACKGROUND_ARG: &str = "--background";
 
+#[cfg_attr(windows, allow(dead_code))]
 fn login_plist(home: &Path) -> PathBuf {
     home.join("Library/LaunchAgents")
         .join(format!("{LOGIN_LABEL}.plist"))
 }
 
+#[cfg_attr(windows, allow(dead_code))]
 fn xml_escape(s: &str) -> String {
     s.replace('&', "&amp;")
         .replace('<', "&lt;")
@@ -30,6 +33,7 @@ fn xml_escape(s: &str) -> String {
 }
 
 /// The LaunchAgent that starts HAMZA hidden at login.
+#[cfg_attr(windows, allow(dead_code))]
 pub(crate) fn login_plist_xml(exe: &Path) -> String {
     format!(
         r#"<?xml version="1.0" encoding="UTF-8"?>
@@ -54,11 +58,74 @@ pub(crate) fn login_plist_xml(exe: &Path) -> String {
     )
 }
 
-/// Only an installed app bundle may be registered (never a development build).
+/// Only an installed app may be registered (never a development build).
 fn bundled(exe: &Path) -> bool {
+    if cfg!(windows) {
+        return exe.is_absolute()
+            && exe
+                .extension()
+                .is_some_and(|x| x.eq_ignore_ascii_case("exe"))
+            && !exe.components().any(|c| c.as_os_str() == "target");
+    }
     exe.is_absolute()
         && exe.to_string_lossy().contains(".app/Contents/MacOS/")
         && !exe.to_string_lossy().contains("/target/")
+}
+
+#[cfg(not(windows))]
+mod login_item {
+    use std::io;
+    use std::path::Path;
+
+    use super::{login_plist, login_plist_xml};
+
+    pub fn is_on(home: &Path) -> bool {
+        login_plist(home).is_file()
+    }
+
+    pub fn add(home: &Path, exe: &Path) -> io::Result<()> {
+        let path = login_plist(home);
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir)?;
+        }
+        std::fs::write(&path, login_plist_xml(exe))
+    }
+
+    /// Removes our own file, written by [`add`]; not user data.
+    pub fn remove(home: &Path) -> io::Result<()> {
+        std::fs::remove_file(login_plist(home))
+    }
+}
+
+#[cfg(windows)]
+mod login_item {
+    use std::io;
+    use std::path::Path;
+
+    use winreg::RegKey;
+    use winreg::enums::{HKEY_CURRENT_USER, KEY_READ, KEY_SET_VALUE};
+
+    use super::BACKGROUND_ARG;
+
+    const RUN: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
+    const NAME: &str = "HAMZA";
+
+    pub fn is_on(_home: &Path) -> bool {
+        RegKey::predef(HKEY_CURRENT_USER)
+            .open_subkey_with_flags(RUN, KEY_READ)
+            .is_ok_and(|k| k.get_value::<String, _>(NAME).is_ok())
+    }
+
+    pub fn add(_home: &Path, exe: &Path) -> io::Result<()> {
+        let (key, _) = RegKey::predef(HKEY_CURRENT_USER).create_subkey(RUN)?;
+        key.set_value(NAME, &format!("\"{}\" {BACKGROUND_ARG}", exe.display()))
+    }
+
+    pub fn remove(_home: &Path) -> io::Result<()> {
+        RegKey::predef(HKEY_CURRENT_USER)
+            .open_subkey_with_flags(RUN, KEY_SET_VALUE)?
+            .delete_value(NAME)
+    }
 }
 
 /// How often the sleep watcher looks at the clocks.
@@ -86,7 +153,13 @@ impl AppCore {
                     std::thread::sleep(POWER_TICK);
                     let Some(inner) = core.upgrade() else { return };
                     let wall = wall.elapsed().unwrap_or_default();
-                    if slept(wall, awake.elapsed()) {
+                    // Windows' `Instant` runs on during sleep: compare with the wait asked for.
+                    let awake = if cfg!(windows) {
+                        POWER_TICK
+                    } else {
+                        awake.elapsed()
+                    };
+                    if slept(wall, awake) {
                         let core = AppCore { inner };
                         if let Err(e) = core.voice_resume("the Mac woke from sleep") {
                             eprintln!("hamza: mic not reopened after wake: {e}");
@@ -105,7 +178,7 @@ impl AppCore {
             .unwrap_or(SummonKeyView::AltSpace);
         Ok(ShellView {
             background,
-            launch_at_login: login_plist(&self.home).is_file(),
+            launch_at_login: login_item::is_on(&self.home),
             summon,
         })
     }
@@ -144,24 +217,18 @@ impl AppCore {
 
     /// Register or remove the login item for the app binary `exe`.
     pub fn shell_set_launch_at_login(&self, on: bool, exe: &Path) -> Result<ShellView, CoreError> {
-        let path = login_plist(&self.home);
+        let failed = |e: std::io::Error| CoreError::coded("internal", e.to_string());
         if on {
             if !bundled(exe) {
                 return Err(CoreError::coded(
                     "not_bundled",
-                    "start at login works only for the installed HAMZA.app",
+                    "start at login works only for the installed HAMZA",
                 ));
             }
-            let dir = path
-                .parent()
-                .ok_or_else(|| CoreError::coded("internal", "no LaunchAgents folder"))?;
-            std::fs::create_dir_all(dir)
-                .and_then(|()| std::fs::write(&path, login_plist_xml(exe)))
-                .map_err(|e| CoreError::coded("internal", e.to_string()))?;
+            login_item::add(&self.home, exe).map_err(failed)?;
             self.audit_settings_change("shell.login_item", LOGIN_LABEL, "start at login on");
-        } else if path.is_file() {
-            // Our own file, written above; not user data.
-            std::fs::remove_file(&path).map_err(|e| CoreError::coded("internal", e.to_string()))?;
+        } else if login_item::is_on(&self.home) {
+            login_item::remove(&self.home).map_err(failed)?;
             self.audit_settings_change("shell.login_item", LOGIN_LABEL, "start at login off");
         }
         self.shell_options()
