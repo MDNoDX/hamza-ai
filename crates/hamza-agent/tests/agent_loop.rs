@@ -317,7 +317,8 @@ fn fixture_with(provider: MockProvider, notes_rel: &str) -> Fx {
     let dir = tempfile::tempdir().unwrap();
     let root = dunce::canonicalize(dir.path()).unwrap();
     fs::create_dir_all(root.join("protected")).unwrap();
-    let notes = root.join(notes_rel);
+    // One kind of separator, as in the resolved paths the results are compared with.
+    let notes: PathBuf = root.join(notes_rel).components().collect();
     let guard = PathGuard::new().protect(root.join("protected"));
     let mut reg = ToolRegistry::new();
     reg.register(Arc::new(SystemTimeTool::new("HAMZA", "0.1.0")))

@@ -127,7 +127,8 @@ mod tests {
     #[test]
     fn this_pc_lists_its_apps_and_opens_only_those() {
         let apps = installed_apps(&app_roots(&std::env::home_dir().unwrap()));
-        assert!(apps.iter().any(|a| a.bundle_id == "windows.calculator"));
+        assert!(apps.iter().any(|a| a.name == "Calculator"));
+        assert!(apps.iter().any(|a| a.bundle_id == "windows.settings"));
         assert!(
             apps.iter().any(|a| a.bundle_id.starts_with("start.")),
             "{apps:?}"

@@ -520,11 +520,15 @@ mod tests {
         assert_eq!(resolved.path, root.join("a/b/c.txt"));
         assert!(!resolved.exists);
 
-        // `..` below a missing directory cannot be resolved safely.
-        let err = guard
-            .resolve(&root.join("missing/../x"), LinkMode::FollowFinal)
-            .unwrap_err();
-        assert!(matches!(err, PathError::UnresolvableComponent(_)), "{err}");
+        let dotted = guard.resolve(&root.join("missing/../x"), LinkMode::FollowFinal);
+        if cfg!(windows) {
+            // Windows itself removes `..` from the text before it looks at the disk.
+            assert_eq!(dotted.unwrap().path, root.join("x"));
+        } else {
+            // `..` below a missing directory cannot be resolved safely.
+            let err = dotted.unwrap_err();
+            assert!(matches!(err, PathError::UnresolvableComponent(_)), "{err}");
+        }
     }
 
     #[test]

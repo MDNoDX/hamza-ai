@@ -147,11 +147,7 @@ mod tests {
         assert!(core.tools.get("apps_list").is_some());
         assert!(core.tools.get("apps_installed").is_some());
         assert!(core.tools.get("app_open").is_some());
-        assert!(
-            core.installed_apps()
-                .iter()
-                .any(|a| a.bundle_id.eq_ignore_ascii_case("com.apple.calculator"))
-        );
+        assert!(core.installed_apps().iter().any(|a| a.name == "Calculator"));
         assert_eq!(
             core.app_open("com.example.not-installed")
                 .unwrap_err()
