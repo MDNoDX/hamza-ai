@@ -556,3 +556,8 @@
   1024, so a 16 GB computer says 16 and not 17.2, both on the page and in the assistant's tool.
 - Docs sorted into folders; README, contributing and security pages, issue templates; screenshots made
   by `scripts/screenshots.mjs` from the real page with sample data.
+- The menu holds only pages that work (18 pages in 6 sections). Planned ones (projects, image, browser,
+  integrations, model manager, task queue) are listed on Home and in Settings from the registry.
+  Memory has its own page under Chat.
+- First Windows results (GitHub's machine): the installer is 9.1 MB; it installed, opened a window,
+  handed a second start over to the first and uninstalled. No person has used it yet.

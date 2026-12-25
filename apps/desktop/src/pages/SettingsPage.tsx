@@ -12,7 +12,6 @@ import { SearchKeyCard } from "../settings/SearchKeyCard";
 import { UsageCard } from "../settings/UsageCard";
 import { VoiceCard } from "../settings/VoiceCard";
 import { VoiceLatencyCard } from "../settings/VoiceLatencyCard";
-import { MemoryCard } from "../settings/MemoryCard";
 import { BackgroundCard } from "../settings/BackgroundCard";
 import { PermissionsCard } from "../settings/PermissionsCard";
 import { LicensesCard } from "../settings/LicensesCard";
@@ -54,7 +53,6 @@ export function SettingsPage() {
       <SearchKeyCard />
       <VoiceCard />
       <VoiceLatencyCard />
-      <MemoryCard />
       <BackgroundCard />
       <PermissionsCard />
       <GrantsCard />

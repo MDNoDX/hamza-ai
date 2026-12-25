@@ -48,7 +48,7 @@ export function AppShell({
     document.title = route === "home" ? "HAMZA" : `${title} · HAMZA`;
   }, [route, title]);
 
-  // ⌘1–⌘7 (Ctrl+1–7 on Windows) jump between sections.
+  // ⌘1–⌘6 (Ctrl+1–6 on Windows) jump between sections.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (!hasShortcutKey(event) || event.altKey || event.shiftKey) return;

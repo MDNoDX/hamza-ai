@@ -1,11 +1,12 @@
 /**
- * Navigation model: 7 primary sections in the rail; the 23 destinations from spec §45 appear
- * as secondary tabs only inside their section ("contextual, not all at once").
+ * Navigation model: 6 primary sections in the rail; their pages appear as secondary tabs only
+ * inside their section ("contextual, not all at once"). Only pages that do something are here:
+ * planned features are listed on Home and in Settings, straight from the capability registry.
  * `capabilities` links a destination to registry ids — the only source of its status.
  * Titles and summaries live in the i18n catalog (`destinations.<id>.title|summary`,
  * `nav.sections.<id>`).
  */
-export type SectionId = "home" | "ask" | "tasks" | "studio" | "mac" | "projects" | "settings";
+export type SectionId = "home" | "ask" | "tasks" | "studio" | "mac" | "settings";
 
 export type DestinationId =
   | "home"
@@ -14,10 +15,7 @@ export type DestinationId =
   | "voice"
   | "research"
   | "memory"
-  | "tasks"
   | "reminders"
-  | "studio"
-  | "image"
   | "gif"
   | "video"
   | "audio"
@@ -26,11 +24,7 @@ export type DestinationId =
   | "storage"
   | "files"
   | "apps"
-  | "browser"
-  | "projects"
   | "settings"
-  | "models"
-  | "integrations"
   | "skills";
 
 export interface Destination {
@@ -49,11 +43,10 @@ export interface Section {
 export const SECTIONS: readonly Section[] = [
   { id: "home", destinations: ["home", "activity"] },
   { id: "ask", destinations: ["ask", "voice", "research", "memory"] },
-  { id: "tasks", destinations: ["tasks", "reminders"] },
-  { id: "studio", destinations: ["studio", "image", "gif", "video", "audio", "documents"] },
-  { id: "mac", destinations: ["mac", "storage", "files", "apps", "browser"] },
-  { id: "projects", destinations: ["projects"] },
-  { id: "settings", destinations: ["settings", "models", "integrations", "skills"] },
+  { id: "tasks", destinations: ["reminders"] },
+  { id: "studio", destinations: ["documents", "gif", "video", "audio"] },
+  { id: "mac", destinations: ["mac", "storage", "files", "apps"] },
+  { id: "settings", destinations: ["settings", "skills"] },
 ];
 
 const list: readonly Destination[] = [
@@ -63,10 +56,7 @@ const list: readonly Destination[] = [
   { id: "voice", section: "ask", capabilities: ["voice.live"] },
   { id: "research", section: "ask", capabilities: ["web.search", "web.read", "browser.research"] },
   { id: "memory", section: "ask", capabilities: ["memory.manage"] },
-  { id: "tasks", section: "tasks", capabilities: ["tasks.queue"] },
   { id: "reminders", section: "tasks", capabilities: ["reminders.manage"] },
-  { id: "studio", section: "studio", capabilities: ["projects.creative"] },
-  { id: "image", section: "studio", capabilities: ["image.generate"] },
   { id: "gif", section: "studio", capabilities: ["media.gif"] },
   { id: "video", section: "studio", capabilities: ["video.subtitles", "video.generate"] },
   { id: "audio", section: "studio", capabilities: ["audio.process"] },
@@ -75,11 +65,7 @@ const list: readonly Destination[] = [
   { id: "storage", section: "mac", capabilities: ["storage.scan", "storage.cleanup"] },
   { id: "files", section: "mac", capabilities: ["files.find", "files.dedupe", "storage.scan"] },
   { id: "apps", section: "mac", capabilities: ["system.processes", "mac.apps", "mac.open"] },
-  { id: "browser", section: "mac", capabilities: ["browser.research"] },
-  { id: "projects", section: "projects", capabilities: ["projects.creative"] },
   { id: "settings", section: "settings", capabilities: [] },
-  { id: "models", section: "settings", capabilities: ["chat.cloud", "chat.local", "models.manage"] },
-  { id: "integrations", section: "settings", capabilities: ["integrations.connect"] },
   { id: "skills", section: "settings", capabilities: ["skills.manage"] },
 ];
 

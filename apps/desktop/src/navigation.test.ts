@@ -14,18 +14,17 @@ const registryIds = new Set(
 );
 
 describe("navigation model", () => {
-  it("has the 7 primary sections in rail order", () => {
-    expect(SECTIONS.map((s) => s.id)).toEqual(["home", "ask", "tasks", "studio", "mac", "projects", "settings"]);
+  it("has the 6 primary sections in rail order", () => {
+    expect(SECTIONS.map((s) => s.id)).toEqual(["home", "ask", "tasks", "studio", "mac", "settings"]);
     for (const s of SECTIONS) {
       expect(uz.nav.sections[s.id]).toBeTruthy();
       expect(en.nav.sections[s.id]).toBeTruthy();
     }
   });
 
-  it("covers the 23 destinations from spec §45 (plus Reminders) exactly once each", () => {
-    expect(ALL_DESTINATIONS).toHaveLength(24);
+  it("puts every page in the rail exactly once", () => {
     const inSections = SECTIONS.flatMap((s) => s.destinations);
-    expect(new Set(inSections).size).toBe(24);
+    expect(new Set(inSections).size).toBe(ALL_DESTINATIONS.length);
     expect(inSections.sort()).toEqual(ALL_DESTINATIONS.map((d) => d.id).sort());
     // Every destination has a title and summary in both languages.
     for (const d of ALL_DESTINATIONS) {

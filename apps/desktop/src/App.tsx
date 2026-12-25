@@ -2,12 +2,12 @@ import { AskSessionProvider } from "./ask/session";
 import { AppShell } from "./components/AppShell";
 import { CoreProvider } from "./core";
 import { I18nProvider } from "./i18n";
-import { DESTINATIONS, type DestinationId } from "./navigation";
+import type { DestinationId } from "./navigation";
 import { ActivityPage } from "./pages/ActivityPage";
 import { AskPage } from "./pages/AskPage";
-import { DestinationPage } from "./pages/DestinationPage";
 import { HomePage } from "./pages/HomePage";
 import { LivePage } from "./pages/LivePage";
+import { MemoryPage } from "./pages/MemoryPage";
 import { MacPage } from "./pages/MacPage";
 import { SkillsPage } from "./skills/SkillsPage";
 import { SettingsPage } from "./pages/SettingsPage";
@@ -33,6 +33,8 @@ function Page({ route }: { route: DestinationId }) {
       return <HomePage />;
     case "mac":
       return <MacPage />;
+    case "memory":
+      return <MemoryPage />;
     case "ask":
       return <AskPage />;
     case "voice":
@@ -61,8 +63,6 @@ function Page({ route }: { route: DestinationId }) {
       return <AudioPage />;
     case "video":
       return <VideoPage />;
-    default:
-      return <DestinationPage destination={DESTINATIONS[route]} />;
   }
 }
 

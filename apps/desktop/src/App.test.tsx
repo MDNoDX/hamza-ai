@@ -206,8 +206,8 @@ describe("App shell", () => {
   it("hides secondary tabs for single-page sections", async () => {
     connected();
     render(<App />);
-    await go("#/projects");
-    expect(screen.queryByRole("navigation", { name: t("nav.sectionPages", { section: uz.nav.sections.projects }) })).toBeNull();
+    await go("#/reminders");
+    expect(screen.queryByRole("navigation", { name: t("nav.sectionPages", { section: uz.nav.sections.tasks }) })).toBeNull();
   });
 
   it("switches sections with ⌘ + number", async () => {

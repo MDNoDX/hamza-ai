@@ -55,11 +55,6 @@ export const MacIcon = (p: IconProps) => (
     <path d="M2.5 19.5h19" />
   </Svg>
 );
-export const ProjectsIcon = (p: IconProps) => (
-  <Svg {...p}>
-    <path d="M3.5 7.5a2 2 0 0 1 2-2h3.8l2 2h7.2a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z" />
-  </Svg>
-);
 export const SettingsIcon = (p: IconProps) => (
   <Svg {...p}>
     <path d="M4 7h10M18 7h2M4 17h2M10 17h10M4 12h5M13 12h7" />
@@ -106,6 +101,5 @@ export const SECTION_ICONS: Record<SectionId, (p: IconProps) => JSX.Element> = {
   tasks: TasksIcon,
   studio: StudioIcon,
   mac: MacIcon,
-  projects: ProjectsIcon,
   settings: SettingsIcon,
 };

@@ -5,7 +5,7 @@ import { hrefFor } from "../router";
 import { BrandMark } from "./BrandMark";
 import { SECTION_ICONS } from "./icons";
 
-/** Primary navigation. Arrow keys move between sections; ⌘1–⌘7 work from anywhere (AppShell). */
+/** Primary navigation. Arrow keys move between sections; ⌘1–⌘6 work from anywhere (AppShell). */
 export function Rail({ active }: { active: SectionId }) {
   const { t } = useI18n();
   const listRef = useRef<HTMLUListElement>(null);

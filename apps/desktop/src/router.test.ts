@@ -21,7 +21,7 @@ describe("parseHash", () => {
   });
 
   it("round-trips with hrefFor", () => {
-    expect(parseHash(hrefFor("models"))).toBe("models");
+    expect(parseHash(hrefFor("skills"))).toBe("skills");
   });
 });
 
