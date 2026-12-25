@@ -25,6 +25,15 @@ describe("Markdown", () => {
     expect(html("**")).toBe("<p>**</p>");
   });
 
+  it("stays fast and whole on hostile text", () => {
+    const n = 20_000;
+    const start = performance.now();
+    for (const text of [">".repeat(n), "**a ".repeat(n), "`a".repeat(n), "[a](".repeat(n), `# ${" ".repeat(n)}x`, `|${"-".repeat(n)}`, "*a ".repeat(n)]) {
+      expect(html(text)).toBeTruthy();
+    }
+    expect(performance.now() - start).toBeLessThan(3000);
+  });
+
   it("never makes HTML or a link", () => {
     const out = html('<img src=x onerror=alert(1)> [bosing](javascript:alert(1)) ![r](https://x.uz/a.png)');
     expect(out).not.toMatch(/<(img|a)\b/);

@@ -6,11 +6,13 @@ import { Fragment, memo, type ReactNode } from "react";
  * address, so a reply cannot send the owner to a page they did not see.
  */
 export const Markdown = memo(function Markdown({ text }: { text: string }) {
-  return <div className="md">{blocks(text.replaceAll("\r\n", "\n").split("\n"))}</div>;
+  return <div className="md">{blocks(text.replaceAll("\r\n", "\n").split("\n"), 0)}</div>;
 });
 
+/** Quotes and lists inside each other beyond this are shown as written. */
+const MAX_DEPTH = 8;
 const FENCE = /^\s*(```|~~~)/;
-const HEADING = /^\s{0,3}(#{1,6})\s+(.+?)\s*#*\s*$/;
+const HEADING = /^\s{0,3}(#{1,6})\s+(\S.*)$/;
 const ITEM = /^(\s*)(?:([-*+•])|(\d{1,3})[.)])\s+(.*)$/;
 const QUOTE = /^\s*>\s?(.*)$/;
 const RULE = /^\s*([-*_])(\s*\1){2,}\s*$/;
@@ -24,7 +26,8 @@ const startsBlock = (lines: readonly string[], i: number) => {
 };
 const cells = (line: string) => line.trim().slice(1, -1).split("|").map((c) => c.trim());
 
-function blocks(lines: readonly string[]): ReactNode[] {
+function blocks(lines: readonly string[], depth: number): ReactNode[] {
+  if (depth > MAX_DEPTH) return [<p key={0}>{lines.join("\n")}</p>];
   const out: ReactNode[] = [];
   let i = 0;
   const takeWhile = (more: (line: string) => boolean): string[] => {
@@ -46,7 +49,7 @@ function blocks(lines: readonly string[]): ReactNode[] {
       out.push(<pre key={key} tabIndex={0}><code>{code.join("\n")}</code></pre>);
     } else if (heading) {
       i++;
-      out.push(<p key={key} className="md__h" role="heading" aria-level={Math.min((heading[1]?.length ?? 1) + 2, 6)}>{inline(heading[2] ?? "")}</p>);
+      out.push(<p key={key} className="md__h" role="heading" aria-level={Math.min((heading[1]?.length ?? 1) + 2, 6)}>{inline((heading[2] ?? "").trimEnd())}</p>);
     } else if (RULE.test(line)) {
       i++;
       out.push(<hr key={key} />);
@@ -61,9 +64,9 @@ function blocks(lines: readonly string[]): ReactNode[] {
         </div>,
       );
     } else if (QUOTE.test(line)) {
-      out.push(<blockquote key={key}>{blocks(takeWhile((l) => QUOTE.test(l)).map((l) => QUOTE.exec(l)?.[1] ?? ""))}</blockquote>);
+      out.push(<blockquote key={key}>{blocks(takeWhile((l) => QUOTE.test(l)).map((l) => QUOTE.exec(l)?.[1] ?? ""), depth + 1)}</blockquote>);
     } else if (ITEM.test(line)) {
-      out.push(<Fragment key={key}>{list(takeWhile((l) => ITEM.test(l) || /^\s{2,}\S/.test(l)))}</Fragment>);
+      out.push(<Fragment key={key}>{list(takeWhile((l) => ITEM.test(l) || /^\s{2,}\S/.test(l)), depth)}</Fragment>);
     } else {
       const from = i++;
       while (i < lines.length && (lines[i] ?? "").trim() !== "" && !startsBlock(lines, i)) i++;
@@ -74,7 +77,7 @@ function blocks(lines: readonly string[]): ReactNode[] {
 }
 
 /** One list; deeper-indented lines belong to the item above them. */
-function list(lines: readonly string[]): ReactNode {
+function list(lines: readonly string[], depth: number): ReactNode {
   const first = ITEM.exec(lines[0] ?? "");
   const indent = first?.[1]?.length ?? 0;
   const items: { head: string; rest: string[] }[] = [];
@@ -86,7 +89,7 @@ function list(lines: readonly string[]): ReactNode {
   const children = items.map((item, n) => (
     <li key={n}>
       {inline(item.head)}
-      {item.rest.length > 0 && blocks(item.rest)}
+      {item.rest.length > 0 && blocks(item.rest, depth + 1)}
     </li>
   ));
   return first?.[3] ? <ol start={Number(first[3])}>{children}</ol> : <ul>{children}</ul>;
@@ -100,8 +103,9 @@ const withBreaks = (lines: readonly string[]) =>
     </Fragment>
   ));
 
+/** The length limits keep unclosed marks from making the search slow. */
 const INLINE =
-  /(`+)(.+?)\1|\*\*(?=\S)(.+?)(?<=\S)\*\*|__(?=\S)(.+?)(?<=\S)__|(?<![\w*])\*(?=[^\s*])(.+?)(?<=[^\s*])\*(?![\w*])|!?\[([^\]]+)\]\((\S+?)\)/g;
+  /(`+)(.{1,2000}?)\1|\*\*(?=\S)(.{1,2000}?)(?<=\S)\*\*|__(?=\S)(.{1,2000}?)(?<=\S)__|(?<![\w*])\*(?=[^\s*])(.{1,2000}?)(?<=[^\s*])\*(?![\w*])|!?\[([^\][]{1,500})\]\(([^\s)]{1,2000})\)/g;
 
 function inline(text: string): ReactNode[] {
   const out: ReactNode[] = [];
