@@ -561,3 +561,4 @@
   Memory has its own page under Chat.
 - First Windows results (GitHub's machine): the installer is 9.1 MB; it installed, opened a window,
   handed a second start over to the first and uninstalled. No person has used it yet.
+- Green on Windows (run 51787789798): clippy, 551 tests, the real Credential Manager test, installer.
