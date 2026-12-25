@@ -30,8 +30,10 @@ oʻqiydi, eslatma qoʻyadi, internetdan qidiradi. Xavfli amaldan oldin har doim 
 | **Eslatmalar** | Bir martalik va takrorlanadigan, tizim bildirishnomasi bilan |
 
 <p align="center">
-  <img src="docs/screenshots/chat.webp" alt="Suhbat" width="49%">
-  <img src="docs/screenshots/skills.webp" alt="Koʻnikmalar" width="49%">
+  <img src="docs/screenshots/voice.webp" alt="Jonli ovoz · Live voice" width="49%">
+  <img src="docs/screenshots/chat.webp" alt="Suhbat · Chat" width="49%">
+  <img src="docs/screenshots/skills.webp" alt="Koʻnikmalar · Skills" width="49%">
+  <img src="docs/screenshots/computer.webp" alt="Kompyuter · Computer" width="49%">
 </p>
 
 **Maxfiylik.** API kalitlar faqat macOS Keychain yoki Windows Credential Managerʼda turadi. Mahalliy

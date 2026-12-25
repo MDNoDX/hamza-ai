@@ -44,6 +44,17 @@ describe("Composer", () => {
 });
 
 describe("MessageList", () => {
+  it("copies a finished reply as it was written", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("navigator", { clipboard: { writeText } });
+    render(<MessageList messages={[{ id: "a1", role: "assistant", text: "**Reja**", status: "complete" }]} />);
+    expect(screen.getByText("Reja").tagName).toBe("STRONG");
+    fireEvent.click(screen.getByRole("button", { name: uz.messages.copy }));
+    expect(await screen.findByRole("button", { name: uz.messages.copied })).toBeTruthy();
+    expect(writeText).toHaveBeenCalledWith("**Reja**");
+    vi.unstubAllGlobals();
+  });
+
   it("renders messages in a polite log and marks streaming replies", () => {
     render(
       <MessageList

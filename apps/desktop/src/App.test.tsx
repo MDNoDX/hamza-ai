@@ -282,6 +282,14 @@ describe("Home", () => {
     const battery = within(metrics).getByRole("meter", { name: uz.home.metrics.battery });
     expect(battery.querySelector(".gauge__fill--danger")).toBeTruthy();
     expect(mocks.systemMetrics).toHaveBeenCalled();
+
+    // The computer page shows the same readings and leads to the pages that act on them.
+    act(() => {
+      window.location.hash = "#/mac";
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+    });
+    expect(await screen.findByRole("meter", { name: uz.home.metrics.disk })).toBeTruthy();
+    expect(screen.getByRole("link", { name: new RegExp(uz.destinations.storage.summary) }).getAttribute("href")).toContain("storage");
   });
 
   it("metrics: a desktop Mac says it has no battery and a failed read is shown", async () => {
