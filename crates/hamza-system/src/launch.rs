@@ -13,6 +13,18 @@ const SCHEMES: &[&str] = if cfg!(windows) {
     &["https://", "x-apple.systempreferences:"]
 };
 
+/// False for a Windows network share or device path. Only looking at a share signs in to its
+/// server with the owner's Windows account, so such paths are refused before any disk access.
+pub fn on_this_computer(path: &Path) -> bool {
+    use std::path::{Component, Prefix};
+    match path.components().next() {
+        Some(Component::Prefix(p)) => {
+            matches!(p.kind(), Prefix::Disk(_) | Prefix::VerbatimDisk(_))
+        }
+        _ => true,
+    }
+}
+
 fn run(mut command: Command) -> Result<(), SystemError> {
     let status = command
         .status()
@@ -65,7 +77,7 @@ pub(crate) fn open_address(url: &str) -> Result<(), SystemError> {
 
 /// Open a folder (or a Start menu shortcut) with the file manager.
 pub fn open_path(path: &Path) -> Result<(), SystemError> {
-    if !path.is_absolute() || !path.exists() {
+    if !path.is_absolute() || !on_this_computer(path) || !path.exists() {
         return Err(SystemError::Unavailable("not found".into()));
     }
     #[cfg(windows)]
@@ -78,7 +90,7 @@ pub fn open_path(path: &Path) -> Result<(), SystemError> {
 
 /// Show a file selected in its folder.
 pub fn reveal(path: &Path) -> Result<(), SystemError> {
-    if !path.is_absolute() || !path.exists() {
+    if !path.is_absolute() || !on_this_computer(path) || !path.exists() {
         return Err(SystemError::Unavailable("not found".into()));
     }
     #[cfg(windows)]
@@ -115,5 +127,19 @@ mod tests {
         }
         assert!(open_path(Path::new("relative")).is_err());
         assert!(reveal(&std::env::temp_dir().join("hamza-no-such-file")).is_err());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn shares_are_told_from_drives() {
+        for share in [
+            r"\\server\share\a",
+            r"\\?\UNC\server\share\a",
+            r"\\.\pipe\x",
+        ] {
+            assert!(!on_this_computer(Path::new(share)), "{share}");
+        }
+        assert!(on_this_computer(Path::new(r"C:\Users")));
+        assert!(on_this_computer(Path::new(r"\\?\C:\Users")));
     }
 }

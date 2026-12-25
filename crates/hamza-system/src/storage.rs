@@ -255,6 +255,9 @@ pub fn cleanable_item(home: &Path, path: &Path) -> Option<&'static AreaSpec> {
     {
         return None;
     }
+    if !crate::launch::on_this_computer(path) {
+        return None;
+    }
     let parent = path.parent()?;
     let name = path.file_name()?;
     if name.is_empty() {
@@ -303,7 +306,10 @@ pub(crate) fn trash(path: &Path) -> Result<(), SystemError> {
 
 #[cfg(windows)]
 pub(crate) fn trash(path: &Path) -> Result<(), SystemError> {
-    ::trash::delete(path).map_err(|e| SystemError::Unavailable(e.to_string()))
+    // The shell call sets up its thread in a way that fails on a thread already used otherwise.
+    std::thread::scope(|s| s.spawn(|| ::trash::delete(path)).join())
+        .map_err(|_| SystemError::Unavailable("the Recycle Bin call ended early".into()))?
+        .map_err(|e| SystemError::Unavailable(e.to_string()))
 }
 
 #[cfg(not(any(target_os = "macos", windows)))]

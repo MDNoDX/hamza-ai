@@ -69,17 +69,17 @@ System Settings → Privacy & Security → "Open Anyway".
 
 | Topic | File |
 |---|---|
-| Product vision (condensed spec) | `docs/PRODUCT_SPEC.md` |
-| Environment (Phase 0) | `docs/ENVIRONMENT_REPORT.md` |
-| Research index & findings | `docs/RESEARCH_CATALOG.md`, `docs/research/` |
-| Dependency audit | `docs/OPEN_SOURCE_AUDIT.md` |
-| Licensing rules | `docs/LICENSE_COMPLIANCE.md` |
-| Technology decisions | `docs/TECHNOLOGY_DECISIONS.md` |
-| Architecture | `docs/ARCHITECTURE.md` |
-| Security | `docs/SECURITY_ARCHITECTURE.md` |
-| Performance | `docs/PERFORMANCE_STRATEGY.md` |
-| Roadmap | `docs/PRODUCT_ROADMAP.md` |
+| Product vision (condensed spec) | `docs/product/PRODUCT_SPEC.md` |
+| Environment (Phase 0) | `docs/research/ENVIRONMENT_REPORT.md` |
+| Research index & findings | `docs/research/RESEARCH_CATALOG.md`, `docs/research/` |
+| Dependency audit | `docs/licensing/OPEN_SOURCE_AUDIT.md` |
+| Licensing rules | `docs/licensing/LICENSE_COMPLIANCE.md` |
+| Technology decisions | `docs/architecture/TECHNOLOGY_DECISIONS.md` |
+| Architecture | `docs/architecture/ARCHITECTURE.md` |
+| Security | `docs/architecture/SECURITY_ARCHITECTURE.md` |
+| Performance | `docs/architecture/PERFORMANCE_STRATEGY.md` |
+| Roadmap | `docs/product/PRODUCT_ROADMAP.md` |
 
 ## License
 
-[MIT](LICENSE). Libraries and models keep their own licenses: see `docs/LICENSE_COMPLIANCE.md`.
+[MIT](LICENSE). Libraries and models keep their own licenses: see `docs/licensing/LICENSE_COMPLIANCE.md`.

@@ -37,7 +37,7 @@ block2 = { version = "0.6", default-features = false, features = ["std"] }
 
 [target.'cfg(windows)'.dependencies]
 # MIT. Moves files to the Recycle Bin.
-trash = { version = "5", default-features = false }
+trash = { version = "5", default-features = false, features = ["coinit_apartmentthreaded"] }
 # MIT/Apache-2.0. Toast notifications.
 tauri-winrt-notification = "0.9"
 # MIT. The file and folder open dialogs.

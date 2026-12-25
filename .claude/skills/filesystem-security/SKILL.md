@@ -4,7 +4,7 @@ description: Use when writing or reviewing code that reads, scans, moves, delete
 ---
 # Filesystem security (HAMZA)
 
-Source of truth: `docs/SECURITY_ARCHITECTURE.md` section 5. The path guard lives in `hamza-policy`; any file-touching code
+Source of truth: `docs/architecture/SECURITY_ARCHITECTURE.md` section 5. The path guard lives in `hamza-policy`; any file-touching code
 must use it rather than its own checks.
 
 ## Rules

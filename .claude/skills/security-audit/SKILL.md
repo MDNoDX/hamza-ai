@@ -4,7 +4,7 @@ description: Use before a release or after changes to policy, audit, IPC, Tauri 
 ---
 # Security audit checklist (HAMZA)
 
-Baseline: `docs/SECURITY_ARCHITECTURE.md` and `docs/LICENSE_COMPLIANCE.md`. Report findings as `path:line - severity - fix`,
+Baseline: `docs/architecture/SECURITY_ARCHITECTURE.md` and `docs/licensing/LICENSE_COMPLIANCE.md`. Report findings as `path:line - severity - fix`,
 and list anything you could not check. Do not print secret values.
 
 ## 1. Secrets

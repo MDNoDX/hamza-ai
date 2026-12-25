@@ -413,6 +413,9 @@ impl AppCore {
     pub fn media_output_path(&self, path: &Path) -> Result<PathBuf, CoreError> {
         let dir = dunce::canonicalize(self.media_dir())
             .map_err(|_| CoreError::coded("media_invalid", "no Studio files yet"))?;
+        if !hamza_system::launch::on_this_computer(path) {
+            return Err(CoreError::coded("media_invalid", "not a Studio file"));
+        }
         let p = dunce::canonicalize(path)
             .map_err(|_| CoreError::coded("media_invalid", "the file is gone"))?;
         if p.parent() == Some(dir.as_path()) && p.is_file() {

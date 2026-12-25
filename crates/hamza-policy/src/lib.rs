@@ -1,6 +1,6 @@
 //! HAMZA permission engine.
 //!
-//! Every tool call is evaluated here before it runs (see `docs/SECURITY_ARCHITECTURE.md` §4–5).
+//! Every tool call is evaluated here before it runs (see `docs/architecture/SECURITY_ARCHITECTURE.md` §4–5).
 //! This crate has no internal dependencies and performs no I/O except reading filesystem
 //! metadata to canonicalize paths.
 

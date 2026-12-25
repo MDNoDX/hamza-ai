@@ -185,12 +185,24 @@ impl PathGuard {
                 let parent = input
                     .parent()
                     .ok_or_else(|| PathError::NoFileName(input.to_path_buf()))?;
-                let path = canonicalize_lenient(parent)?.join(name);
+                let parent = canonicalize_lenient(parent)?;
+                let path = parent.join(&name);
                 let (exists, is_symlink) = match fs::symlink_metadata(&path) {
                     Ok(meta) => (true, meta.file_type().is_symlink()),
                     Err(e) if e.kind() == io::ErrorKind::NotFound => (false, false),
                     Err(source) => return Err(PathError::Io { path, source }),
                 };
+                let name = name.to_string_lossy();
+                if cfg!(windows)
+                    && exists
+                    && looks_like_short_name(&name)
+                    && !is_listed(&parent, &name).map_err(|source| PathError::Io {
+                        path: parent.clone(),
+                        source,
+                    })?
+                {
+                    return Err(PathError::Malformed);
+                }
                 Ok(ResolvedPath {
                     path,
                     exists,
@@ -336,6 +348,24 @@ fn misread_by_windows(name: &str) -> bool {
         || numbered("LPT")
 }
 
+/// Windows' short alias of a longer name (`GIT~1` is `.git`). Following a path expands it; a
+/// final name that is kept as written must not be one.
+fn looks_like_short_name(name: &str) -> bool {
+    name.split('~')
+        .skip(1)
+        .any(|rest| rest.starts_with(|c: char| c.is_ascii_digit()))
+}
+
+/// True when the folder lists `name` itself, so it is a real name and no alias.
+fn is_listed(parent: &Path, name: &str) -> io::Result<bool> {
+    for entry in fs::read_dir(parent)? {
+        if entry?.file_name().to_string_lossy().to_lowercase() == name.to_lowercase() {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
 fn validate_input(input: &Path) -> Result<(), PathError> {
     let raw = input.as_os_str();
     if raw.is_empty() || raw.as_encoded_bytes().contains(&0) {
@@ -344,10 +374,13 @@ fn validate_input(input: &Path) -> Result<(), PathError> {
     if !input.is_absolute() {
         return Err(PathError::NotAbsolute(input.to_path_buf()));
     }
+    // Before anything touches the path: only looking at a share already signs in to its server
+    // with the owner's Windows account.
     if cfg!(windows)
-        && input
-            .components()
-            .any(|c| matches!(c, Component::Normal(n) if n.to_str().is_none_or(misread_by_windows)))
+        && (off_disk(input).is_some()
+            || input.components().any(
+                |c| matches!(c, Component::Normal(n) if n.to_str().is_none_or(misread_by_windows)),
+            ))
     {
         return Err(PathError::Malformed);
     }
@@ -626,6 +659,52 @@ mod tests {
         ] {
             assert!(!misread_by_windows(good), "{good:?}");
         }
+    }
+
+    #[test]
+    fn short_aliases_are_told_from_real_names() {
+        for alias in ["GIT~1", "PROGRA~2", "a~b~3.TXT"] {
+            assert!(looks_like_short_name(alias), "{alias}");
+        }
+        for name in ["~$hisobot.docx", "backup~", "notes"] {
+            assert!(!looks_like_short_name(name), "{name}");
+        }
+        let (_d, root) = tmp();
+        fs::write(root.join("Report~1.txt"), "").unwrap();
+        assert!(is_listed(&root, "REPORT~1.TXT").unwrap());
+        assert!(!is_listed(&root, "OTHER~1.TXT").unwrap());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn shares_and_short_aliases_are_refused() {
+        for share in [
+            r"\\server\share\a",
+            r"\\?\UNC\server\share\a",
+            r"\\.\pipe\x",
+        ] {
+            for mode in [LinkMode::FollowFinal, LinkMode::OnLink] {
+                let got = PathGuard::new().resolve(Path::new(share), mode);
+                assert!(matches!(got, Err(PathError::Malformed)), "{share}: {got:?}");
+            }
+        }
+        // `C:\Program Files` has the alias `PROGRA~1` on every PC that makes aliases.
+        let alias = Path::new(r"C:\PROGRA~1");
+        if alias.exists() {
+            let guard = PathGuard::new().protect(r"C:\Program Files");
+            assert!(guard.check_modify(alias, LinkMode::OnLink).is_err());
+            assert!(guard.check_modify(alias, LinkMode::FollowFinal).is_err());
+        }
+        // A real file with such a name still works.
+        let (_d, root) = tmp();
+        let real = root.join("Report~1.txt");
+        fs::write(&real, "").unwrap();
+        assert!(
+            PathGuard::new()
+                .resolve(&real, LinkMode::OnLink)
+                .unwrap()
+                .exists
+        );
     }
 
     #[cfg(windows)]

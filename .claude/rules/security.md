@@ -7,7 +7,7 @@ paths:
 ---
 # Security-critical code rules
 
-Reference: `docs/SECURITY_ARCHITECTURE.md`. Changes here need a test and a short note in `docs/DECISIONS.md`.
+Reference: `docs/architecture/SECURITY_ARCHITECTURE.md`. Changes here need a test and a short note in `docs/DECISIONS.md`.
 
 - HIGH_IMPACT is never pre-approvable: exact preview and explicit approval every time. A blanket instruction never lowers a level.
 - Protected roots are never modified (`/System`, `/bin`, `/sbin`, `~/Library/Keychains`, `.git` dirs, etc.; see section 5).

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // License gate for JS dependencies that ship in the app bundle (production deps only).
 // Fails on any license that is not on the permissive allowlist, including GPL/AGPL/LGPL,
-// SSPL, non-commercial and unknown licenses. See docs/LICENSE_COMPLIANCE.md.
+// SSPL, non-commercial and unknown licenses. See docs/licensing/LICENSE_COMPLIANCE.md.
 import { execFileSync } from "node:child_process";
 
 const ALLOW = new Set([

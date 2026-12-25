@@ -259,7 +259,10 @@ pub enum DedupeError {
 /// Move `remove` to the Trash only if it is a regular file whose whole content still equals
 /// `keep`'s and `hash` (re-hashed now, not trusted from the scan), so one copy always stays.
 pub fn trash_duplicate(remove: &Path, keep: &Path, hash: &str) -> Result<(), DedupeError> {
-    let regular = |p: &Path| std::fs::symlink_metadata(p).is_ok_and(|m| m.file_type().is_file());
+    let regular = |p: &Path| {
+        crate::launch::on_this_computer(p)
+            && std::fs::symlink_metadata(p).is_ok_and(|m| m.file_type().is_file())
+    };
     if !regular(remove) || !regular(keep) {
         return Err(DedupeError::NotAFile);
     }

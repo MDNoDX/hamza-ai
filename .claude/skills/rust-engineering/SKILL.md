@@ -36,6 +36,6 @@ internal crate. `hamza-core` wires everything (AppCore, IPC DTOs with ts-rs). `h
 
 ## Pitfalls
 - Clippy is strict (`-D warnings`): fix, do not `#[allow]` without a comment.
-- Adding a dependency: check its license against `docs/LICENSE_COMPLIANCE.md` (`cargo deny check` if configured).
+- Adding a dependency: check its license against `docs/licensing/LICENSE_COMPLIANCE.md` (`cargo deny check` if configured).
 - A cyclic or upward dependency is a design bug; move the shared type down instead.
 - Blocking SQLite or filesystem calls inside async tasks: use `spawn_blocking`.

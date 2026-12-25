@@ -22,6 +22,7 @@ const UPSTREAM = [
   [/^tract-extra$/, "tract.txt"],
   [/^dasp_sample$/, "dasp.txt"],
   [/^selectors$/, "mpl-2.0.txt"],
+  [/^webview2-com(-.*)?$/, "webview2-com.txt"],
   [/^@react-three\/fiber$/, "react-three-fiber.txt"],
 ];
 
@@ -56,9 +57,12 @@ export function chooseTexts(expression, files) {
 
 const run = (cmd, args) => execFileSync(cmd, args, { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 30 });
 
-function rustPackages() {
+/** Both apps carry the same file, so it lists the crates of both systems. */
+const PLATFORMS = ["aarch64-apple-darwin", "x86_64-pc-windows-msvc"];
+
+function rustPackages(platform) {
   const meta = JSON.parse(
-    run("cargo", ["metadata", "--format-version", "1", "--locked", "--filter-platform", "aarch64-apple-darwin"]),
+    run("cargo", ["metadata", "--format-version", "1", "--locked", "--filter-platform", platform]),
   );
   const nodes = new Map(meta.resolve.nodes.map((n) => [n.id, n]));
   const packages = new Map(meta.packages.map((p) => [p.id, p]));
@@ -147,7 +151,8 @@ export function render(components) {
 }
 
 function build() {
-  const packages = [...rustPackages(), ...jsPackages()].map((p) => ({ ...p, texts: textsOf(p) }));
+  const rust = new Map(PLATFORMS.flatMap(rustPackages).map((p) => [`${p.name} ${p.version}`, p]));
+  const packages = [...rust.values(), ...jsPackages()].map((p) => ({ ...p, texts: textsOf(p) }));
   return render([
     ...packages,
     {

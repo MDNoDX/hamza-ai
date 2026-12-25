@@ -2,7 +2,7 @@
 # Run: cargo deny check licenses bans sources
 
 [graph]
-targets = ["aarch64-apple-darwin", "x86_64-apple-darwin"]
+targets = ["aarch64-apple-darwin", "x86_64-apple-darwin", "x86_64-pc-windows-msvc"]
 all-features = false
 
 [licenses]
@@ -14,6 +14,7 @@ allow = [
     "Apache-2.0",
     "BSD-3-Clause",
     "0BSD",
+    "ISC",
     "Zlib",
     "Unicode-3.0",
     "Unlicense",
