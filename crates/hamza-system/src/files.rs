@@ -283,6 +283,10 @@ pub fn trash_duplicate(remove: &Path, keep: &Path, hash: &str) -> Result<(), Ded
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(unix)]
+    use std::os::unix::fs::symlink;
+    #[cfg(windows)]
+    use std::os::windows::fs::symlink_file as symlink;
 
     fn write(p: &Path, bytes: &[u8]) {
         std::fs::create_dir_all(p.parent().unwrap()).unwrap();
@@ -307,7 +311,7 @@ mod tests {
         write(&root.join(".git/objects/x"), &big);
         write(&root.join("Tool.app/Contents/big"), &big);
         write(&root.join("node_modules/pkg/big"), &big);
-        std::os::unix::fs::symlink(root.join("a/movie.mp4"), root.join("link.mp4")).unwrap();
+        symlink(root.join("a/movie.mp4"), root.join("link.mp4")).unwrap();
 
         let r = scan(&root, FileBudget::default()).unwrap();
         assert!(!r.partial);
@@ -347,7 +351,7 @@ mod tests {
             Err(DedupeError::SameFile)
         );
         assert_eq!(trash_duplicate(&c, &a, &h), Err(DedupeError::Changed));
-        std::os::unix::fs::symlink(&a, root.join("l.bin")).unwrap();
+        symlink(&a, root.join("l.bin")).unwrap();
         assert_eq!(
             trash_duplicate(&root.join("l.bin"), &b, &h),
             Err(DedupeError::NotAFile)

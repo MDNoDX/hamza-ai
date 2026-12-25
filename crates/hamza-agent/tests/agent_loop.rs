@@ -1336,7 +1336,10 @@ async fn target_swapped_during_approval_is_caught_by_toctou_recheck() {
     let notes = fx.notes.clone();
     *fx.host.on_approval.lock().unwrap() = Some(Box::new(move || {
         fs::remove_dir(&notes).unwrap();
+        #[cfg(unix)]
         std::os::unix::fs::symlink(&elsewhere, &notes).unwrap();
+        #[cfg(windows)]
+        std::os::windows::fs::symlink_dir(&elsewhere, &notes).unwrap();
     }));
     fx.host.answer(ApprovalDecision::Approve {
         always_allow: false,

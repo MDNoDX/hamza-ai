@@ -12,8 +12,6 @@ publish.workspace = true
 sysinfo = { version = "0.40", default-features = false, features = ["system", "disk"] }
 serde.workspace = true
 thiserror.workspace = true
-# MIT (already in the tree via Tauri). Reads app bundles' Info.plist.
-plist = { version = "1", default-features = false }
 # Duplicate check: full-content hash (MIT/Apache-2.0, already in the workspace).
 sha2.workspace = true
 # Unlicense/MIT (already in the tree). Tells hard links to the same data apart from copies.
@@ -22,6 +20,8 @@ same-file = "1"
 dunce.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
+# MIT (already in the tree via Tauri). Reads app bundles' Info.plist.
+plist = { version = "1", default-features = false }
 # MIT/Apache-2.0 (already in the tree via Tauri). Only NSFileManager trash is used.
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSFileManager", "NSURL", "NSString", "NSError", "NSArray", "NSBundle"] }
 # MIT/Apache-2.0 (already in the tree via Tauri). Running-apps list, polite quit and the file open panel.

@@ -172,12 +172,18 @@ impl Tool for DocumentReadTool {
 mod tests {
     use super::*;
 
+    const PDF: &str = if cfg!(windows) {
+        "C:/x/a.pdf"
+    } else {
+        "/Users/x/a.pdf"
+    };
+
     #[test]
     fn schema_requires_an_absolute_path_and_reads_only() {
         let t = DocumentReadTool::new();
         assert_eq!(t.descriptor().risk, RiskLevel::ReadOnly);
         assert!(t.targets(&json!({"path": "rel.pdf"})).is_err());
-        let targets = t.targets(&json!({"path": "/Users/x/a.pdf"})).unwrap();
+        let targets = t.targets(&json!({"path": PDF})).unwrap();
         assert!(matches!(
             &targets[0],
             Target::Path {
@@ -185,10 +191,6 @@ mod tests {
                 ..
             }
         ));
-        assert!(
-            t.preview(&json!({"path": "/Users/x/a.pdf"}))
-                .summary
-                .contains("a.pdf")
-        );
+        assert!(t.preview(&json!({"path": PDF})).summary.contains("a.pdf"));
     }
 }

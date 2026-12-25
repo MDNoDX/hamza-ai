@@ -327,6 +327,14 @@ pub fn area_path(home: &Path, id: &str) -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(unix)]
+    use std::os::unix::fs::symlink;
+    #[cfg(windows)]
+    use std::os::windows::fs::symlink_dir as symlink;
+
+    fn area(id: &str) -> &'static str {
+        AREAS.iter().find(|a| a.id == id).unwrap().rel
+    }
 
     fn home() -> tempfile::TempDir {
         let h = tempfile::tempdir().unwrap();
@@ -334,9 +342,10 @@ mod tests {
         std::fs::create_dir_all(dl.join("big")).unwrap();
         std::fs::write(dl.join("big/a.bin"), vec![1u8; 300_000]).unwrap();
         std::fs::write(dl.join("small.txt"), b"hi").unwrap();
-        std::fs::create_dir_all(h.path().join("Library/Caches/com.app")).unwrap();
-        std::fs::write(h.path().join("Library/Caches/com.app/c"), vec![0u8; 50_000]).unwrap();
-        std::os::unix::fs::symlink("/", dl.join("link-to-root")).unwrap();
+        let cache = h.path().join(area("caches")).join("com.app");
+        std::fs::create_dir_all(&cache).unwrap();
+        std::fs::write(cache.join("c"), vec![0u8; 50_000]).unwrap();
+        symlink("/", dl.join("link-to-root")).unwrap();
         h
     }
 
@@ -355,14 +364,7 @@ mod tests {
         let caches = areas.iter().find(|a| a.id == "caches").unwrap();
         assert!(caches.bytes.unwrap() >= 50_000);
         // Missing areas are reported as unknown, not zero.
-        assert_eq!(
-            areas
-                .iter()
-                .find(|a| a.id == "xcode_derived")
-                .unwrap()
-                .bytes,
-            None
-        );
+        assert_eq!(areas.iter().find(|a| a.id == "logs").unwrap().bytes, None);
     }
 
     /// Manual: `cargo test -p hamza-system scan_this_mac -- --ignored --nocapture` (read-only).
@@ -401,7 +403,7 @@ mod tests {
         let h = home();
         let p = h.path();
         assert!(cleanable_item(p, &p.join("Downloads/big")).is_some());
-        assert!(cleanable_item(p, &p.join("Library/Caches/com.app")).is_some());
+        assert!(cleanable_item(p, &p.join(area("caches")).join("com.app")).is_some());
         assert!(
             cleanable_item(p, &p.join("Downloads/big/a.bin")).is_none(),
             "not a direct child"
@@ -426,12 +428,9 @@ mod tests {
         assert!(cleanable_item(p, &real).is_some());
         // An area that is a link elsewhere is never cleanable.
         std::fs::create_dir_all(p.join("elsewhere/x")).unwrap();
-        std::fs::create_dir_all(p.join("Library/Developer/Xcode")).unwrap();
-        std::os::unix::fs::symlink(
-            p.join("elsewhere"),
-            p.join("Library/Developer/Xcode/DerivedData"),
-        )
-        .unwrap();
-        assert!(cleanable_item(p, &p.join("Library/Developer/Xcode/DerivedData/x")).is_none());
+        let logs = p.join(area("logs"));
+        std::fs::create_dir_all(logs.parent().unwrap()).unwrap();
+        symlink(p.join("elsewhere"), &logs).unwrap();
+        assert!(cleanable_item(p, &logs.join("x")).is_none());
     }
 }

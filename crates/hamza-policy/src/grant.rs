@@ -154,10 +154,14 @@ fn has_dot_components(p: &Path) -> bool {
 mod tests {
     use super::*;
 
+    fn abs(path: &str) -> PathBuf {
+        format!("{}{path}", if cfg!(windows) { "C:" } else { "" }).into()
+    }
+
     fn tree(path: &str, risk: RiskLevel) -> Grant {
         Grant::new(
             "fs.write",
-            GrantScope::PathTree(PathBuf::from(path)),
+            GrantScope::PathTree(abs(path)),
             risk,
             None,
             GrantOrigin::UserSettings,
@@ -213,13 +217,13 @@ mod tests {
         let now = 0;
         assert!(g.covers_path(
             "fs.write",
-            Path::new("/Users/a/Projects/x/y.rs"),
+            &abs("/Users/a/Projects/x/y.rs"),
             RiskLevel::Modifying,
             now
         ));
         assert!(!g.covers_path(
             "fs.write",
-            Path::new("/Users/a/ProjectsEvil/y.rs"),
+            &abs("/Users/a/ProjectsEvil/y.rs"),
             RiskLevel::Modifying,
             now
         ));
@@ -228,9 +232,9 @@ mod tests {
     #[test]
     fn grant_never_covers_more_risk_than_its_max() {
         let g = tree("/w", RiskLevel::Low);
-        assert!(g.covers_path("fs.write", Path::new("/w/a"), RiskLevel::Low, 0));
-        assert!(!g.covers_path("fs.write", Path::new("/w/a"), RiskLevel::Modifying, 0));
-        assert!(!g.covers_path("fs.write", Path::new("/w/a"), RiskLevel::HighImpact, 0));
+        assert!(g.covers_path("fs.write", &abs("/w/a"), RiskLevel::Low, 0));
+        assert!(!g.covers_path("fs.write", &abs("/w/a"), RiskLevel::Modifying, 0));
+        assert!(!g.covers_path("fs.write", &abs("/w/a"), RiskLevel::HighImpact, 0));
     }
 
     #[test]

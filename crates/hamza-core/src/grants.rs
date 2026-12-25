@@ -128,7 +128,7 @@ mod tests {
         let db = Database::open_in_memory().unwrap();
         let g = Grant::new(
             "notes.create",
-            GrantScope::PathTree("/tmp/x".into()),
+            GrantScope::PathTree(std::env::temp_dir().join("x")),
             RiskLevel::Modifying,
             None,
             GrantOrigin::UserApproval,

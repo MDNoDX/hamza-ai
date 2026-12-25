@@ -291,6 +291,10 @@ mod tests {
                 .code(),
             "not_bundled"
         );
+        // On Windows this would change the registry of whoever runs the tests.
+        if cfg!(windows) {
+            return;
+        }
         let exe = Path::new("/Applications/HAMZA & Co.app/Contents/MacOS/hamza-desktop");
         assert!(
             core.shell_set_launch_at_login(true, exe)

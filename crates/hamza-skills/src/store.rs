@@ -143,7 +143,10 @@ mod tests {
         fs::remove_file(folder.join(FILE)).unwrap();
         let secret = dir.path().join("secret");
         fs::write(&secret, TEXT).unwrap();
+        #[cfg(unix)]
         std::os::unix::fs::symlink(&secret, folder.join(FILE)).unwrap();
+        #[cfg(windows)]
+        std::os::windows::fs::symlink_file(&secret, folder.join(FILE)).unwrap();
         assert!(matches!(store.get("salom"), Err(SkillError::Io(_))));
         assert_eq!(store.folder("../x"), Err(SkillError::BadName));
         assert_eq!(store.folder("boshqa"), Err(SkillError::NotFound));

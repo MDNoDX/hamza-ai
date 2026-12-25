@@ -1665,9 +1665,10 @@ mod tests {
     #[tokio::test]
     async fn grants_are_listed_and_revoked_with_audit() {
         let fx = fixture();
+        let notes = std::env::temp_dir().join("notes");
         let g = hamza_policy::Grant::new(
             "notes.create",
-            GrantScope::PathTree("/tmp/notes".into()),
+            GrantScope::PathTree(notes.clone()),
             RiskLevel::Modifying,
             None,
             GrantOrigin::UserApproval,
@@ -1678,7 +1679,7 @@ mod tests {
         assert_eq!(list.len(), 1);
         assert_eq!(list[0].id, id);
         assert_eq!(list[0].scope_kind, "path_tree");
-        assert_eq!(list[0].scope_value.as_deref(), Some("/tmp/notes"));
+        assert_eq!(list[0].scope_value.as_deref(), notes.to_str());
         assert_eq!(list[0].max_risk, "MODIFYING");
         let before = fx.core.audit_summary(1).unwrap().records;
         fx.core.grant_revoke(id).unwrap();

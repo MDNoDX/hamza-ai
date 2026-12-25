@@ -246,25 +246,6 @@ impl fmt::Display for ApiKey {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn api_key_never_prints() {
-        let k = ApiKey::new("sk-ant-api03-SECRETSECRETSECRET");
-        assert!(!format!("{k:?}").contains("SECRET"));
-        assert!(!format!("{k}").contains("SECRET"));
-        assert_eq!(k.expose(), "sk-ant-api03-SECRETSECRETSECRET");
-    }
-
-    #[test]
-    fn privacy_tiers_order_from_most_private() {
-        assert!(PrivacyTier::P0LocalOnly < PrivacyTier::P1UserApprovedCloud);
-        assert!(PrivacyTier::P1UserApprovedCloud < PrivacyTier::P2Public);
-    }
-}
-
 /// A short speech clip to transcribe (16 kHz mono 16-bit WAV, already in memory).
 #[derive(Clone, PartialEq, Eq)]
 pub struct TranscribeRequest {
@@ -313,5 +294,24 @@ impl std::fmt::Debug for Speech {
             .field("samples", &self.samples.len())
             .field("sample_rate", &self.sample_rate)
             .finish()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn api_key_never_prints() {
+        let k = ApiKey::new("sk-ant-api03-SECRETSECRETSECRET");
+        assert!(!format!("{k:?}").contains("SECRET"));
+        assert!(!format!("{k}").contains("SECRET"));
+        assert_eq!(k.expose(), "sk-ant-api03-SECRETSECRETSECRET");
+    }
+
+    #[test]
+    fn privacy_tiers_order_from_most_private() {
+        assert!(PrivacyTier::P0LocalOnly < PrivacyTier::P1UserApprovedCloud);
+        assert!(PrivacyTier::P1UserApprovedCloud < PrivacyTier::P2Public);
     }
 }

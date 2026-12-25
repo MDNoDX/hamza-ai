@@ -449,16 +449,20 @@ impl Tool for AudioNormalizeTool {
 mod tests {
     use super::*;
 
+    fn abs(path: &str) -> String {
+        format!("{}{path}", if cfg!(windows) { "C:" } else { "" })
+    }
+
     #[test]
     fn gif_tool_fixes_a_new_output_in_the_hamza_folder_and_checks_limits() {
         let home = tempfile::tempdir().unwrap();
         let t = GifMakeTool::new(home.path());
         assert_eq!(t.descriptor().risk, RiskLevel::Low);
         let input = t
-            .prepare(json!({"path": "/Users/me/Movies/My clip.mov", "durationSeconds": 3}))
+            .prepare(json!({"path": abs("/me/My clip.mov"), "durationSeconds": 3}))
             .unwrap();
         let out = output_path(&input).unwrap();
-        assert!(out.starts_with(home.path().join("Movies/HAMZA")));
+        assert!(out.starts_with(media_dir(home.path())));
         assert!(out.extension().is_some_and(|e| e == "gif"));
         let targets = t.targets(&input).unwrap();
         assert!(matches!(
@@ -477,7 +481,7 @@ mod tests {
         ));
         assert!(t.preview(&input).summary.contains("3.0 s GIF"));
         assert!(
-            t.prepare(json!({"path": "/a.mov", "durationSeconds": 60}))
+            t.prepare(json!({"path": abs("/a.mov"), "durationSeconds": 60}))
                 .is_err()
         );
         assert!(t.prepare(json!({"path": "relative.mov"})).is_err());
@@ -490,7 +494,7 @@ mod tests {
         let home = tempfile::tempdir().unwrap();
         let t = AudioNormalizeTool::new(home.path());
         let input = t
-            .prepare(json!({"path": "/x/talk.wav", "format": "mp3"}))
+            .prepare(json!({"path": abs("/x/talk.wav"), "format": "mp3"}))
             .unwrap();
         assert!(
             output_path(&input)
@@ -499,7 +503,7 @@ mod tests {
                 .is_some_and(|e| e == "mp3")
         );
         assert!(
-            t.prepare(json!({"path": "/x/talk.wav", "format": "flac"}))
+            t.prepare(json!({"path": abs("/x/talk.wav"), "format": "flac"}))
                 .is_err()
         );
     }

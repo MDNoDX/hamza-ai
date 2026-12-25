@@ -112,6 +112,7 @@ impl SpeechDetector for SileroVad {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(target_os = "macos")]
     use crate::endpoint::{EndpointConfig, EndpointEvent, Endpointer};
 
     fn score(vad: &mut SileroVad, samples: &[f32]) -> Vec<f32> {
@@ -193,6 +194,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    #[cfg(target_os = "macos")]
     fn tempfile_dir() -> std::path::PathBuf {
         let d = std::env::temp_dir().join(format!("hamza-vad-{}", std::process::id()));
         std::fs::create_dir_all(&d).unwrap();

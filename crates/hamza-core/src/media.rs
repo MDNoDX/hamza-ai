@@ -513,7 +513,7 @@ mod tests {
         };
         let gif = core.media_gif(&clip, &req).await.unwrap();
         assert!(gif.bytes > 0);
-        assert!(gif.output.contains("Movies/HAMZA/clip-gif"));
+        assert!(gif.output.replace('\\', "/").contains("/HAMZA/clip-gif"));
         let again = core.media_gif(&clip, &req).await.unwrap();
         assert_ne!(gif.output, again.output, "never overwrites");
         let audio = core.media_normalize(&clip, "mp3").await.unwrap();
@@ -646,7 +646,9 @@ mod tests {
         assert_eq!(text.lines().count(), 3);
         assert!(files.preview.starts_with("Bu 0-qism"));
         let video = files.video.expect("a subtitled copy");
-        assert!(video.ends_with(".mp4") && video.contains("Movies/HAMZA/talk-subtitled"));
+        assert!(
+            video.ends_with(".mp4") && video.replace('\\', "/").contains("/HAMZA/talk-subtitled")
+        );
         assert_eq!(files.video_error, None);
         let streams = std::process::Command::new(&ff.ffprobe)
             .args([
