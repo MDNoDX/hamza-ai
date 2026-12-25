@@ -43,6 +43,10 @@ jobs:
   installer:
     name: Installer
     runs-on: windows-2025
+    # Quicker than the real release build (release.yml), which optimizes the whole program at once.
+    env:
+      CARGO_PROFILE_RELEASE_LTO: "off"
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: 16
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
