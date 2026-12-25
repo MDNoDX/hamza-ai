@@ -9,7 +9,9 @@ import { useAskSession } from "../ask/session";
 import { useI18n } from "../i18n";
 import { Orb } from "../orb/Orb";
 import { deriveOrbState } from "../orb/orbState";
-import type { CapabilityView } from "../ipc";
+import { useEffect, useState } from "react";
+import { ipc, isTauri, type CapabilityView } from "../ipc";
+import { SUMMON_KEYS } from "../settings/summonKeys";
 import { hrefFor } from "../router";
 import { LiveMetrics } from "../metrics/LiveMetrics";
 import { useMic } from "../voice/mic";
@@ -70,16 +72,7 @@ function Hero({ state }: { state: CoreState }) {
                 {state.info.name} {state.info.version}
               </dd>
             </div>
-            <div>
-              <dt>{t("home.hero.database")}</dt>
-              <dd>
-                {t("home.hero.databaseValue", {
-                  schema: state.info.schemaVersion,
-                  journal: state.info.journalMode.toUpperCase(),
-                  fts: state.info.fts5 ? t("home.hero.ftsOn") : t("home.hero.ftsOff"),
-                })}
-              </dd>
-            </div>
+            <SummonKey />
             <div>
               <dt>{t("home.hero.auditChain")}</dt>
               <dd>{presentChain(state.audit.chain, i18n).label}</dd>
@@ -99,6 +92,28 @@ function Hero({ state }: { state: CoreState }) {
         )}
       </dl>
     </section>
+  );
+}
+
+/** The global key that starts a conversation, so a new owner learns it. Nothing when it is off. */
+function SummonKey() {
+  const { t } = useI18n();
+  const [keys, setKeys] = useState<string | null>(null);
+  useEffect(() => {
+    if (!isTauri()) return;
+    void ipc
+      .shellOptions()
+      .then((s) => setKeys(SUMMON_KEYS.find((k) => k.key === s.summon)?.keys ?? null))
+      .catch(() => undefined);
+  }, []);
+  if (keys === null) return null;
+  return (
+    <div>
+      <dt>{t("home.hero.summon")}</dt>
+      <dd>
+        <kbd>{keys}</kbd>
+      </dd>
+    </div>
   );
 }
 

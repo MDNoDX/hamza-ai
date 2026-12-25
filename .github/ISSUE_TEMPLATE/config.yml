@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Xavfsizlik zaifligi · Security problem
+    url: https://github.com/MDNoDX/hamza-ai/security/advisories/new
+    about: Ochiq yozmang, shu yerdan yuboring · Report it privately here

@@ -1,85 +1,114 @@
+<div align="center">
+
+<img src="apps/desktop/src-tauri/icons/128x128@2x.png" alt="" width="96">
+
 # HAMZA
 
-Shaxsiy, avvalo mahalliy ishlaydigan AI yordamchi — macOS uchun. Oʻzbekcha va inglizcha.
-A personal, local-first AI companion for macOS, in Uzbek and English.
+**Oʻzbekcha gaplashadigan shaxsiy AI yordamchi — Mac va Windows uchun.**
+A personal, local-first AI companion that speaks Uzbek. For Mac and Windows.
 
-**Oʻrnatish · Install:** [docs/INSTALL.md](docs/INSTALL.md) — `scripts/install.sh`
+[Oʻrnatish · Install](docs/INSTALL.md) · [Oʻzbekcha](#oʻzbekcha) · [English](#english) · [Holat · Status](docs/PROJECT_STATUS.md)
 
-| | |
+<img src="docs/screenshots/home.webp" alt="HAMZA bosh sahifasi · Home page" width="860">
+
+</div>
+
+## Oʻzbekcha
+
+HAMZA kompyuteringizda ishlaydi, siz bilan oʻzbekcha gaplashadi va ish bajaradi: fayl topadi, hujjat
+oʻqiydi, eslatma qoʻyadi, internetdan qidiradi. Xavfli amaldan oldin har doim sizdan soʻraydi.
+
+| Imkoniyat | Nima qiladi |
 |---|---|
-| Suhbat · Chat | Local models through Ollama, or your own cloud API key; free models only by default |
-| Jonli suhbat · Live conversation | **⌥ Space** from any app, then just talk: HAMZA listens, answers aloud and listens again |
-| Koʻnikmalar · Skills | 13 ready-made (translator, letters, day plan, documents, English practice…), your own, or a `SKILL.md` file |
-| Mac | Live metrics, storage scan and cleanup to the Trash, apps, files |
-| Hujjatlar · Documents | Read PDF, Word, Excel, PowerPoint; create Word and Excel files |
-| Internet | Read and summarize a page with its source; web search with your own Brave key |
-| Studio | GIF and audio with your installed ffmpeg |
-| Eslatmalar · Reminders | One-time and repeating, as macOS notifications |
+| **Jonli suhbat** | Istalgan ilovada **⌥ Space** (Windowsʼda **Alt+Space**) ni bosib gapiring: tinglaydi, ovozda javob beradi, yana tinglaydi |
+| **Suhbat** | Ollama orqali shu kompyuterdagi model yoki oʻzingizning bulut kalitingiz; odatda faqat bepul modellar |
+| **Koʻnikmalar** | 13 ta tayyor: tarjimon, xat yozuvchi, kun rejasi, ustoz va boshqalar. Oʻzingiz yozasiz yoki `SKILL.md` qoʻshasiz |
+| **Kompyuter** | Jonli koʻrsatkichlar, diskni tozalash (faqat savatga), nusxa fayllar, ilovalar |
+| **Hujjatlar** | PDF, Word, Excel, PowerPoint oʻqish; Word va Excel yaratish |
+| **Internet** | Sahifani manbasi bilan qisqacha aytib berish; oʻz Brave kalitingiz bilan qidiruv |
+| **Studiya** | Oʻrnatilgan ffmpeg bilan GIF, audio va video |
+| **Eslatmalar** | Bir martalik va takrorlanadigan, tizim bildirishnomasi bilan |
 
-**Xavfsizlik · Safety:** every action the assistant takes goes through a policy gate and an audit log;
-risky ones ask first. API keys live only in the macOS Keychain. Deleting means moving to the Trash.
+<p align="center">
+  <img src="docs/screenshots/chat.webp" alt="Suhbat" width="49%">
+  <img src="docs/screenshots/skills.webp" alt="Koʻnikmalar" width="49%">
+</p>
 
-**Yengil · Light:** after the window closes, HAMZA stays in the menu bar and frees the window's memory.
+**Maxfiylik.** API kalitlar faqat macOS Keychain yoki Windows Credential Managerʼda turadi. Mahalliy
+model tanlansa, suhbat kompyuterdan chiqmaydi. Telemetriya yoʻq.
 
-**Holat · Status:** in development. What is built, tested and not yet tried on a real Mac is listed
-honestly in [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md).
+**Xavfsizlik.** Har bir amal ruxsat tekshiruvidan oʻtadi va jurnalga yoziladi. Oʻchirish — savatga
+koʻchirish degani.
 
-# Development
+**Hozirgi cheklovlar.** Mahalliy modellarning oʻzbekchasi hali kuchsiz, tabiiy ovoz uchun bulut nutq
+modeli kerak. Windows versiyasi yangi va kam sinalgan. Toʻliq roʻyxat:
+[KNOWN_ISSUES](docs/KNOWN_ISSUES.md).
 
-## Layout
+## English
 
-| Path | What |
+HAMZA runs on your computer, talks with you in Uzbek or English and gets things done: finds files,
+reads documents, sets reminders, searches the web. It always asks before anything risky.
+
+| Feature | What it does |
 |---|---|
-| `apps/desktop` | Tauri 2 + React 19 + TypeScript (strict) + Vite app; `src-tauri/` is the shell crate |
-| `crates/hamza-core` | Wiring: `AppCore`, IPC DTOs (TS bindings via ts-rs) |
-| `crates/hamza-policy` | Risk levels, grants, taint, path guard (canonicalization, protected roots, symlinks), redaction |
-| `crates/hamza-audit` | Append-only audit log with SHA-256 hash chain |
-| `crates/hamza-db` | SQLite (bundled, WAL, FTS5) + migrations |
-| `crates/hamza-skills` | `SKILL.md` parsing, built-in skills, choosing one for a message |
-| `crates/hamza-tools` | Capability registry (Available / Missing / Planned / Blocked) |
-| `packages/ui` | Design tokens (dark-first, deep blue/violet) + base components |
-| `packages/ipc-types` | Generated TypeScript types for IPC (do not edit `src/generated/`) |
-| `scripts/` | Install, build, local signing, checks, license gate |
-| `.claude/` | Project rules, skills, subagents, hooks for Claude Code |
+| **Live conversation** | Press **⌥ Space** (**Alt+Space** on Windows) in any app and talk: it listens, answers aloud and listens again |
+| **Chat** | A model on this computer through Ollama, or your own cloud key; only free models by default |
+| **Skills** | 13 ready-made (translator, letters, day plan, tutor…), your own, or any `SKILL.md` file |
+| **Computer** | Live readings, disk cleanup (to the Trash only), duplicate files, apps |
+| **Documents** | Reads PDF, Word, Excel and PowerPoint; creates Word and Excel files |
+| **Internet** | Sums up a page with its source; web search with your own Brave key |
+| **Studio** | GIF, audio and video with your installed ffmpeg |
+| **Reminders** | One-time and repeating, as system notifications |
 
-## Requirements
+**Private.** API keys live only in the macOS Keychain or the Windows Credential Manager. With a local
+model the conversation never leaves the computer. No telemetry.
 
-macOS (Apple silicon), Rust stable (1.92+), Node 22/24 LTS, pnpm 12, Xcode command line tools.
+**Safe.** Every action goes through a policy gate and an audit log. Deleting means moving to the Trash
+or the Recycle Bin.
 
-## Commands
+**Limits today.** Local models are still weak in Uzbek, and a natural voice needs a cloud speech model.
+The Windows version is new and little tested. Full list: [KNOWN_ISSUES](docs/KNOWN_ISSUES.md).
 
-`scripts/check.sh all` runs every gate; `scripts/build-app.sh` builds the signed app.
+## Tez boshlash · Quick start
+
+macOS (Apple silicon):
+
+```bash
+git clone https://github.com/MDNoDX/hamza-ai.git && cd hamza-ai && scripts/install.sh
+```
+
+Windows 10/11 (PowerShell):
+
+```powershell
+git clone https://github.com/MDNoDX/hamza-ai.git; cd hamza-ai; powershell -ExecutionPolicy Bypass -File scripts\install.ps1
+```
+
+Ikkala skript ham biror narsani oʻrnatishdan oldin soʻraydi. Tayyor oʻrnatuvchi fayllar chiqarilganda
+**Releases** boʻlimida turadi. · Both scripts ask before installing anything. Ready-made installers
+are on the **Releases** page once published. Details: [docs/INSTALL.md](docs/INSTALL.md).
+
+## Development
+
+Tauri 2, Rust, React 19, TypeScript (strict). Needs Rust 1.92+, Node 22/24 and pnpm 12, plus the Xcode
+command line tools on a Mac or the Visual Studio C++ build tools on Windows.
 
 ```bash
 pnpm install
-pnpm tauri dev                          # run the app
-cargo test --workspace                  # Rust tests (also regenerates IPC TS bindings)
-pnpm test                               # Vitest
-pnpm typecheck
-cargo fmt --all && cargo clippy --workspace --all-targets -- -D warnings
-cargo deny check licenses bans sources  # Rust license gate
-node scripts/license-scan.mjs           # JS license gate
-pnpm tauri build --bundles app,dmg      # ad-hoc signed DMG (target/release/bundle/dmg)
+pnpm tauri dev         # run the app
+scripts/check.sh all   # every check: format, clippy, tests, types
 ```
 
-The DMG is ad-hoc signed (`signingIdentity: "-"`), not notarized: on another Mac it needs
-System Settings → Privacy & Security → "Open Anyway".
-
-## Documents
-
-| Topic | File |
+| Path | What |
 |---|---|
-| Product vision (condensed spec) | `docs/product/PRODUCT_SPEC.md` |
-| Environment (Phase 0) | `docs/research/ENVIRONMENT_REPORT.md` |
-| Research index & findings | `docs/research/RESEARCH_CATALOG.md`, `docs/research/` |
-| Dependency audit | `docs/licensing/OPEN_SOURCE_AUDIT.md` |
-| Licensing rules | `docs/licensing/LICENSE_COMPLIANCE.md` |
-| Technology decisions | `docs/architecture/TECHNOLOGY_DECISIONS.md` |
-| Architecture | `docs/architecture/ARCHITECTURE.md` |
-| Security | `docs/architecture/SECURITY_ARCHITECTURE.md` |
-| Performance | `docs/architecture/PERFORMANCE_STRATEGY.md` |
-| Roadmap | `docs/product/PRODUCT_ROADMAP.md` |
+| `apps/desktop` | The app: React page in `src/`, Tauri shell in `src-tauri/` |
+| `crates/` | The Rust core: policy, audit, database, agent, providers, voice, tools |
+| `packages/` | Design tokens and components (`ui`), generated IPC types (`ipc-types`) |
+| `scripts/` | Install, build, checks, license gate, screenshots |
+| `docs/` | [Index of all documents](docs/README.md) |
+
+Yordam bermoqchimisiz? · Want to help? [CONTRIBUTING.md](CONTRIBUTING.md) · [SECURITY.md](SECURITY.md)
 
 ## License
 
-[MIT](LICENSE). Libraries and models keep their own licenses: see `docs/licensing/LICENSE_COMPLIANCE.md`.
+[MIT](LICENSE). Libraries and models keep their own licenses:
+[THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt).

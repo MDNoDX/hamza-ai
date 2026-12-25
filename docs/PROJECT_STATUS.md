@@ -1,6 +1,6 @@
 # Project Status
 
-Last updated: 2026-12-24 (live conversation page, skills — see BUILD_LOG)
+Last updated: 2026-12-25 (Windows version, Markdown replies, README — see BUILD_LOG)
 
 | Phase | Status | Notes |
 |---|---|---|
@@ -19,6 +19,7 @@ Last updated: 2026-12-24 (live conversation page, skills — see BUILD_LOG)
 | 12 Automations | IN_DEVELOPMENT | 12a (P-53): local reminders — Tasks → Eslatmalar page (add, pause, resume, delete), agent tool `reminder_create` behind approval, watcher thread, macOS notification (bundled app) + in-app alert; audited. Unit/page tests pass; a real notification in the packaged app is not yet confirmed. Scheduled workflows that prepare drafts are next |
 | 13 Self-development | IN_DEVELOPMENT | Skills (P-60) IMPLEMENTED: 13 built-in, own, `SKILL.md` import with review; chosen without a model. Tests pass and the choice was checked live with qwen3:8b. Self-diagnostics, self-repair and skill generation are PLANNED |
 | 14 | PLANNED | New order in `UPDATED_MASTER_ROADMAP.md` |
+| Windows (P-62) | IN_DEVELOPMENT | The same features for Windows 10/11 x64, an installer per user, `scripts/install.ps1`. Checked only by GitHub's Windows machine (`windows.yml`): lint, tests, install, start, uninstall. Not tried by a person: microphone, speech, global key, tray, approvals |
 
 ## Phase 2 exit check (2026-12-06)
 
@@ -36,7 +37,7 @@ Last updated: 2026-12-24 (live conversation page, skills — see BUILD_LOG)
 
 | Check | Result |
 |---|---|
-| Visual review on Mac | ✅ `pnpm tauri dev` with the real core; Home, Ask, Mac Control, Settings captured (`docs/screenshots/phase3/`) |
+| Visual review on Mac | ✅ `pnpm tauri dev` with the real core; Home, Ask, Mac Control, Settings captured (`docs/history/phase3-screenshots/`) |
 | Reduced motion | ✅ in-app override verified on the Mac (ambient animation stops); ⚠️ macOS system setting not toggled (CSS/tests only) |
 | No fake data | ✅ Home uses only OS clock, `app_info`, registry and audit; unbuilt features show registry status; tests assert no metric numbers |
 | Tests | ✅ cargo test 73, clippy clean, Vitest 130, typecheck, license gate, cargo-deny |

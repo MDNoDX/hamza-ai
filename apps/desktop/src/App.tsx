@@ -8,6 +8,7 @@ import { AskPage } from "./pages/AskPage";
 import { DestinationPage } from "./pages/DestinationPage";
 import { HomePage } from "./pages/HomePage";
 import { LivePage } from "./pages/LivePage";
+import { MacPage } from "./pages/MacPage";
 import { SkillsPage } from "./skills/SkillsPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { StoragePage } from "./storage/StoragePage";
@@ -30,6 +31,8 @@ function Page({ route }: { route: DestinationId }) {
   switch (route) {
     case "home":
       return <HomePage />;
+    case "mac":
+      return <MacPage />;
     case "ask":
       return <AskPage />;
     case "voice":

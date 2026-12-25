@@ -39,7 +39,7 @@ check below was re-run today on the dev Mac (MacBook Pro M1 Pro, 16 GB, macOS 27
 | Phase 2 — CI (fmt, clippy, tests, typecheck, license, secrets) | VERIFIED_COMPLETE | Green on GitHub for `cee27a3` |
 | Phase 2 — `.claude/` rules, skills, agents, hooks | IMPLEMENTED_BUT_UNVERIFIED | Files exist; whether rule `paths:` frontmatter is honoured was never confirmed |
 | Phase 2 — ad-hoc DMG | VERIFIED_COMPLETE (this Mac) | Rebuilt and launched today; clean/second Mac + Gatekeeper path not tested |
-| Phase 3 — app shell, contextual navigation, Home, Ask workspace | VERIFIED_COMPLETE (original criteria) | Tests, screenshots in `docs/screenshots/phase3/`, CI green |
+| Phase 3 — app shell, contextual navigation, Home, Ask workspace | VERIFIED_COMPLETE (original criteria) | Tests, screenshots in `docs/history/phase3-screenshots/`, CI green |
 | Phase 3 — reduced motion | PARTIALLY_COMPLETE | In-app override verified; macOS system Reduce Motion toggle not tested |
 | Phase 3 — Uzbek UI (new requirement §10) | NOT_IMPLEMENTED | No i18n layer; ~100 hard-coded English strings in `apps/desktop/src` → **Phase 4 scope** |
 | AI chat, providers, tools, tasks | NOT_IMPLEMENTED | Correctly shown as "Planned · Phase 4" in UI |

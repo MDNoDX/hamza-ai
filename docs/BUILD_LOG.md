@@ -90,7 +90,7 @@
   desktop 49); script tests 3 passed; `pnpm license-scan` ok (6 prod packages);
   `cargo deny check licenses bans sources` ok; `pnpm build` ok.
 - Visual review in `pnpm tauri dev` against the real core (screenshots in
-  `docs/screenshots/phase3/`, taken with `screencapture -l` on the window; navigation driven by
+  `docs/history/phase3-screenshots/`, taken with `screencapture -l` on the window; navigation driven by
   keystrokes): Home shows 1 of 21 available, schema v1 · WAL · FTS5, audit chain verified;
   Ask shows "Needs anthropic API key" for cloud chat and no missing deps for local chat (ollama
   found by the real probe); Mac Control and Settings render registry statuses.
@@ -109,7 +109,7 @@
 
 ## 2026-12-07 — Phase 3 pushed
 - Verified locally before push: clippy `-D warnings` clean, 73 Rust tests, vitest 81 + 49,
-  typecheck, gitleaks full history (no leaks); reviewed screenshots in `docs/screenshots/phase3/`.
+  typecheck, gitleaks full history (no leaks); reviewed screenshots in `docs/history/phase3-screenshots/`.
 - Owner approved push; `0194a43..2412269` pushed. CI run 47745802190: all jobs green.
 
 ## 2026-12-08 — Free providers, K16, K19 (main session)
@@ -541,3 +541,18 @@
 - Quality limit seen in the same test: qwen3:8b writes weak Uzbek. Its explanation of photosynthesis was
   wrong and repetitive, and its letter was poor. Skills do not fix that; a better model does.
 - NOT tested: the real microphone, headphones barge-in, cloud speech models, and the new pages by the owner.
+
+## 2026-12-25 — Windows version, nicer replies, tidy repository
+- Windows 10/11: each macOS-only part has a Windows counterpart (opening files and links, Start menu
+  apps, processes, Recycle Bin, notifications, Credential Manager, start at login, file picker,
+  installer in Uzbek, English and Russian). Checked by `.github/workflows/windows.yml`, because there
+  is no Windows machine here.
+- Security review: network shares are refused before the disk is touched (opening one would send the
+  owner's Windows login to that server), 8.3 short names such as `GIT~1` are refused when acting on a
+  link, and the copy that is KEPT in duplicate removal goes through the path guard too.
+- Replies show Markdown as React elements (never HTML, links are not clickable) with a copy button.
+- Uzbek dates use our own month and weekday names: Chromium, which Windows uses, has none.
+- The Mac/Computer page shows live readings instead of a placeholder. Memory is counted in units of
+  1024, so a 16 GB computer says 16 and not 17.2, both on the page and in the assistant's tool.
+- Docs sorted into folders; README, contributing and security pages, issue templates; screenshots made
+  by `scripts/screenshots.mjs` from the real page with sample data.

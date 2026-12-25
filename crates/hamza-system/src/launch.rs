@@ -13,15 +13,16 @@ const SCHEMES: &[&str] = if cfg!(windows) {
     &["https://", "x-apple.systempreferences:"]
 };
 
-/// False for a Windows network share or device path. Only looking at a share signs in to its
+/// An absolute path on a drive of this computer; false for a Windows network share, a device
+/// path, or a rooted path without a drive (`\??\UNC\server` is a share to the kernel). Only looking at a share signs in to its
 /// server with the owner's Windows account, so such paths are refused before any disk access.
 pub fn on_this_computer(path: &Path) -> bool {
     use std::path::{Component, Prefix};
     match path.components().next() {
         Some(Component::Prefix(p)) => {
-            matches!(p.kind(), Prefix::Disk(_) | Prefix::VerbatimDisk(_))
+            path.is_absolute() && matches!(p.kind(), Prefix::Disk(_) | Prefix::VerbatimDisk(_))
         }
-        _ => true,
+        _ => cfg!(not(windows)) && path.is_absolute(),
     }
 }
 
@@ -136,6 +137,10 @@ mod tests {
             r"\\server\share\a",
             r"\\?\UNC\server\share\a",
             r"\\.\pipe\x",
+            r"\??\UNC\server\share\a",
+            r"\Users\a",
+            r"C:a",
+            "//server/share/a",
         ] {
             assert!(!on_this_computer(Path::new(share)), "{share}");
         }

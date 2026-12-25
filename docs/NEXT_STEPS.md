@@ -2,6 +2,11 @@
 
 > Phase order: `UPDATED_MASTER_ROADMAP.md`. Phase 4 leftovers: `PHASE_04_NEXT_STEPS.md`.
 
+## After the Windows version (2026-12-25)
+1. Try the installer on a real Windows computer: voice, Alt+Space, tray, approval card, notifications.
+2. Owner decisions: make the repository public, publish the draft release, code signing (Apple
+   Developer ID, Windows certificate), a better local Uzbek model.
+
 ## After the live conversation and skills slice (2026-12-24)
 Owner checks in the installed app (tests use fakes only):
 1. Voice page → "Suhbatni boshlash", talk for a few turns with the cloud voice; say "toʻxta".

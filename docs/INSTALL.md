@@ -1,6 +1,6 @@
 # HAMZAʼni oʻrnatish · Installing HAMZA
 
-[Oʻzbekcha](#oʻzbekcha) · [English](#english)
+**Oʻzbekcha:** [Mac](#oʻzbekcha) · [Windows](#windows-oʻzbekcha) — **English:** [Mac](#english) · [Windows](#windows-english)
 
 ## Oʻzbekcha
 
@@ -48,6 +48,36 @@ model faqat javob berayotganda va undan keyin bir necha daqiqa xotirada turadi.
 Sozlamalar → Fon rejimida «Mac yonganda ishga tushsin» ni oʻchiring, HAMZAʼdan chiqing va
 `HAMZA.app` ni Trashʼga tashlang. Maʼlumotlar: `~/Library/Application Support/ai.hamza.desktop`.
 
+## Windows (oʻzbekcha)
+
+**Kerak:** Windows 10 yoki 11 (64-bit), 8 GB xotira (16 GB tavsiya etiladi). Windows versiyasi yangi:
+xato koʻrsangiz, GitHubʼda issue oching.
+
+### 1-usul: tayyor oʻrnatuvchi
+1. **Releases** boʻlimidan `HAMZA_…_x64-setup.exe` faylni yuklang (agar chiqarilgan boʻlsa).
+2. Uni oching. Administrator huquqi kerak emas; til sifatida oʻzbekchani tanlash mumkin.
+3. Oʻrnatuvchi raqamli imzolanmagan, shuning uchun SmartScreen «Windows protected your PC» deyishi
+   mumkin: **More info → Run anyway**. Buni faqat faylni oʻzingiz ishongan sahifadan olgan boʻlsangiz
+   qiling. Faylni `SHA256SUMS-windows.txt` bilan solishtirish: `Get-FileHash <fayl>`.
+
+### 2-usul: koddan yigʻish (PowerShell)
+```powershell
+git clone https://github.com/MDNoDX/hamza-ai.git; cd hamza-ai; powershell -ExecutionPolicy Bypass -File scripts\install.ps1
+```
+Skript yetishmagan vositalarni (Rust, Node.js, pnpm, Visual Studio C++ build tools) winget bilan,
+har birini **soʻrab** oʻrnatadi. Faqat tekshirish: oxiriga `-Check` qoʻshing.
+
+### Macʼdan farqlari
+- Chaqirish tugmasi — **Alt+Space**. Band boʻlsa, Sozlamalar → Fon rejimida almashtiring.
+- Kalitlar Windows Credential Managerʼda, yaratilgan fayllar `Documents\HAMZA` va `Videos\HAMZA` da.
+- Oyna yopilgach, HAMZA soat yonidagi belgilar orasida qoladi.
+- Ixtiyoriy: `winget install Ollama.Ollama`, `winget install Gyan.FFmpeg` (studiya),
+  `winget install oschwartz10612.Poppler` (PDF).
+- Tarmoqdagi umumiy papkalar (`\\server\…`) xavfsizlik uchun ochilmaydi.
+
+### Oʻchirish
+Settings → Apps → Installed apps → HAMZA → Uninstall. Maʼlumotlar: `%APPDATA%\ai.hamza.desktop`.
+
 ## English
 
 **Needs:** an Apple silicon Mac (M1 or newer), macOS 13+, 8 GB of memory (16 GB recommended).
@@ -92,3 +122,33 @@ local model is in memory only while it answers and for a few minutes after.
 ### Uninstall
 Turn off "Start HAMZA when the Mac starts" in Settings → Background mode, quit HAMZA and move
 `HAMZA.app` to the Trash. Data: `~/Library/Application Support/ai.hamza.desktop`.
+
+## Windows (English)
+
+**Needs:** Windows 10 or 11 (64-bit), 8 GB of memory (16 GB recommended). The Windows version is new:
+please open an issue when something is wrong.
+
+### Option 1: ready-made installer
+1. Download `HAMZA_…_x64-setup.exe` from **Releases** (when one is published).
+2. Open it. It needs no administrator rights.
+3. The installer is not code-signed, so SmartScreen may say "Windows protected your PC": **More info →
+   Run anyway**. Do this only if the file came from a page you trust. To compare it with
+   `SHA256SUMS-windows.txt`: `Get-FileHash <file>`.
+
+### Option 2: build from source (PowerShell)
+```powershell
+git clone https://github.com/MDNoDX/hamza-ai.git; cd hamza-ai; powershell -ExecutionPolicy Bypass -File scripts\install.ps1
+```
+The script installs missing tools (Rust, Node.js, pnpm, Visual Studio C++ build tools) with winget and
+**asks** before each one. To only check, add `-Check`.
+
+### What differs from the Mac
+- The key that calls HAMZA is **Alt+Space**. If it is taken, change it in Settings → Background mode.
+- Keys are in the Windows Credential Manager; new files go to `Documents\HAMZA` and `Videos\HAMZA`.
+- After you close the window, HAMZA stays among the icons next to the clock.
+- Optional: `winget install Ollama.Ollama`, `winget install Gyan.FFmpeg` (studio),
+  `winget install oschwartz10612.Poppler` (PDF).
+- Shared network folders (`\\server\…`) are refused for safety.
+
+### Uninstall
+Settings → Apps → Installed apps → HAMZA → Uninstall. Data: `%APPDATA%\ai.hamza.desktop`.

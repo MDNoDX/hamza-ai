@@ -73,6 +73,8 @@ function toneFor(percent: number): Tone {
 function Readings({ m }: { m: MacMetricsView }) {
   const { t, formatNumber } = useI18n();
   const gb = (bytes: number) => formatNumber(bytes / 1e9, { maximumFractionDigits: 1 });
+  // Memory is sold and shown in units of 1024: a 16 GB computer must say 16, not 17.2.
+  const ram = (bytes: number) => formatNumber(bytes / 1024 ** 3, { maximumFractionDigits: 1 });
   const pct = (v: number) => formatNumber(Math.round(v));
 
   const memUsed = m.memoryTotalBytes - m.memoryAvailableBytes;
@@ -100,10 +102,10 @@ function Readings({ m }: { m: MacMetricsView }) {
         label={t("home.metrics.memory")}
         percent={memPct}
         tone={m.pressure ? PRESSURE_TONE[m.pressure] : undefined}
-        value={t("home.metrics.memoryValue", { used: gb(memUsed), total: gb(m.memoryTotalBytes) })}
+        value={t("home.metrics.memoryValue", { used: ram(memUsed), total: ram(m.memoryTotalBytes) })}
         detail={
           m.swapUsedBytes > 0
-            ? t("home.metrics.swapUsed", { used: gb(m.swapUsedBytes) })
+            ? t("home.metrics.swapUsed", { used: ram(m.swapUsedBytes) })
             : t("home.metrics.swapNone")
         }
         badge={

@@ -369,10 +369,7 @@ export const en: Messages = {
     hero: {
       facts: "This build",
       build: "Build",
-      database: "Database",
-      databaseValue: "Schema v{schema} · {journal} · {fts}",
-      ftsOn: "FTS5",
-      ftsOff: "no FTS5",
+      summon: "Call from any app",
       auditChain: "Audit chain",
       core: "Core",
       coreConnecting: "Connecting…",
@@ -524,6 +521,8 @@ export const en: Messages = {
     replying: "HAMZA is replying…",
     failed: "Reply failed: {error}",
     stopped: "Stopped.",
+    copy: "Copy",
+    copied: "Copied",
   },
 
   approval: {

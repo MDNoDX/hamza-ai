@@ -4,13 +4,7 @@ import type { ShellView, SummonKeyView } from "@hamza/ipc-types";
 import { errorCode } from "../core";
 import { useI18n } from "../i18n";
 import { ipc, isTauri } from "../ipc";
-import { IS_WINDOWS } from "../platform";
-
-const SUMMON_KEYS: { key: SummonKeyView; keys: string }[] = [
-  { key: "alt_space", keys: IS_WINDOWS ? "Alt+Space" : "⌥ Space" },
-  { key: "ctrl_alt_space", keys: IS_WINDOWS ? "Ctrl+Alt+Space" : "⌃ ⌥ Space" },
-  { key: "cmd_shift_space", keys: IS_WINDOWS ? "Ctrl+Shift+Space" : "⇧ ⌘ Space" },
-];
+import { SUMMON_KEYS } from "./summonKeys";
 
 /** Background mode: menu bar after the window closes, and start at login. */
 export function BackgroundCard() {

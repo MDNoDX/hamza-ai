@@ -688,6 +688,10 @@ mod tests {
                 assert!(matches!(got, Err(PathError::Malformed)), "{share}: {got:?}");
             }
         }
+        // A share to the kernel, but no absolute path to us.
+        let kernel = Path::new(r"\??\UNC\server\share\a");
+        let got = PathGuard::new().resolve(kernel, LinkMode::OnLink);
+        assert!(matches!(got, Err(PathError::NotAbsolute(_))), "{got:?}");
         // `C:\Program Files` has the alias `PROGRA~1` on every PC that makes aliases.
         let alias = Path::new(r"C:\PROGRA~1");
         if alias.exists() {

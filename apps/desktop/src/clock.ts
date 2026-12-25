@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { uzLongDate, uzTime } from "./i18n/uzDate";
 
 /**
  * Current system time, re-rendered on each second (or minute) boundary. The value always
@@ -32,14 +33,17 @@ export function greetingPeriod(hour: number): GreetingPeriod {
   return "evening";
 }
 
+const isUzbek = (locale?: string) => locale?.startsWith("uz") ?? false;
+
 /** `locale` undefined = the system locale of the webview. */
 export function formatClock(date: Date, locale?: string): { time: string; seconds: string } {
-  const time = new Intl.DateTimeFormat(locale, { hour: "numeric", minute: "2-digit" }).format(date);
+  const time = isUzbek(locale) ? uzTime(date) : new Intl.DateTimeFormat(locale, { hour: "numeric", minute: "2-digit" }).format(date);
   const seconds = String(date.getSeconds()).padStart(2, "0");
   return { time, seconds };
 }
 
 export function formatLongDate(date: Date, locale?: string): string {
+  if (isUzbek(locale)) return uzLongDate(date);
   return new Intl.DateTimeFormat(locale, { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(
     date,
   );

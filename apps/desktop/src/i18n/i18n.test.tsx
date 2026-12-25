@@ -47,10 +47,10 @@ describe("createI18n", () => {
     const en = createI18n("en");
     expect(uz.intlLocale).toBe("uz-Latn-UZ"); // Node/ICU ships Uzbek data; see hand-over note.
     expect(en.formatDate(date)).toBe("Dec 6, 2026, 9:05 AM");
-    expect(uz.formatDate(date)).toMatch(/2026/);
-    expect(uz.formatDate(date)).not.toBe(en.formatDate(date));
+    expect(uz.formatDate(date)).toBe("6-dek, 2026, 09:05");
+    expect(uz.formatDate(date, { weekday: "short", hour: "2-digit" })).toBe("yak, 6-dek, 09:05");
     expect(en.formatTime(date)).toBe("9:05 AM");
-    expect(uz.formatTime(date)).toBe("9:05");
+    expect(uz.formatTime(date)).toBe("09:05");
     expect(en.formatNumber(1234567.5)).toBe("1,234,567.5");
     expect(uz.formatNumber(1234567.5)).toMatch(/^1\s234\s567,5$/u);
     const now = new Date(2026, 11, 6, 12, 0, 0);

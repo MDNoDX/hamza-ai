@@ -19,6 +19,7 @@ describe("formatting", () => {
   });
   it("formats a long date", () => {
     expect(formatLongDate(date, "en-US")).toBe("Sunday, December 6, 2026");
+    expect(formatLongDate(date, "uz-Latn-UZ")).toBe("2026-yil 6-dekabr, yakshanba");
   });
   it("names the system time zone", () => {
     expect(timeZoneLabel(date, "en-US")).toContain(Intl.DateTimeFormat().resolvedOptions().timeZone);

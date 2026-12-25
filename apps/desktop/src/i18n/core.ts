@@ -2,6 +2,7 @@ import { createElement, Fragment, type ReactNode } from "react";
 import type { DependencyView } from "@hamza/ipc-types";
 import { catalogForPlatform } from "../platform";
 import { en } from "./en";
+import { uzDate, uzTime } from "./uzDate";
 import {
   DEFAULT_LOCALE,
   LOCALES,
@@ -108,6 +109,8 @@ export interface I18n {
 export function createI18n(locale: Locale, setLocale: (locale: Locale) => void = () => undefined): I18n {
   const catalog = CATALOGS[locale];
   const intlLocale = resolveIntlLocale(locale);
+  // Chromium knows the tag but not Uzbek's separators; Russian writes numbers the same way.
+  const numberLocale = locale === "uz" && !new Intl.NumberFormat(intlLocale).format(1.5).includes(",") ? "ru-RU" : intlLocale;
   const rules = new Intl.PluralRules(pluralLocale(intlLocale));
 
   const tryT = (key: string, params?: Params): string | null => {
@@ -123,7 +126,7 @@ export function createI18n(locale: Locale, setLocale: (locale: Locale) => void =
   };
 
   const formatNumberImpl = (value: number, options?: Intl.NumberFormatOptions): string =>
-    new Intl.NumberFormat(intlLocale, options).format(value);
+    new Intl.NumberFormat(numberLocale, options).format(value);
 
   const rich: I18n["rich"] = (key, params) => {
     const template = lookup(catalog, key) ?? key;
@@ -150,9 +153,9 @@ export function createI18n(locale: Locale, setLocale: (locale: Locale) => void =
     plural,
     rich,
     formatDate: (date, options = { dateStyle: "medium", timeStyle: "short" }) =>
-      new Intl.DateTimeFormat(intlLocale, options).format(toDate(date)),
+      locale === "uz" ? uzDate(toDate(date), options) : new Intl.DateTimeFormat(intlLocale, options).format(toDate(date)),
     formatTime: (date, options = { hour: "numeric", minute: "2-digit" }) =>
-      new Intl.DateTimeFormat(intlLocale, options).format(toDate(date)),
+      locale === "uz" ? uzTime(toDate(date)) : new Intl.DateTimeFormat(intlLocale, options).format(toDate(date)),
     formatNumber: formatNumberImpl,
     formatRelative: (date, now = Date.now()) => {
       const seconds = Math.round((toDate(date).getTime() - toDate(now).getTime()) / 1000);

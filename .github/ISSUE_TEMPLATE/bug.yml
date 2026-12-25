@@ -1,0 +1,28 @@
+name: Xato · Bug
+description: Biror narsa notoʻgʻri ishlayapti · Something does not work
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: API kalit va shaxsiy fayllarni yozmang. · Do not include API keys or personal files.
+  - type: textarea
+    id: what
+    attributes:
+      label: Nima boʻldi, nima kutgan edingiz? · What happened, what did you expect?
+    validations: { required: true }
+  - type: textarea
+    id: steps
+    attributes:
+      label: Qanday takrorlanadi? · How can it be repeated?
+    validations: { required: true }
+  - type: dropdown
+    id: system
+    attributes:
+      label: Tizim · System
+      options: [macOS, Windows 11, Windows 10]
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes:
+      label: HAMZA versiyasi (Sozlamalar) · HAMZA version (Settings)
+    validations: { required: true }

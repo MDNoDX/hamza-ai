@@ -45,16 +45,21 @@ fn gb(bytes: u64) -> f64 {
     (bytes as f64 / 1e9 * 10.0).round() / 10.0
 }
 
+/// Memory in units of 1024, as it is sold: a 16 GB computer must say 16, not 17.2.
+fn ram_gb(bytes: u64) -> f64 {
+    (bytes as f64 / f64::from(1 << 30) * 10.0).round() / 10.0
+}
+
 /// The model-facing JSON: rounded, unit-labelled values; `null` where macOS gave none.
 pub fn metrics_json(m: &MacMetrics) -> Value {
     json!({
         "cpuPercent": m.cpu_percent.map(|c| (f64::from(c) * 10.0).round() / 10.0),
         "cpuCores": m.cpu_cores,
         "loadAverage": m.load,
-        "memoryTotalGb": gb(m.memory_total_bytes),
-        "memoryAvailableGb": gb(m.memory_available_bytes),
-        "swapTotalGb": gb(m.swap_total_bytes),
-        "swapUsedGb": gb(m.swap_used_bytes),
+        "memoryTotalGb": ram_gb(m.memory_total_bytes),
+        "memoryAvailableGb": ram_gb(m.memory_available_bytes),
+        "swapTotalGb": ram_gb(m.swap_total_bytes),
+        "swapUsedGb": ram_gb(m.swap_used_bytes),
         "memoryPressure": m.pressure,
         "disk": m.volume.as_ref().map(|v| json!({
             "mountPoint": v.mount_point,
@@ -103,8 +108,8 @@ impl Tool for SystemMetricsTool {
             "CPU {}, {:.1} GB of {:.1} GB memory available",
             m.cpu_percent
                 .map_or_else(|| "n/a".to_string(), |c| format!("{c:.0}%")),
-            gb(m.memory_available_bytes),
-            gb(m.memory_total_bytes),
+            ram_gb(m.memory_available_bytes),
+            ram_gb(m.memory_total_bytes),
         );
         Ok(ToolOutput {
             content: metrics_json(&m),
@@ -156,7 +161,7 @@ mod tests {
         };
         let j = metrics_json(&m);
         assert_eq!(j["cpuPercent"], 12.3);
-        assert_eq!(j["memoryTotalGb"], 17.2);
+        assert_eq!(j["memoryTotalGb"], 16.0);
         assert_eq!(j["memoryPressure"], "warning");
         assert_eq!(j["disk"]["availableGb"], 100.0);
         assert_eq!(j["battery"]["powerSource"], "battery");

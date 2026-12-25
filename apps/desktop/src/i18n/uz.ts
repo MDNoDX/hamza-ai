@@ -400,11 +400,8 @@ export const uz = {
     hero: {
       facts: "Ushbu versiya",
       build: "Versiya",
-      database: "Maʼlumotlar bazasi",
-      databaseValue: "Sxema v{schema} · {journal} · {fts}",
-      ftsOn: "FTS5",
-      ftsOff: "FTS5 yoʻq",
-      auditChain: "Audit zanjiri",
+      summon: "Istalgan ilovadan chaqirish",
+      auditChain: "Amallar jurnali",
       core: "Yadro",
       coreConnecting: "Ulanmoqda…",
       coreError: "Xato — pastga qarang",
@@ -555,6 +552,8 @@ export const uz = {
     replying: "HAMZA javob yozmoqda…",
     failed: "Javob olinmadi: {error}",
     stopped: "Toʻxtatildi.",
+    copy: "Nusxalash",
+    copied: "Nusxalandi",
   },
 
   approval: {

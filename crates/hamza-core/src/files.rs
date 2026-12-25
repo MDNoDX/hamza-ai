@@ -59,7 +59,14 @@ impl AppCore {
         if guard.is_sensitive(&target.path) {
             return Err(CoreError::coded("policy_denied", "a secret folder"));
         }
-        let result = files::trash_duplicate(&target.path, keep, hash);
+        let keep = guard
+            .resolve(keep, LinkMode::OnLink)
+            .map_err(|e| CoreError::coded("policy_denied", e.to_string()))?
+            .path;
+        if guard.is_sensitive(&keep) {
+            return Err(CoreError::coded("policy_denied", "a secret folder"));
+        }
+        let result = files::trash_duplicate(&target.path, &keep, hash);
         self.record(AuditEntry {
             ts: hamza_db::now_unix(),
             task_id: None,
