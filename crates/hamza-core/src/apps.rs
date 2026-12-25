@@ -162,10 +162,12 @@ mod tests {
         );
         // A test home has none of the protected folders: inconclusive, never granted.
         assert_eq!(p.full_disk_access, crate::ipc::AccessView::Unknown);
-        assert!(
-            AppCore::privacy_pane_url(crate::ipc::PrivacyPaneView::Accessibility)
-                .ends_with("Privacy_Accessibility")
-        );
+        let pane = AppCore::privacy_pane_url(crate::ipc::PrivacyPaneView::Accessibility);
+        assert!(if cfg!(windows) {
+            pane.starts_with("ms-settings:")
+        } else {
+            pane.ends_with("Privacy_Accessibility")
+        });
         assert!(core.tools.get("app_quit").is_some());
     }
 }
