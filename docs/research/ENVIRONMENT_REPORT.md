@@ -23,7 +23,7 @@ are likely out of reach — see `docs/research/02-media-creative.md`.
 | Tool | Version | Status |
 |---|---|---|
 | git | 2.50.0 | OK |
-| gh | 2.104.0 | OK — logged in (two accounts; primary active) |
+| gh | 2.104.0 | OK |
 | node / npm | 23.10.0 / 10.9.2 | OK |
 | bun | 1.4.5 | OK |
 | deno | 2.9.7 | OK |
@@ -37,7 +37,7 @@ are likely out of reach — see `docs/research/02-media-creative.md`.
 | ffmpeg / ffprobe | 9.0.2 | OK (Homebrew build — likely GPL-enabled; not redistributable as-is, see LICENSE_COMPLIANCE) |
 | ollama | 0.40.19 | OK — model present: `qwen3:8b` (5.2 GB) |
 | docker | 28.5.1 | OK |
-| vercel CLI | 55.0.0 | OK — logged in |
+| vercel CLI | 55.0.0 | OK |
 | yt-dlp | 2026.08.19 | OK |
 | sqlite3 | 3.54.0 | OK |
 | jq, ripgrep | 1.7.1, 14.1.1 | OK |
@@ -45,14 +45,6 @@ are likely out of reach — see `docs/research/02-media-creative.md`.
 | tesseract | — | MISSING (Apple Vision OCR is an alternative) |
 | Blender | — | MISSING (3D Studio will report UNAVAILABLE until installed) |
 | Google Chrome | installed | OK (browser automation target) |
-
-## Accounts / credentials (presence only — no values recorded)
-
-- GitHub CLI: authenticated. No `hamza-ai` remote created yet — creating the private GitHub repo
-  and pushing waits for explicit user approval.
-- Vercel CLI: authenticated.
-- AI provider API keys: not inspected. HAMZA will read them from macOS Keychain at runtime only.
-- Apple Developer Program membership: unknown → signing/notarization status UNKNOWN (see Phase 16).
 
 ## Readiness summary
 

@@ -57,7 +57,7 @@ Last updated: 2026-12-25 (Windows version, Markdown replies, README — see BUIL
 
 ## Repository
 - Phase 3 commits pushed to `origin/main` on 2026-12-07 after owner approval.
-- Private GitHub repo https://github.com/MDNoDX/hamza-ai, branch `main` tracks `origin/main`.
+- GitHub repo https://github.com/MDNoDX/hamza-ai (public since 2026-12-28), branch `main` tracks `origin/main`.
 - First CI run failed only in the secret-scan job (gitleaks-action range bug on a root commit,
   0 bytes scanned — not a leak); replaced with pinned, checksum-verified gitleaks CLI scanning
   full history (`ccf3013`). Second run green.

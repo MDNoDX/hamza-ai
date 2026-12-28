@@ -71,6 +71,16 @@ or the Recycle Bin.
 **Limits today.** Local models are still weak in Uzbek, and a natural voice needs a cloud speech model.
 The Windows version is new and little tested. Full list: [KNOWN_ISSUES](docs/KNOWN_ISSUES.md).
 
+## Holat va reja · Status and plan
+
+Birinchi versiya tayyor, faol ishlab chiqish 2026-yil dekabridan pauzada. Keyingi qadamlar: odamlar
+bilan sinash, yaxshiroq oʻzbekcha ovoz va model, tayyor oʻrnatuvchi fayllar, keyin kalendar va Telegram.
+
+The first version is ready; active development is paused since December 2026. Next: testing with
+people, better Uzbek voice and models, ready-made installers, then calendar and Telegram.
+
+[Keyingi qadamlar · Next steps](docs/NEXT_STEPS.md) · [Yoʻl xaritasi · Roadmap](docs/product/UPDATED_MASTER_ROADMAP.md) · [Arxitektura · Architecture](docs/architecture/ARCHITECTURE.md)
+
 ## Tez boshlash · Quick start
 
 macOS (Apple silicon):

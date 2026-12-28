@@ -37,7 +37,7 @@ happened. Never mark unfinished work done. Record decisions in `docs/DECISIONS.m
 - Gates: `scripts/check.sh [rust|web]` (compact output; full logs in `target/check-logs/`).
 - Check current library docs (context7) before writing code against a library API.
 - Commit only tested changes; major independent work on its own branch/worktree.
-- GitHub remote is private; push only after the owner approves.
+- The GitHub repository is public: nothing private in commits, docs or screenshots. Push only after the owner approves.
 
 ## Disk hygiene (16 GB Mac, small disk)
 - `~/.cargo/config.toml` sets dev builds to `debug = "line-tables-only"` (deps: no debuginfo). Do not override it in `Cargo.toml`; for a real debugger use `cargo build --profile debugging`.

@@ -14,7 +14,7 @@ Order of work, most useful first:
 2. Voice quality: compare the newest speech and live models for Uzbek (delay, accent, mistakes) and
    look for a better local Uzbek model than qwen3:8b.
 3. Release: the draft `v0.1.0` and its DMG are OLDER than the Windows version. Tag a new version,
-   check the draft, then the owner makes the repository public and publishes.
+   check the draft, then the owner publishes it. (The repository is public since 2026-12-28.)
 4. Only then new features: calendar and Telegram (need the owner's tokens), browser control,
    multi-device, creative projects (`product/UPDATED_MASTER_ROADMAP.md`).
 
@@ -23,7 +23,7 @@ Stays outside the repository: API keys (macOS Keychain) and the app's data
 
 ## After the Windows version (2026-12-25)
 1. Try the installer on a real Windows computer: voice, Alt+Space, tray, approval card, notifications.
-2. Owner decisions: make the repository public, publish the draft release, code signing (Apple
+2. Owner decisions: publish a release, code signing (Apple
    Developer ID, Windows certificate), a better local Uzbek model.
 
 ## After the live conversation and skills slice (2026-12-24)
