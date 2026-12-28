@@ -2,6 +2,25 @@
 
 > Phase order: `UPDATED_MASTER_ROADMAP.md`. Phase 4 leftovers: `PHASE_04_NEXT_STEPS.md`.
 
+## PAUSED on 2026-12-28 by the owner: how to continue
+State: `main` is green on macOS and Windows (CI on `79554fd`). Nothing is half done.
+Start again: clone the repository, run `scripts/install.sh` (Mac) or `scripts/install.ps1` (Windows),
+then read this section.
+
+Order of work, most useful first:
+1. A person uses HAMZA for a week and writes down what annoys them. Fix that before adding features.
+   Never tried by a person so far: a longer live conversation, talking over HAMZA with headphones,
+   anything on Windows.
+2. Voice quality: compare the newest speech and live models for Uzbek (delay, accent, mistakes) and
+   look for a better local Uzbek model than qwen3:8b.
+3. Release: the draft `v0.1.0` and its DMG are OLDER than the Windows version. Tag a new version,
+   check the draft, then the owner makes the repository public and publishes.
+4. Only then new features: calendar and Telegram (need the owner's tokens), browser control,
+   multi-device, creative projects (`product/UPDATED_MASTER_ROADMAP.md`).
+
+Stays outside the repository: API keys (macOS Keychain) and the app's data
+(`~/Library/Application Support/ai.hamza.desktop`).
+
 ## After the Windows version (2026-12-25)
 1. Try the installer on a real Windows computer: voice, Alt+Space, tray, approval card, notifications.
 2. Owner decisions: make the repository public, publish the draft release, code signing (Apple

@@ -38,3 +38,9 @@ happened. Never mark unfinished work done. Record decisions in `docs/DECISIONS.m
 - Check current library docs (context7) before writing code against a library API.
 - Commit only tested changes; major independent work on its own branch/worktree.
 - GitHub remote is private; push only after the owner approves.
+
+## Disk hygiene (16 GB Mac, small disk)
+- `~/.cargo/config.toml` sets dev builds to `debug = "line-tables-only"` (deps: no debuginfo). Do not override it in `Cargo.toml`; for a real debugger use `cargo build --profile debugging`.
+- Do not keep extra target dirs (`CARGO_TARGET_DIR` copies, worktree `target/`s); reuse `target/`.
+- If `target/` grows past ~15 GB, run `cargo clean` when no build is running. Never delete `target/release/bundle` outputs that are needed without copying them first.
+- Run one heavy build at a time (no parallel `cargo build` + `clippy` + `tauri dev`) so the Mac does not freeze.
