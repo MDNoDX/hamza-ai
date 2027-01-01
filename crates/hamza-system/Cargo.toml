@@ -25,7 +25,7 @@ plist = { version = "1", default-features = false }
 # MIT/Apache-2.0 (already in the tree via Tauri). Only NSFileManager trash is used.
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSFileManager", "NSURL", "NSString", "NSError", "NSArray", "NSBundle"] }
 # MIT/Apache-2.0 (already in the tree via Tauri). Running-apps list, polite quit and the file open panel.
-objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "libc", "NSRunningApplication", "NSWorkspace", "NSOpenPanel", "NSSavePanel", "NSPanel", "NSWindow", "NSResponder", "NSApplication", "NSAlert"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "libc", "NSRunningApplication", "NSWorkspace", "NSOpenPanel", "NSSavePanel", "NSPanel", "NSWindow", "NSResponder", "NSApplication"] }
 # MIT/Apache-2.0 (already in the tree via Tauri). Only `MainThreadMarker` for the open panel.
 objc2 = { version = "0.6", default-features = false, features = ["std"] }
 # MIT/Apache-2.0 (already in the tree via Tauri). Only the screen-recording permission check.

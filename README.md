@@ -73,10 +73,10 @@ The Windows version is new and little tested. Full list: [KNOWN_ISSUES](docs/KNO
 
 ## Holat va reja · Status and plan
 
-Birinchi versiya tayyor, faol ishlab chiqish 2026-yil dekabridan pauzada. Keyingi qadamlar: odamlar
+Birinchi versiya tayyor, ishlab chiqish 2027-yil yanvarida davom ettirildi. Keyingi qadamlar: odamlar
 bilan sinash, yaxshiroq oʻzbekcha ovoz va model, tayyor oʻrnatuvchi fayllar, keyin kalendar va Telegram.
 
-The first version is ready; active development is paused since December 2026. Next: testing with
+The first version is ready; development continues since January 2027. Next: testing with
 people, better Uzbek voice and models, ready-made installers, then calendar and Telegram.
 
 [Keyingi qadamlar · Next steps](docs/NEXT_STEPS.md) · [Yoʻl xaritasi · Roadmap](docs/product/UPDATED_MASTER_ROADMAP.md) · [Arxitektura · Architecture](docs/architecture/ARCHITECTURE.md)

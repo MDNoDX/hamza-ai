@@ -929,8 +929,11 @@ mod tests {
         let audit = core.audit_summary(10).unwrap();
         assert_ne!(audit.chain, ChainView::Valid, "never accepted silently");
         assert!(audit.can_restart);
+        assert_ne!(core.integrity_live().unwrap(), ChainView::Valid);
 
         core.audit_restart().unwrap();
+        // The gate of grants and approvals opens without a restart of the app.
+        assert_eq!(core.integrity_live().unwrap(), ChainView::Valid);
         let audit = core.audit_summary(10).unwrap();
         assert_eq!(audit.chain, ChainView::Valid);
         assert!(!audit.can_restart);

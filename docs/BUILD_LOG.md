@@ -562,3 +562,13 @@
 - First Windows results (GitHub's machine): the installer is 9.1 MB; it installed, opened a window,
   handed a second start over to the first and uninstalled. No person has used it yet.
 - Green on Windows (run 51787789798): clippy, 551 tests, the real Credential Manager test, installer.
+
+## 2027-01-02 — Audit of installing, privacy and failure states
+- New checkout from the public `8e4515d`, branch `audit/2027-01`, local only. Full report with what was
+  and was not tested: `AUDIT_2027-01.md`; decisions P-64 to P-67; known issues K28 to K32.
+- Fixed: lock-out after installing again over an old Keychain anchor, Ollama cloud models shown as
+  local, a failed start that showed nothing, a call key that silently did not work, Russian missing
+  from speech, the unsigned installer in public CI artifacts, keyboard scrolling, faint text.
+- An automated security review of the first commit found that "this is a new installation" rested on
+  one editable setting. It now also needs the log's first record and an empty permission table.
+- NOT tested: any real Windows computer, a real microphone or speech, cloud providers.

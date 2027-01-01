@@ -1,6 +1,6 @@
 # Project Status
 
-Last updated: 2026-12-25 (Windows version, Markdown replies, README — see BUILD_LOG)
+Last updated: 2027-01-02 (audit of installing, privacy and failure states — see `AUDIT_2027-01.md`)
 
 | Phase | Status | Notes |
 |---|---|---|

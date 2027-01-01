@@ -24,6 +24,9 @@ va Applicationsʼga qoʻyadi. Faqat tekshirish uchun: `scripts/install.sh --chec
 ### Model ulash (bittasi yetadi)
 - **Shu Macʼda (maxfiy, internetsiz):** [Ollama](https://ollama.com/download)ʼni oʻrnating va
   Terminalʼda `ollama pull qwen3:8b` (16 GB xotira) yoki `ollama pull qwen3:4b` (8 GB) ni bajaring.
+  Ollama roʻyxatidagi **bulut modellari** (`…:cloud`, `…-cloud`) bu yerda ishlamaydi: ular suhbatni
+  ollama.com ga yuboradi, shuning uchun HAMZA ularni mahalliy deb koʻrsatmaydi. Ollamaʼning oʻzida ham
+  oʻchirib qoʻyish uchun uni `OLLAMA_NO_CLOUD=1` bilan ishga tushiring.
 - **Bulut (Macʼni band qilmaydi):** HAMZA → Sozlamalar → Provayderlar boʻlimida API kalitni kiriting.
   Kalit faqat macOS Keychainʼda saqlanadi.
 
@@ -47,6 +50,14 @@ model faqat javob berayotganda va undan keyin bir necha daqiqa xotirada turadi.
 ### Oʻchirish
 Sozlamalar → Fon rejimida «Mac yonganda ishga tushsin» ni oʻchiring, HAMZAʼdan chiqing va
 `HAMZA.app` ni Trashʼga tashlang. Maʼlumotlar: `~/Library/Application Support/ai.hamza.desktop`.
+API kalitlar Keychainʼda qoladi: oldin ularni HAMZA → Sozlamalarʼda oʻchiring yoki Keychain Accessʼda
+`ai.hamza.desktop` deb qidirib oʻchiring.
+
+### Qayta oʻrnatish
+Maʼlumotlar papkasi oʻchirilib, Keychain yozuvi qolgan boʻlsa, HAMZA xavfsizlik uchun ruxsat kerak
+boʻlgan amallarni toʻsadi. **Faollik** sahifasidagi «HAMZA qayta oʻrnatilgan, yangi jurnal boshlansin»
+tugmasini bosing. Maʼlumotlarni oʻzingiz oʻchirmagan boʻlsangiz, bosmang. Papkaning eski nusxasi
+qaytarilsa, bu tugma chiqmaydi va amallar toʻsilgan holda qoladi.
 
 ## Windows (oʻzbekcha)
 
@@ -59,6 +70,9 @@ xato koʻrsangiz, GitHubʼda issue oching.
 3. Oʻrnatuvchi raqamli imzolanmagan, shuning uchun SmartScreen «Windows protected your PC» deyishi
    mumkin: **More info → Run anyway**. Buni faqat faylni oʻzingiz ishongan sahifadan olgan boʻlsangiz
    qiling. Faylni `SHA256SUMS-windows.txt` bilan solishtirish: `Get-FileHash <fayl>`.
+
+4. HAMZA oynasi uchun Microsoft Edge WebView2 kerak. Windows 11 va yangilangan Windows 10 da u bor;
+   boʻlmasa, oʻrnatuvchi uni Microsoftʼdan yuklab oladi, buning uchun **internet kerak**.
 
 ### 2-usul: koddan yigʻish (PowerShell)
 ```powershell
@@ -76,7 +90,11 @@ har birini **soʻrab** oʻrnatadi. Faqat tekshirish: oxiriga `-Check` qoʻshing.
 - Tarmoqdagi umumiy papkalar (`\\server\…`) xavfsizlik uchun ochilmaydi.
 
 ### Oʻchirish
-Settings → Apps → Installed apps → HAMZA → Uninstall. Maʼlumotlar: `%APPDATA%\ai.hamza.desktop`.
+Settings → Apps → Installed apps → HAMZA → Uninstall. Maʼlumotlar: `%APPDATA%\ai.hamza.desktop`
+(oʻchirish oynasidagi belgi bilan ular ham oʻchadi). API kalitlar Credential Managerʼda qoladi: oldin
+ularni HAMZA → Sozlamalarʼda oʻchiring yoki Credential Manager → Windows Credentials boʻlimida
+`ai.hamza.desktop` yozuvlarini oʻchiring. Qayta oʻrnatishda jurnal haqida soʻralsa, yuqoridagi
+«Qayta oʻrnatish» boʻlimiga qarang.
 
 ## English
 
@@ -100,6 +118,9 @@ and 5–10 GB of disk space, which `cargo clean` frees again.
 ### Connect a model (one is enough)
 - **On this Mac (private, offline):** install [Ollama](https://ollama.com/download), then run
   `ollama pull qwen3:8b` (16 GB of memory) or `ollama pull qwen3:4b` (8 GB) in Terminal.
+  Ollama's own **cloud models** (`…:cloud`, `…-cloud`) do not work here: they send the conversation to
+  ollama.com, so HAMZA does not show them as local. To turn them off in Ollama too, start it with
+  `OLLAMA_NO_CLOUD=1`.
 - **Cloud (uses no Mac memory):** HAMZA → Settings → Providers, add an API key. It is stored only in
   the macOS Keychain.
 
@@ -122,6 +143,14 @@ local model is in memory only while it answers and for a few minutes after.
 ### Uninstall
 Turn off "Start HAMZA when the Mac starts" in Settings → Background mode, quit HAMZA and move
 `HAMZA.app` to the Trash. Data: `~/Library/Application Support/ai.hamza.desktop`.
+API keys stay in the Keychain: remove them in HAMZA → Settings first, or search for `ai.hamza.desktop`
+in Keychain Access and delete the items.
+
+### Installing again
+When the data folder was deleted but the Keychain item stayed, HAMZA blocks every action that needs
+approval, for safety. Press "I reinstalled HAMZA, start a new log" on the **Activity** page. Do not
+press it if you did not delete the data yourself. After restoring an old copy of the folder the button
+is not offered and actions stay blocked.
 
 ## Windows (English)
 
@@ -134,6 +163,9 @@ please open an issue when something is wrong.
 3. The installer is not code-signed, so SmartScreen may say "Windows protected your PC": **More info →
    Run anyway**. Do this only if the file came from a page you trust. To compare it with
    `SHA256SUMS-windows.txt`: `Get-FileHash <file>`.
+
+4. HAMZA's window needs Microsoft Edge WebView2. Windows 11 and an updated Windows 10 have it;
+   otherwise the installer downloads it from Microsoft, which **needs the internet**.
 
 ### Option 2: build from source (PowerShell)
 ```powershell
@@ -151,4 +183,7 @@ The script installs missing tools (Rust, Node.js, pnpm, Visual Studio C++ build 
 - Shared network folders (`\\server\…`) are refused for safety.
 
 ### Uninstall
-Settings → Apps → Installed apps → HAMZA → Uninstall. Data: `%APPDATA%\ai.hamza.desktop`.
+Settings → Apps → Installed apps → HAMZA → Uninstall. Data: `%APPDATA%\ai.hamza.desktop` (the check box
+in the uninstaller removes it too). API keys stay in the Credential Manager: remove them in HAMZA →
+Settings first, or delete the `ai.hamza.desktop` entries under Credential Manager → Windows
+Credentials. If HAMZA asks about the log after installing again, see "Installing again" above.
