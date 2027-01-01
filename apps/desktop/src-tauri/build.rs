@@ -4,6 +4,7 @@ const COMMANDS: &[&str] = &[
     "app_info",
     "capabilities",
     "audit_summary",
+    "audit_restart",
     "activity_list",
     "chat_send",
     "chat_cancel",

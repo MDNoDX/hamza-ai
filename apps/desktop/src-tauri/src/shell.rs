@@ -107,12 +107,21 @@ pub fn set_summon_key<R: Runtime>(app: &AppHandle<R>, key: SummonKeyView) -> Res
             Ok(())
         }
         Err(e) => {
-            if let Some(old) = *current {
-                let _ = shortcuts.on_shortcut(old, handler);
+            if let Some(old) = *current
+                && shortcuts.on_shortcut(old, handler).is_err()
+            {
+                *current = None;
             }
             Err(e.to_string())
         }
     }
+}
+
+/// Whether the chosen key is really registered (at the start another app may already own it).
+pub fn summon_key_works<R: Runtime>(app: &AppHandle<R>, chosen: SummonKeyView) -> bool {
+    let state = app.state::<Summon>();
+    let current = state.key.lock().unwrap_or_else(|p| p.into_inner());
+    *current == chosen.accelerator()
 }
 
 /// Close the main window for good: its web view and the memory it holds (about 350 MB with

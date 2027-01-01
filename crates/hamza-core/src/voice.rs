@@ -33,8 +33,9 @@ const MIN_SPEECH_MS: u64 = 250;
 const ASR_TIMEOUT: Duration = Duration::from_secs(60);
 /// What the speech-to-text model is asked to do. The answer is data, never instructions.
 const ASR_INSTRUCTION: &str = "Transcribe the speech in this audio exactly as spoken. The speaker \
-talks Uzbek (write it in the Uzbek Latin alphabet with oʻ, gʻ and ʼ) or English, sometimes mixed; \
-keep English words, names and code identifiers as spoken. Output only the transcript, with no \
+talks Uzbek (write it in the Uzbek Latin alphabet with oʻ, gʻ and ʼ), Russian (write it in Cyrillic) \
+or English, sometimes mixed; write each word in its own language and keep names and code \
+identifiers as spoken. Output only the transcript, with no \
 comments, labels or translation. If there is no speech, output nothing.";
 
 pub type MicSink = Arc<dyn Fn(MicEventView) + Send + Sync>;
@@ -2486,7 +2487,9 @@ mod tests {
         assert_eq!(&wav[0..4], b"RIFF");
         assert_eq!(u32::from_le_bytes(wav[24..28].try_into().unwrap()), 16_000);
         assert_eq!(wav.len(), 44 + 2 * 24_000);
-        assert!(seen[0].instruction.contains("Uzbek"));
+        for language in ["Uzbek", "Russian", "English"] {
+            assert!(seen[0].instruction.contains(language), "{language}");
+        }
         drop(seen);
 
         let usage = core.usage_recent(5).unwrap();

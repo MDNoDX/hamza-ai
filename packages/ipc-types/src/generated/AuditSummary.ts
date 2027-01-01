@@ -2,4 +2,9 @@
 import type { AuditRecordView } from "./AuditRecordView";
 import type { ChainView } from "./ChainView";
 
-export type AuditSummary = { records: number, chain: ChainView, recent: Array<AuditRecordView>, };
+export type AuditSummary = { records: number, chain: ChainView, 
+/**
+ * The saved check value belongs to an earlier installation (the app's data was removed):
+ * the owner may start a new log. Never offered for a log that was already in use.
+ */
+canRestart: boolean, recent: Array<AuditRecordView>, };

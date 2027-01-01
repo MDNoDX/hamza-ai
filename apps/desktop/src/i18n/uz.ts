@@ -327,6 +327,7 @@ export const uz = {
     app_open_failed: "Ilova ochilmadi: u oʻrnatilganlar roʻyxatida yoʻq yoki macOS ocha olmadi.",
     app_protected: "Bu ilovani HAMZA yopmaydi (Finder, Dock yoki HAMZA oʻzi).",
     app_quit_failed: "Ilova yopilmadi: u allaqachon yopilgan yoki boshqa jarayon boʻlib qolgan.",
+    audit_not_new: "Bu jurnal avval ishlatilgan, shuning uchun uni yangidan boshlab boʻlmaydi. Xavfsizlik uchun amallar toʻsilgan holda qoladi.",
     shortcut_taken: "Bu tugmalar birikmasini boshqa ilova band qilgan. Boshqasini tanlang.",
     wake_needs_local_asr: "«Hamza» deb chaqirish uchun nutqni shu Mac ichida matnga aylantiradigan modelni tanlang.",
     not_bundled: "Bu faqat oʻrnatilgan HAMZA.app uchun ishlaydi (Ilovalar papkasidagi), ishlab chiqish nusxasi uchun emas.",
@@ -362,6 +363,12 @@ export const uz = {
       anchor_mismatch: "#{seq}-yozuv Keychain langariga mos kelmaydi",
       anchor_missing: "Keychain langari yoʻq ({records} ta yozuv)",
       anchor_unavailable: "Zanjir tekshirildi, ammo Keychain langarini oʻqib boʻlmadi",
+    },
+    restart: {
+      title: "Yangi jurnal kerak",
+      body: "Keychain bu yerda yoʻq eski faoliyat jurnalini eslab turibdi. HAMZA maʼlumotlarini oʻchirib, uni qayta oʻrnatgan boʻlsangiz, bu oddiy hol. Yangi jurnal boshlanmaguncha, HAMZA ruxsatingiz kerak boʻlgan amallarni bajarmaydi.",
+      warning: "Maʼlumotlarni oʻzingiz oʻchirmagan boʻlsangiz, davom etmang: jurnalni boshqa birov oʻchirgan boʻlishi mumkin.",
+      action: "HAMZA qayta oʻrnatilgan, yangi jurnal boshlansin",
     },
   },
 
@@ -828,6 +835,7 @@ export const uz = {
     loginHint: "Faqat sizning foydalanuvchingiz uchun kirish elementi qoʻshiladi (~/Library/LaunchAgents). HAMZA oynasiz, menyu satrida ochiladi.",
     summon: "HAMZAʼni istalgan ilovadan chaqirish tugmasi",
     summonOff: "Oʻchiq",
+    summonFailed: "Bu tugma hozir ishlamayapti: uni boshqa ilova band qilgan. Shu yerdan boshqasini tanlang.",
     summonHint: "Bosilganda HAMZA ochiladi va, nutqni matnga aylantirish yoqilgan boʻlsa, darrov tinglay boshlaydi.",
     tray: {
       open: "HAMZAʼni ochish",

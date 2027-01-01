@@ -5,10 +5,12 @@
 export type SpokenCommand = "stop" | "end";
 
 const STOP = new Set([
-  "to'xta", "to'xtang", "to'xtat", "toxta", "bo'ldi", "boldi", "yetar", "yetarli", "jim", "jim bo'l", "bas", "stop", "enough", "be quiet", "стоп", "хватит",
+  "to'xta", "to'xtang", "to'xtat", "toxta", "bo'ldi", "boldi", "yetar", "yetarli", "jim", "jim bo'l", "bas", "stop", "enough", "be quiet",
+  "стоп", "хватит", "остановись", "замолчи", "тихо", "тўхта", "тўхтат", "бўлди", "етар",
 ]);
 const END = new Set([
   "suhbatni tugat", "suhbatni tugatamiz", "suhbatni yakunla", "suhbat tugadi", "end the conversation", "end conversation",
+  "закончи разговор", "закончить разговор", "заверши разговор", "завершить разговор", "суҳбатни тугат",
 ]);
 
 export function spokenCommand(text: string): SpokenCommand | null {

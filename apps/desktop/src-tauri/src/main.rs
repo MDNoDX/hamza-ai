@@ -5,7 +5,7 @@ fn main() -> std::process::ExitCode {
     match hamza_desktop_lib::run() {
         Ok(()) => std::process::ExitCode::SUCCESS,
         Err(e) => {
-            eprintln!("HAMZA failed to start: {e}");
+            hamza_desktop_lib::startup::report(&e.to_string());
             std::process::ExitCode::FAILURE
         }
     }

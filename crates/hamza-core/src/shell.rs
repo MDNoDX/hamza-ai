@@ -180,6 +180,8 @@ impl AppCore {
             background,
             launch_at_login: login_item::is_on(&self.home),
             summon,
+            // Known only to the desktop shell, which fills it in.
+            summon_failed: false,
         })
     }
 

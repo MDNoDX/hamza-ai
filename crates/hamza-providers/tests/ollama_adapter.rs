@@ -193,6 +193,45 @@ async fn list_models_loaded_models_and_unload() {
     assert_eq!(ollama.build_body(&req())["keep_alive"], "30s");
 }
 
+/// Ollama also lists models that run on ollama.com; they must never count as local.
+#[tokio::test]
+async fn cloud_models_are_not_listed_as_local_and_get_no_request() {
+    use hamza_providers::Provider;
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(path("/api/tags"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({"models":[
+            {"name":"qwen3:8b","model":"qwen3:8b"},
+            {"name":"gemma4:cloud","model":"gemma4:cloud"},
+            {"name":"gpt-oss:120b-Cloud","model":"gpt-oss:120b-Cloud"},
+            {"name":"my-alias:latest","model":"my-alias:latest",
+             "remote_model":"gpt-oss:120b","remote_host":"https://ollama.com:443"},
+            {"name":"cloud-notes:7b","model":"cloud-notes:7b","remote_host":""}
+        ]})))
+        .mount(&server)
+        .await;
+    Mock::given(method("POST"))
+        .and(path("/api/chat"))
+        .respond_with(ResponseTemplate::new(200))
+        .expect(0)
+        .mount(&server)
+        .await;
+    let ollama = OllamaProvider::new(
+        entry_at("ollama", &server.uri()),
+        new_http_client().unwrap(),
+    );
+    assert_eq!(
+        ollama.list_models().await.unwrap(),
+        vec!["qwen3:8b", "cloud-notes:7b"]
+    );
+    let mut request = req();
+    request.model = "gemma4:cloud".into();
+    let Err(e) = ollama.chat(request).await else {
+        panic!("a cloud model must be refused");
+    };
+    assert_eq!(e.kind, ProviderErrorKind::ModelNotFound);
+}
+
 #[tokio::test]
 async fn a_loaded_model_keeps_its_large_context() {
     use hamza_providers::Provider;

@@ -16,4 +16,8 @@ launchAtLogin: boolean,
 /**
  * Key combination that calls HAMZA from any app (opens it and starts listening).
  */
-summon: SummonKeyView, };
+summon: SummonKeyView, 
+/**
+ * The chosen key does not work now: another app owns the combination.
+ */
+summonFailed: boolean, };

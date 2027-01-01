@@ -296,6 +296,7 @@ export const en: Messages = {
     app_open_failed: "The app did not open: it is not in the installed list, or macOS could not open it.",
     app_protected: "HAMZA does not quit this app (Finder, Dock or HAMZA itself).",
     app_quit_failed: "The app was not asked to quit: it already closed or the process changed.",
+    audit_not_new: "This log was already in use, so it cannot be started again. Actions stay blocked for safety.",
     shortcut_taken: "Another app already uses this key combination. Pick another one.",
     wake_needs_local_asr: "To call HAMZA by name, pick a speech-to-text model that runs on this Mac.",
     not_bundled: "This works only for the installed HAMZA.app (in Applications), not for a development build.",
@@ -331,6 +332,12 @@ export const en: Messages = {
       anchor_mismatch: "Record #{seq} does not match the Keychain anchor",
       anchor_missing: "Keychain anchor missing ({records} records)",
       anchor_unavailable: "Chain verified, but the Keychain anchor could not be read",
+    },
+    restart: {
+      title: "A new log is needed",
+      body: "The Keychain remembers an earlier activity log that is not here. This is normal if you removed HAMZA's data and installed it again. Until a new log is started, HAMZA refuses every action that needs your approval.",
+      warning: "If you did not remove the data yourself, do not continue: someone may have deleted the log.",
+      action: "I reinstalled HAMZA, start a new log",
     },
   },
 
@@ -796,6 +803,7 @@ export const en: Messages = {
     loginHint: "Adds a login item for your user only (~/Library/LaunchAgents). HAMZA opens in the menu bar, without a window.",
     summon: "Key that calls HAMZA from any app",
     summonOff: "Off",
+    summonFailed: "This key does not work now: another app uses it. Pick another one here.",
     summonHint: "Opens HAMZA and, if speech to text is set up, starts listening at once.",
     tray: {
       open: "Open HAMZA",

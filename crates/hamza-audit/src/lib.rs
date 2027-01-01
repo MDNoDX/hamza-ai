@@ -538,6 +538,25 @@ impl<'c> AuditLog<'c> {
         })
     }
 
+    /// Point the anchor at this log's head although it named another log (the app's data was
+    /// removed and HAMZA was installed again). Only for an explicit decision of the owner: the
+    /// caller decides when it is allowed and records it. A chain that does not verify is
+    /// returned as `Broken` and nothing is written.
+    pub fn adopt_anchor(&self, anchors: &dyn AnchorStore) -> Result<AnchoredChainStatus> {
+        let tx = Transaction::new_unchecked(self.conn, TransactionBehavior::Immediate)?;
+        let records = match self.verify_chain()? {
+            ChainStatus::Broken { at_seq } => return Ok(AnchoredChainStatus::Broken { at_seq }),
+            ChainStatus::Valid { records } => records,
+        };
+        let anchor = head(&tx)?.map_or_else(Anchor::genesis, |(seq, hash)| Anchor { seq, hash });
+        anchors.store(&anchor)?;
+        tx.commit()?;
+        Ok(AnchoredChainStatus::Valid {
+            records,
+            anchored_seq: anchor.seq,
+        })
+    }
+
     fn check_against(&self, anchor: Option<&Anchor>) -> Result<AnchoredChainStatus> {
         let chain = self.verify_chain()?;
         self.compare_anchor(chain, anchor)

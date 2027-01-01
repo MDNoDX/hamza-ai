@@ -43,7 +43,7 @@ use hamza_audit::{
     AuditLog,
 };
 use hamza_db::Database;
-use hamza_policy::{PathGuard, PolicyEngine, RiskLevel, redact_secrets};
+use hamza_policy::{PathGuard, PolicyEngine, RiskLevel};
 use hamza_tools::{
     CLOUD_PROVIDER, CapabilityRegistry, CapabilityStatus, Dependency, DependencyProbe, LOCAL_MODEL,
     NetworkNeed, RegistryError, SystemProbe,
@@ -62,6 +62,9 @@ pub use crate::voice::{DetectorFactory, ListenSink, MicSink, SpeechSink};
 pub use crate::chat::EventSink;
 
 /// Opens web pages, folders and settings pages with the system's own opener.
+pub use hamza_policy::redact_secrets;
+pub use hamza_system::alert;
+
 pub mod launch {
     pub use hamza_system::SystemError;
     pub use hamza_system::launch::{open_path, open_url, reveal};
@@ -406,11 +409,13 @@ impl AppCore {
 
     pub fn audit_summary(&self, recent: u32) -> Result<AuditSummary, CoreError> {
         let chain = self.integrity()?;
+        let can_restart = self.is_new_installation(&chain)?;
         let db = self.db()?;
         let log = AuditLog::new(db.conn());
         Ok(AuditSummary {
             records: log.count()?,
             chain,
+            can_restart,
             recent: log
                 .recent(recent)?
                 .into_iter()
@@ -427,7 +432,60 @@ impl AppCore {
     }
 }
 
+impl AppCore {
+    /// The owner confirmed that HAMZA was installed again after its data was removed: this log
+    /// becomes the anchored one. Refused for a log that was in use before (cut, rolled back or
+    /// edited), which stays blocked.
+    pub fn audit_restart(&self) -> Result<(), CoreError> {
+        let chain = self.integrity()?;
+        if !self.is_new_installation(&chain)? {
+            return Err(CoreError::coded(
+                "audit_not_new",
+                "this audit log was in use before and cannot be started again",
+            ));
+        }
+        {
+            let db = self.db()?;
+            let status = AuditLog::new(db.conn()).adopt_anchor(&*self.anchors)?;
+            if !status.is_valid() {
+                return Err(CoreError::coded(
+                    "audit_not_new",
+                    "the audit chain is damaged",
+                ));
+            }
+            db.set_setting(ANCHORED_SINCE_SETTING, &hamza_db::now_unix().to_string())?;
+        }
+        self.record(AuditEntry {
+            ts: hamza_db::now_unix(),
+            task_id: None,
+            actor: "user".into(),
+            capability: "core.audit_restart".into(),
+            targets: vec![],
+            risk: RiskLevel::HighImpact.as_str().into(),
+            decision: AuditDecision::Approved,
+            approved_by: Some("user".into()),
+            outcome: format!("new audit log started; the earlier one is missing ({chain:?})"),
+            detail: None,
+        })
+    }
+}
+
 impl Inner {
+    /// True when the Keychain anchor names a log this database never was: it was never anchored
+    /// itself and holds no standing permission, as after removing the app's data and installing
+    /// HAMZA again.
+    fn is_new_installation(&self, chain: &ChainView) -> Result<bool, CoreError> {
+        if !matches!(
+            chain,
+            ChainView::Truncated { .. } | ChainView::AnchorMismatch { .. }
+        ) {
+            return Ok(false);
+        }
+        let db = self.db()?;
+        Ok(db.get_setting(ANCHORED_SINCE_SETTING)?.is_none()
+            && grants::load_active(db.conn(), hamza_db::now_unix())?.is_empty())
+    }
+
     /// Verify the audit chain against the Keychain anchor at startup. A never-anchored log is
     /// anchored once (first run after upgrade); every other problem is reported, never repaired.
     fn startup_integrity(&self) -> Result<ChainView, CoreError> {
@@ -845,6 +903,47 @@ mod tests {
                 .iter()
                 .any(|r| r.capability == "core.audit_integrity")
         );
+    }
+
+    #[test]
+    fn a_new_installation_over_an_old_anchor_is_started_again_only_by_the_owner() {
+        let tmp = tempfile::tempdir().unwrap();
+        let secrets: Arc<dyn SecretStore> = Arc::new(MemorySecretStore::new());
+        let open = |dir: &str| {
+            AppCore::open_with(&tmp.path().join(dir), tmp.path(), secrets.clone()).unwrap()
+        };
+        for _ in 0..3 {
+            drop(open("old"));
+        }
+        // The data folder is gone, the Keychain item stayed.
+        drop(open("new"));
+        let core = open("new");
+        let audit = core.audit_summary(10).unwrap();
+        assert_ne!(audit.chain, ChainView::Valid, "never accepted silently");
+        assert!(audit.can_restart);
+
+        core.audit_restart().unwrap();
+        let audit = core.audit_summary(10).unwrap();
+        assert_eq!(audit.chain, ChainView::Valid);
+        assert!(!audit.can_restart);
+        assert_eq!(audit.recent[0].capability, "core.audit_restart");
+        assert_eq!(
+            core.audit_restart().unwrap_err().code(),
+            "audit_not_new",
+            "once"
+        );
+        drop(core);
+        assert_eq!(
+            open("new").audit_summary(1).unwrap().chain,
+            ChainView::Valid
+        );
+
+        // The first log was in use: with a foreign anchor it stays blocked.
+        let old = open("old");
+        let audit = old.audit_summary(1).unwrap();
+        assert_ne!(audit.chain, ChainView::Valid);
+        assert!(!audit.can_restart);
+        assert_eq!(old.audit_restart().unwrap_err().code(), "audit_not_new");
     }
 
     #[test]

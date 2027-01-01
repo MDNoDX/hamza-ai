@@ -35,6 +35,20 @@ describe("BackgroundCard", () => {
     expect(screen.getByRole("alert").textContent).toBe(uz.errors.not_bundled);
   });
 
+  it("says when the chosen call key does not work, until another one is picked", async () => {
+    const view = { background: true, launchAtLogin: false, summon: "alt_space", summonFailed: true };
+    mocks.shellOptions.mockResolvedValue(view);
+    mocks.shellSetSummon.mockResolvedValueOnce({ ...view, summon: "ctrl_alt_space", summonFailed: false });
+    render(
+      <I18nProvider>
+        <BackgroundCard />
+      </I18nProvider>,
+    );
+    expect((await screen.findByRole("alert")).textContent).toBe(uz.shell.summonFailed);
+    fireEvent.change(screen.getByLabelText(uz.shell.summon), { target: { value: "ctrl_alt_space" } });
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+  });
+
   it("changes the call key and says when another app uses it", async () => {
     mocks.shellOptions.mockResolvedValue({ background: true, launchAtLogin: false, summon: "alt_space" });
     mocks.shellSetSummon.mockRejectedValueOnce({ code: "shortcut_taken", message: "in use" });

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-audit-restart"
+description = "Enables the audit_restart command without any pre-configured scope."
+commands.allow = ["audit_restart"]
+
+[[permission]]
+identifier = "deny-audit-restart"
+description = "Denies the audit_restart command without any pre-configured scope."
+commands.deny = ["audit_restart"]

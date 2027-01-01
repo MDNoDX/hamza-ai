@@ -66,6 +66,31 @@ fn context_for(body: &Value, max_output: Option<u32>, max: u32) -> u32 {
     }
 }
 
+/// Ollama can also pass requests on to models that run on ollama.com. They come through the same
+/// address on this computer, but the conversation leaves it, so HAMZA's "local" never includes
+/// them. Ollama marks them by the tag (`gemma4:cloud`, `gpt-oss:120b-cloud`).
+fn is_cloud_name(model: &str) -> bool {
+    model.rsplit_once(':').is_some_and(|(_, tag)| {
+        let tag = tag.trim().to_ascii_lowercase();
+        tag == "cloud" || tag.ends_with("-cloud")
+    })
+}
+
+/// A row of `/api/tags` that runs elsewhere: by its name, or (a renamed copy) by its remote.
+fn runs_remotely(row: &Value) -> bool {
+    let filled = |k: &str| {
+        row.get(k)
+            .and_then(Value::as_str)
+            .is_some_and(|s| !s.is_empty())
+    };
+    let cloud = |k: &str| {
+        row.get(k)
+            .and_then(Value::as_str)
+            .is_some_and(is_cloud_name)
+    };
+    filled("remote_host") || filled("remote_model") || cloud("name") || cloud("model")
+}
+
 /// A model currently loaded in memory (`/api/ps`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LoadedModel {
@@ -274,6 +299,13 @@ impl Provider for OllamaProvider {
     }
 
     async fn chat(&self, req: ChatRequest) -> Result<ChatStream, ProviderError> {
+        if is_cloud_name(&req.model) {
+            return Err(ProviderError::new(
+                ProviderErrorKind::ModelNotFound,
+                &self.entry.id,
+                "this Ollama model runs in the cloud, not on this computer",
+            ));
+        }
         let mut body = build_body(&req, &self.keep_alive, self.num_ctx);
         // Another context size makes Ollama load the model again and read the whole prompt from
         // the start (about 20 s): a model that is already loaded with the large one keeps it.
@@ -315,6 +347,7 @@ impl Provider for OllamaProvider {
             .and_then(Value::as_array)
             .map(|arr| {
                 arr.iter()
+                    .filter(|m| !runs_remotely(m))
                     .filter_map(|m| {
                         m.get("name")
                             .or_else(|| m.get("model"))

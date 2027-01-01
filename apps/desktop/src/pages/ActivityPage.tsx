@@ -1,6 +1,7 @@
 import { Card, EmptyState, Skeleton, StatusBadge } from "@hamza/ui";
 import { useCore } from "../core";
 import { ActivityHistory } from "../components/ActivityHistory";
+import { AuditRestart } from "../components/AuditRestart";
 import { AuditList } from "../components/AuditList";
 import { CapabilityPanel } from "../components/CapabilityPanel";
 import { CoreNotice } from "../components/CoreNotice";
@@ -17,6 +18,7 @@ export function ActivityPage() {
   return (
     <div className="stack">
       <p className="page__lead">{t("activity.lead")}</p>
+      <AuditRestart />
       <Card
         title={t("activity.title")}
         {...(audit

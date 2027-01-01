@@ -64,6 +64,11 @@ export function BackgroundCard() {
             ))}
             <option value="off">{t("shell.summonOff")}</option>
           </select>
+          {view.summonFailed && !error && (
+            <p className="provider__result" role="alert">
+              {t("shell.summonFailed")}
+            </p>
+          )}
           <p className="provider__meta">{t("shell.summonHint")}</p>
         </div>
       )}

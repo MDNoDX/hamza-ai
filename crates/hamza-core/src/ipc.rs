@@ -113,6 +113,9 @@ pub enum ChainView {
 pub struct AuditSummary {
     pub records: u64,
     pub chain: ChainView,
+    /// The saved check value belongs to an earlier installation (the app's data was removed):
+    /// the owner may start a new log. Never offered for a log that was already in use.
+    pub can_restart: bool,
     pub recent: Vec<AuditRecordView>,
 }
 
@@ -368,6 +371,8 @@ pub struct ShellView {
     pub launch_at_login: bool,
     /// Key combination that calls HAMZA from any app (opens it and starts listening).
     pub summon: SummonKeyView,
+    /// The chosen key does not work now: another app owns the combination.
+    pub summon_failed: bool,
 }
 
 /// Choices for the key that calls HAMZA from any app.

@@ -4,6 +4,7 @@
 use std::sync::Arc;
 
 mod shell;
+pub mod startup;
 
 use hamza_core::ipc::{
     AppInfo, AuditSummary, CapabilityView, ChatEventView, ChatRunSummary, ChatSendRequest,
@@ -46,6 +47,12 @@ fn activity_list(
     query: hamza_core::ipc::ActivityQueryView,
 ) -> IpcResult<hamza_core::ipc::ActivityView> {
     ipc(core.activity(&query))
+}
+
+/// The owner confirmed a new installation (see `AuditSummary::can_restart`): start a new log.
+#[tauri::command]
+fn audit_restart(core: State<'_, AppCore>) -> IpcResult<()> {
+    ipc(core.audit_restart())
 }
 
 #[tauri::command]
@@ -228,7 +235,18 @@ fn shell_set_summon(
         code: "shortcut_taken".into(),
         message: e,
     })?;
-    ipc(core.shell_set_summon(key))
+    shell_view(&app, core.shell_set_summon(key))
+}
+
+/// The settings plus what only the shell knows: whether the call key really works.
+fn shell_view(
+    app: &tauri::AppHandle,
+    view: Result<ShellView, hamza_core::CoreError>,
+) -> IpcResult<ShellView> {
+    ipc(view.map(|v| ShellView {
+        summon_failed: !shell::summon_key_works(app, v.summon),
+        ..v
+    }))
 }
 
 /// Keep the Ask conversation in memory (never on disk) for a window that is opened again.
@@ -260,23 +278,31 @@ fn voice_set_wake(core: State<'_, AppCore>, on: bool) -> IpcResult<VoiceSettings
 }
 
 #[tauri::command]
-fn shell_options(core: State<'_, AppCore>) -> IpcResult<ShellView> {
-    ipc(core.shell_options())
+fn shell_options(app: tauri::AppHandle, core: State<'_, AppCore>) -> IpcResult<ShellView> {
+    shell_view(&app, core.shell_options())
 }
 
 #[tauri::command]
-fn shell_set_background(core: State<'_, AppCore>, on: bool) -> IpcResult<ShellView> {
-    ipc(core.shell_set_background(on))
+fn shell_set_background(
+    app: tauri::AppHandle,
+    core: State<'_, AppCore>,
+    on: bool,
+) -> IpcResult<ShellView> {
+    shell_view(&app, core.shell_set_background(on))
 }
 
 /// Registers this installed app (never a development build) as a login item.
 #[tauri::command]
-fn shell_set_launch_at_login(core: State<'_, AppCore>, on: bool) -> IpcResult<ShellView> {
+fn shell_set_launch_at_login(
+    app: tauri::AppHandle,
+    core: State<'_, AppCore>,
+    on: bool,
+) -> IpcResult<ShellView> {
     let exe = std::env::current_exe().map_err(|e| IpcError {
         code: "internal".into(),
         message: e.to_string(),
     })?;
-    ipc(core.shell_set_launch_at_login(on, &exe))
+    shell_view(&app, core.shell_set_launch_at_login(on, &exe))
 }
 
 /// Creates or relabels the menu bar icon (labels in the UI language).
@@ -819,6 +845,7 @@ fn tasks_recent(core: State<'_, AppCore>, limit: u32) -> IpcResult<Vec<TaskView>
 }
 
 pub fn run() -> tauri::Result<()> {
+    startup::watch();
     let builder = tauri::Builder::default();
     // Must be the first plugin: a second start shows the running HAMZA and ends.
     #[cfg(windows)]
@@ -864,6 +891,7 @@ pub fn run() -> tauri::Result<()> {
                     shell::release_when_idle(app.handle());
                 }
             }
+            startup::ready();
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -892,6 +920,7 @@ pub fn run() -> tauri::Result<()> {
             capabilities,
             activity_list,
             audit_summary,
+            audit_restart,
             chat_send,
             chat_cancel,
             chat_pause,

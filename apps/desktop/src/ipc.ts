@@ -193,6 +193,7 @@ export const ipc = {
   appInfo: () => call<AppInfo>("app_info"),
   capabilities: () => call<CapabilityView[]>("capabilities"),
   auditSummary: () => call<AuditSummary>("audit_summary"),
+  auditRestart: () => call<null>("audit_restart"),
   /** Activity history: audited actions filtered by group, time and text, 50 per page. */
   activityList: (query: ActivityQueryView) => call<ActivityView>("activity_list", { query }),
   chatSend,
