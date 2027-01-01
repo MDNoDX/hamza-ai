@@ -67,7 +67,8 @@ Write-Host "HAMZA: building (10-20 minutes the first time)"
 Run "pnpm" @("install", "--frozen-lockfile")
 Run "pnpm" @("tauri", "build", "--bundles", "nsis")
 $setup = Get-ChildItem target\release\bundle\nsis\*-setup.exe | Sort-Object LastWriteTime | Select-Object -Last 1
-Start-Process $setup.FullName -Wait
+$installer = Start-Process $setup.FullName -Wait -PassThru
+if ($installer.ExitCode -ne 0) { throw "HAMZA was not installed: the installer was closed or failed ($($installer.ExitCode))" }
 
 if (Has "ollama") { Write-Host "For a local model run: ollama pull $model" }
 else { Write-Host "For a local model install Ollama (https://ollama.com/download), then run: ollama pull $model" }

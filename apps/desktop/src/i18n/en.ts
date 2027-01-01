@@ -455,6 +455,7 @@ export const en: Messages = {
   },
 
   ask: {
+    thread: "Messages",
     newKey: "Get a new key",
     newKeyFailed: "The page did not open: open it from Settings → AI providers.",
     checking: "Checking chat status…",

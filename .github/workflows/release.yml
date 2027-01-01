@@ -49,6 +49,7 @@ jobs:
             target/release/bundle/dmg/*.dmg
             target/release/bundle/dmg/SHA256SUMS.txt
           if-no-files-found: error
+          retention-days: 1 # only hands the file to the draft job
 
   windows:
     name: Windows installer (x64)
@@ -89,6 +90,7 @@ jobs:
             target/release/bundle/nsis/*-setup.exe
             target/release/bundle/nsis/SHA256SUMS-windows.txt
           if-no-files-found: error
+          retention-days: 1 # only hands the file to the draft job
 
   draft:
     name: Draft release

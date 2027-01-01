@@ -486,6 +486,7 @@ export const uz = {
   },
 
   ask: {
+    thread: "Xabarlar",
     newKey: "Yangi kalit olish",
     newKeyFailed: "Sahifa ochilmadi: Sozlamalar → AI provayderlar boʻlimidan oching.",
     checking: "Chat holati tekshirilmoqda…",

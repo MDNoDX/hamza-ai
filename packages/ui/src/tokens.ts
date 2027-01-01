@@ -11,7 +11,7 @@ export const color = {
   borderStrong: "#3b4280",
   text: "#e9eaf7",
   textMuted: "#a3a6cc",
-  textSubtle: "#8084ad",
+  textSubtle: "#8b8fb9",
   accent: "#8b7bff",
   accentStrong: "#a597ff",
   accentContrast: "#0a0c1b",

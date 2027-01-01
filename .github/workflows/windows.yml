@@ -1,5 +1,6 @@
-# Lint, test and package HAMZA on Windows. Every push to main keeps the installer as an artifact
-# for a week; releases are made by release.yml.
+# Lint, test and package HAMZA on Windows. The installer is built and tried here but not kept:
+# artifacts of a public repository can be downloaded by any signed-in GitHub user, and this one is
+# unsigned. Releases are made by release.yml.
 name: Windows
 
 on:
@@ -64,9 +65,5 @@ jobs:
         run: scripts/install.ps1 -Check
       - name: Install, start, uninstall
         run: scripts/smoke-windows.ps1
-      - uses: actions/upload-artifact@v4
-        with:
-          name: HAMZA-windows
-          path: target/release/bundle/nsis/*.exe
-          retention-days: 7
-          if-no-files-found: error
+      - name: Checksum of the installer
+        run: Get-FileHash target/release/bundle/nsis/*-setup.exe | Format-List Hash, Path

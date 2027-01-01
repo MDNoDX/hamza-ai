@@ -77,6 +77,8 @@ pub const WORKSPACE_DIR: &str = "workspace";
 /// Non-secret marker: set once the audit chain has been anchored in the Keychain, so a later
 /// missing anchor is reported as suspicious instead of silently re-initialized (K12).
 const ANCHORED_SINCE_SETTING: &str = "audit.anchored_since";
+/// Recorded when a start finds the audit log damaged or unlike its anchor.
+const INTEGRITY_CAPABILITY: &str = "core.audit_integrity";
 
 #[derive(Debug, Error)]
 pub enum CoreError {
@@ -276,7 +278,7 @@ impl AppCore {
                 ts: hamza_db::now_unix(),
                 task_id: None,
                 actor: "hamza-core".into(),
-                capability: "core.audit_integrity".into(),
+                capability: INTEGRITY_CAPABILITY.into(),
                 targets: vec![],
                 risk: RiskLevel::ReadOnly.as_str().into(),
                 decision: AuditDecision::Auto,
@@ -471,9 +473,10 @@ impl AppCore {
 }
 
 impl Inner {
-    /// True when the Keychain anchor names a log this database never was: it was never anchored
-    /// itself and holds no standing permission, as after removing the app's data and installing
-    /// HAMZA again.
+    /// True when the Keychain anchor names a log this database never was, as after removing the
+    /// app's data and installing HAMZA again: it was never anchored itself, its very first record
+    /// is the failed check of such a start (a log that was in use begins with `core.start`), and
+    /// it never held a permission, not even a revoked one.
     fn is_new_installation(&self, chain: &ChainView) -> Result<bool, CoreError> {
         if !matches!(
             chain,
@@ -482,8 +485,13 @@ impl Inner {
             return Ok(false);
         }
         let db = self.db()?;
-        Ok(db.get_setting(ANCHORED_SINCE_SETTING)?.is_none()
-            && grants::load_active(db.conn(), hamza_db::now_unix())?.is_empty())
+        let born_blocked: bool = db.conn().query_row(
+            "SELECT EXISTS (SELECT 1 FROM audit_log WHERE seq = 1 AND capability = ?1)
+                AND NOT EXISTS (SELECT 1 FROM grants)",
+            [INTEGRITY_CAPABILITY],
+            |r| r.get(0),
+        )?;
+        Ok(born_blocked && db.get_setting(ANCHORED_SINCE_SETTING)?.is_none())
     }
 
     /// Verify the audit chain against the Keychain anchor at startup. A never-anchored log is
@@ -944,6 +952,42 @@ mod tests {
         assert_ne!(audit.chain, ChainView::Valid);
         assert!(!audit.can_restart);
         assert_eq!(old.audit_restart().unwrap_err().code(), "audit_not_new");
+        // Hiding that in the settings table does not make it a new installation.
+        old.db()
+            .unwrap()
+            .conn()
+            .execute(
+                "DELETE FROM settings WHERE key = ?1",
+                [ANCHORED_SINCE_SETTING],
+            )
+            .unwrap();
+        assert!(!old.audit_summary(1).unwrap().can_restart);
+        assert_eq!(old.audit_restart().unwrap_err().code(), "audit_not_new");
+    }
+
+    #[test]
+    fn a_log_that_ever_held_a_permission_is_not_a_new_installation() {
+        let tmp = tempfile::tempdir().unwrap();
+        let secrets: Arc<dyn SecretStore> = Arc::new(MemorySecretStore::new());
+        let open = |dir: &str| {
+            AppCore::open_with(&tmp.path().join(dir), tmp.path(), secrets.clone()).unwrap()
+        };
+        for _ in 0..3 {
+            drop(open("old"));
+        }
+        let core = open("new");
+        assert!(core.audit_summary(1).unwrap().can_restart);
+        core.db()
+            .unwrap()
+            .conn()
+            .execute(
+                "INSERT INTO grants (capability, scope_kind, max_risk, origin, created_at, revoked_at)
+                 VALUES ('mac.open', 'any', 'LOW', 'user_settings', 1, 2)",
+                [],
+            )
+            .unwrap();
+        assert!(!core.audit_summary(1).unwrap().can_restart);
+        assert_eq!(core.audit_restart().unwrap_err().code(), "audit_not_new");
     }
 
     #[test]

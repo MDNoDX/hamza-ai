@@ -90,7 +90,8 @@ export function AskPage() {
   return (
     <div className="ask">
       <Orb state={deriveOrbState(ask, mic.status.kind === "on", speaking)} quality="low" className="ask__orb" />
-      <div className="ask__thread">
+      {/* Focusable, so the keyboard can scroll it. */}
+      <div className="ask__thread" role="region" aria-label={i18n.t("ask.thread")} tabIndex={0}>
         {empty ? <AskWelcome state={state} /> : <MessageList messages={ask.conversation.messages} />}
       </div>
       <RunPanel ask={ask} />
