@@ -113,6 +113,23 @@ describe("first launch, nothing can answer yet", () => {
     expect(within(within(tools).getByRole("link", { name: new RegExp(uz.destinations.files.title) })).getByText(uz.status.missing)).toBeTruthy();
   });
 
+  it("writes a formal request without a model, sends nothing, and copies exactly what is shown", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: uz.ask.petition.open }));
+    const form = screen.getByRole("region", { name: uz.ask.petition.open });
+    const letter = within(form).getByRole("group", { name: uz.ask.petition.preview });
+    expect(letter.textContent).toContain("Sabab: [sabab].");
+    fireEvent.change(within(form).getByLabelText(uz.ask.petition.name.label), { target: { value: "Lola Rahimova" } });
+    fireEvent.change(within(form).getByLabelText(uz.ask.petition.reason.label), { target: { value: "oilaviy sharoit" } });
+    expect(letter.textContent).toContain("Lola Rahimovadan");
+    expect(letter.textContent).not.toContain("[sabab]");
+    fireEvent.click(within(form).getByRole("button", { name: uz.messages.copy }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(letter.textContent));
+    expect(core.chatSend).not.toHaveBeenCalled();
+  });
+
   it("a saved key opens the chat at once, without a manual refresh", async () => {
     render(<App />);
     await go("#/settings/models");

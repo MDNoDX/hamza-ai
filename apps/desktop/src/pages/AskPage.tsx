@@ -337,7 +337,7 @@ function PlanView({ plan }: { plan: PlanState }) {
   );
 }
 
-function AskWelcome({ state, problem, onPick }: { state: CoreState; problem: Problem | null; onPick: Parameters<typeof Starters>[0]["onPick"] }) {
+function AskWelcome({ state, problem, onPick }: { state: CoreState; problem: Problem | null; onPick: NonNullable<Parameters<typeof Starters>[0]["onPick"]> }) {
   const { t } = useI18n();
   if (state.kind === "loading") {
     return (

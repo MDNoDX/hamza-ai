@@ -556,6 +556,44 @@ textarea:focus-visible,
 .ask-welcome .starters {
   justify-content: center;
 }
+.starters__alone {
+  margin: 0 0 var(--hz-space-2);
+}
+
+/* The form for a formal request, and the letter it makes. */
+.petition {
+  display: grid;
+  gap: var(--hz-space-3);
+  width: 100%;
+  max-width: 820px;
+  box-sizing: border-box;
+  margin-top: var(--hz-space-3);
+  padding: var(--hz-space-4);
+  border: 1px solid var(--hz-color-border);
+  border-radius: var(--hz-radius-md);
+  text-align: left;
+}
+.petition p {
+  margin: 0;
+}
+.petition .petition__fields {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  align-items: start;
+  gap: var(--hz-space-3);
+}
+.petition__fields input {
+  box-sizing: border-box;
+}
+.petition__text {
+  margin: 0;
+  padding: var(--hz-space-4);
+  border-radius: var(--hz-radius-md);
+  background: var(--hz-color-bg-deep);
+  font: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
 
 /* Something needs the owner's attention, with the way to fix it next to it. */
 .notice {

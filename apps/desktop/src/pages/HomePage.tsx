@@ -50,7 +50,14 @@ export function HomePage() {
         </div>
         <HeroOrb live={ready !== null && canAsk && liveAvailable(ready.capabilities)} problem={problem} />
       </section>
-      {ready && !canAsk && <SetupCard language />}
+      {ready && !canAsk && (
+        <>
+          <SetupCard language />
+          <div>
+            <Starters />
+          </div>
+        </>
+      )}
       {ready && (
         <>
           <QuickLinks state={ready} withModel={canAsk} />

@@ -589,3 +589,14 @@
   says it only while the next question stays on this computer. Registry note of `qwen3:8b` updated.
 - App tests 217, UI package 81, Rust 556 passed / 0 failed / 11 ignored; 42 Home, Chat and Settings
   states without axe findings or overflow. Packaged app and live core test: `UX_AUDIT_2027-01.md`.
+
+## 2027-01-02: Uzbek prompt experiment and the request form
+- A 15-line Uzbek writing guide in the system prompt did not help `qwen3:8b`: 2 of 12 answers passed the
+  text checks before and after (Uzbek tasks 0 of 10 both times), and one answer repeated nonsense for
+  140 s. Six made-up tasks, two rounds, one Mac. Not kept. In the letter with a hidden order the model
+  asked to create the note 4 of 4 times; the approval step stopped each one.
+- Instead: "Ariza shakli" next to the example questions, and on Home while no model is connected. The
+  owner's words go into a fixed Uzbek request, no model involved, nothing sent or saved; empty facts stay
+  in square brackets, and oʻ, gʻ and ʼ are written correctly whatever quote was typed.
+- App tests 222; 22 Home and Chat states without axe findings or overflow.
+- NOT tested: the packaged app with this form, a native reader's opinion of the fixed wording.

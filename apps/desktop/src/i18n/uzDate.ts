@@ -9,9 +9,11 @@ const two = (n: number) => String(n).padStart(2, "0");
 
 export const uzTime = (d: Date): string => `${two(d.getHours())}:${two(d.getMinutes())}`;
 
+/** "2026-yil 25-dekabr" */
+export const uzDay = (d: Date): string => `${d.getFullYear()}-yil ${d.getDate()}-${MONTHS[d.getMonth()]}`;
+
 /** "2026-yil 25-dekabr, juma" */
-export const uzLongDate = (d: Date): string =>
-  `${d.getFullYear()}-yil ${d.getDate()}-${MONTHS[d.getMonth()]}, ${WEEKDAYS[d.getDay()]}`;
+export const uzLongDate = (d: Date): string => `${uzDay(d)}, ${WEEKDAYS[d.getDay()]}`;
 
 /** Short forms: "25-dek, 2026, 17:05" or, with a weekday, "jum, 25-dek, 17:05". */
 export function uzDate(d: Date, options: Intl.DateTimeFormatOptions): string {
