@@ -2,6 +2,15 @@
 
 > Phase order: `UPDATED_MASTER_ROADMAP.md`. Phase 4 leftovers: `PHASE_04_NEXT_STEPS.md`.
 
+## First use and everyday flow (2027-01-02)
+State: branch `quality/2027-01` on top of `audit/2027-01`, local only, nothing pushed. Report:
+`UX_AUDIT_2027-01.md`.
+1. The owner opens the new build once on the Mac: first start, connect a model, ask, approve one
+   action, deny and allow the microphone.
+2. Three to five people who have never seen HAMZA do the same while someone watches and says nothing.
+   Fix what stops them before adding features.
+3. VoiceOver and NVDA through first start, one question and one approval.
+
 ## RESUMED on 2027-01-02: audit of installing, privacy and failure states
 State: branch `audit/2027-01`, local only, nothing pushed. Report: `AUDIT_2027-01.md`.
 

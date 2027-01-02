@@ -36,14 +36,14 @@ va Applicationsʼga qoʻyadi. Faqat tekshirish uchun: `scripts/install.sh --chec
   Ollama roʻyxatidagi **bulut modellari** (`…:cloud`, `…-cloud`) bu yerda ishlamaydi: ular suhbatni
   ollama.com ga yuboradi, shuning uchun HAMZA ularni mahalliy deb koʻrsatmaydi. Ollamaʼning oʻzida ham
   oʻchirib qoʻyish uchun uni `OLLAMA_NO_CLOUD=1` bilan ishga tushiring.
-- **Bulut (Macʼni band qilmaydi):** HAMZA → Sozlamalar → Provayderlar boʻlimida API kalitni kiriting.
+- **Bulut (Macʼni band qilmaydi):** HAMZA → Sozlamalar → Modellar boʻlimida API kalitni kiriting.
   Kalit faqat macOS Keychainʼda saqlanadi.
 
 ### Ovoz bilan ishlatish
 1. **Ovoz** sahifasini oching va nutq modellarini tanlang (odatda oʻchiq): biri gapingizni matnga
    aylantiradi, biri javobni oʻqiydi. Bulut modeli tanlansa, ovozingiz oʻsha provayderga yuboriladi.
 2. **Suhbatni boshlash** tugmasini yoki istalgan ilovada **⌥ Space** ni bosing va gapiring. HAMZA javobni
-   ovozda aytadi va yana tinglaydi. Tugmani Sozlamalar → Fon rejimida almashtirish mumkin.
+   ovozda aytadi va yana tinglaydi. Tugmani Sozlamalar → Umumiy → Fon rejimida almashtirish mumkin.
    Quloqchin bilan HAMZAning gapini boʻlsangiz ham boʻladi; karnayda uni tugma bilan toʻxtating.
    «Toʻxta» — oʻqishni toʻxtatadi, «Suhbatni tugat» — suhbatni yopadi.
 3. «Hamza, …» deb nom bilan chaqirish faqat nutq modeli shu Macʼda ishlasa yoqiladi. Hozir buning
@@ -57,7 +57,7 @@ model faqat javob berayotganda va undan keyin bir necha daqiqa xotirada turadi.
 `brew install ffmpeg poppler` — GIF/audio studiyasi va PDF oʻqish uchun.
 
 ### Oʻchirish
-Sozlamalar → Fon rejimida «Mac yonganda ishga tushsin» ni oʻchiring, HAMZAʼdan chiqing va
+Sozlamalar → Umumiy → Fon rejimida «Mac yonganda ishga tushsin» ni oʻchiring, HAMZAʼdan chiqing va
 `HAMZA.app` ni Trashʼga tashlang. Maʼlumotlar: `~/Library/Application Support/ai.hamza.desktop`.
 API kalitlar Keychainʼda qoladi: oldin ularni HAMZA → Sozlamalarʼda oʻchiring yoki Keychain Accessʼda
 `ai.hamza.desktop` deb qidirib oʻchiring.
@@ -94,7 +94,7 @@ Skript yetishmagan vositalarni (Rust, Node.js, pnpm, Visual Studio C++ build too
 har birini **soʻrab** oʻrnatadi. Yuqoridagi `-Check` hech narsa oʻrnatmaydi.
 
 ### Macʼdan farqlari
-- Chaqirish tugmasi — **Alt+Space**. Band boʻlsa, Sozlamalar → Fon rejimida almashtiring.
+- Chaqirish tugmasi — **Alt+Space**. Band boʻlsa, Sozlamalar → Umumiy → Fon rejimida almashtiring.
 - Kalitlar Windows Credential Managerʼda, yaratilgan fayllar `Documents\HAMZA` va `Videos\HAMZA` da.
 - Oyna yopilgach, HAMZA soat yonidagi belgilar orasida qoladi.
 - Ixtiyoriy: `winget install Ollama.Ollama`, `winget install Gyan.FFmpeg` (studiya),
@@ -139,14 +139,14 @@ and 5–10 GB of disk space, which `cargo clean` frees again.
   Ollama's own **cloud models** (`…:cloud`, `…-cloud`) do not work here: they send the conversation to
   ollama.com, so HAMZA does not show them as local. To turn them off in Ollama too, start it with
   `OLLAMA_NO_CLOUD=1`.
-- **Cloud (uses no Mac memory):** HAMZA → Settings → Providers, add an API key. It is stored only in
+- **Cloud (uses no Mac memory):** HAMZA → Settings → Models, add an API key. It is stored only in
   the macOS Keychain.
 
 ### Using your voice
 1. Open the **Voice** page and choose the speech models (off by default): one turns your speech into
    text, one reads replies aloud. With a cloud model your voice is sent to that provider.
 2. Press **Start conversation**, or **⌥ Space** in any app, and talk. HAMZA answers aloud and listens
-   again. Change the key in Settings → Background mode. With headphones you can talk over HAMZA; on
+   again. Change the key in Settings → General → Background mode. With headphones you can talk over HAMZA; on
    loudspeakers stop it with the button. "Stop" ends the reading, "end the conversation" closes it.
 3. Calling it by name ("Hamza, …") is offered only when the speech model runs on this Mac. Today that
    needs a separate local speech server (`~/ai-voice`), which does not come with HAMZA.
@@ -159,7 +159,7 @@ local model is in memory only while it answers and for a few minutes after.
 `brew install ffmpeg poppler` for the GIF/audio studio and reading PDFs.
 
 ### Uninstall
-Turn off "Start HAMZA when the Mac starts" in Settings → Background mode, quit HAMZA and move
+Turn off "Start HAMZA when the Mac starts" in Settings → General → Background mode, quit HAMZA and move
 `HAMZA.app` to the Trash. Data: `~/Library/Application Support/ai.hamza.desktop`.
 API keys stay in the Keychain: remove them in HAMZA → Settings first, or search for `ai.hamza.desktop`
 in Keychain Access and delete the items.
@@ -196,7 +196,7 @@ The script installs missing tools (Rust, Node.js, pnpm, Visual Studio C++ build 
 **asks** before each one. The `-Check` command above does not install anything.
 
 ### What differs from the Mac
-- The key that calls HAMZA is **Alt+Space**. If it is taken, change it in Settings → Background mode.
+- The key that calls HAMZA is **Alt+Space**. If it is taken, change it in Settings → General → Background mode.
 - Keys are in the Windows Credential Manager; new files go to `Documents\HAMZA` and `Videos\HAMZA`.
 - After you close the window, HAMZA stays among the icons next to the clock.
 - Optional: `winget install Ollama.Ollama`, `winget install Gyan.FFmpeg` (studio),

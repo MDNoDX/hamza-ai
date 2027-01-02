@@ -1,6 +1,6 @@
 # Project Status
 
-Last updated: 2027-01-02 (audit of installing, privacy and failure states — see `AUDIT_2027-01.md`)
+Last updated: 2027-01-02 (first use, settings and accessibility on the local branch `quality/2027-01` — see `UX_AUDIT_2027-01.md`; before it installing, privacy and failure states — see `AUDIT_2027-01.md`)
 
 | Phase | Status | Notes |
 |---|---|---|

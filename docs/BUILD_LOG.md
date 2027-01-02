@@ -574,3 +574,12 @@
 - An automated security review of the first commit found that "this is a new installation" rested on
   one editable setting. It now also needs the log's first record and an empty permission table.
 - NOT tested: any real Windows computer, a real microphone or speech, cloud providers.
+
+## 2027-01-02 — First use, settings, accessibility
+- Branch `quality/2027-01` from `9b123cb`, local only, interface only. Ranked findings, what changed and
+  what was not tested: `UX_AUDIT_2027-01.md`; decisions P-68 to P-70.
+- A real fault: the chat stayed closed after a key was saved or a model installed, until "Refresh".
+- 12 tests written first (all failed), then the change. Automated findings went from 8 of 63 screen
+  states to 0 of 74. README pictures made again with sample data.
+- NOT tested: the packaged app, real microphone and speech, cloud providers, Windows, screen readers,
+  and any person from the intended audience.

@@ -5,6 +5,7 @@
 | [INSTALL.md](INSTALL.md) | Installing on Mac and Windows, first steps (Uzbek, English) |
 | [PROJECT_STATUS.md](PROJECT_STATUS.md) | What is built, tested and not yet tried |
 | [KNOWN_ISSUES.md](KNOWN_ISSUES.md) | Limits and risks |
+| [UX_AUDIT_2027-01.md](UX_AUDIT_2027-01.md) | First use and accessibility: what was wrong, what changed |
 | [NEXT_STEPS.md](NEXT_STEPS.md) | What comes next |
 | [DECISIONS.md](DECISIONS.md) | Why things are the way they are |
 | [BUILD_LOG.md](BUILD_LOG.md) | Work log by session |
