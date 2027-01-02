@@ -12,7 +12,7 @@ import { Orb } from "../orb/Orb";
 import { deriveOrbState } from "../orb/orbState";
 import { hrefFor } from "../router";
 import { spokenCommand } from "../voice/commands";
-import { useMic } from "../voice/mic";
+import { MicProblem } from "../voice/MicProblem";
 import { useSpeech } from "../voice/speech";
 import { onSummon } from "../voice/summon";
 import { voiceTrace } from "../voice/trace";
@@ -30,7 +30,6 @@ export function LivePage() {
   const i18n = useI18n();
   const { t, errorMessage } = i18n;
   const { ask, localOnly, setLocalOnly, restored } = useAskSession();
-  const mic = useMic();
   const speech = useSpeech();
   const send = useSend();
   const [settings, setSettings] = useState<VoiceSettingsView | null>(null);
@@ -165,7 +164,7 @@ export function LivePage() {
     );
   }
   const heard = [...messages].reverse().find((m) => m.role === "user");
-  const problem = error ?? (speech.status.kind === "error" ? speech.status.code : null) ?? (mic.status.kind === "error" ? mic.status.code : null);
+  const problem = error ?? (speech.status.kind === "error" ? speech.status.code : null);
   return (
     <div className="live">
       <Orb state={deriveOrbState(ask, on, speech.status.kind === "playing")} quality="high" className="live__orb" />
@@ -188,17 +187,17 @@ export function LivePage() {
           <StartButton disabled={!ready} onStart={begin} />
         )}
       </div>
-      {reason && <p className="live__note">{reason}</p>}
+      {reason && (
+        <p className="live__note">
+          {reason} <a href={hrefFor("settings", "models")}>{t("messages.fixModel")}</a>
+        </p>
+      )}
       {problem && (
         <p className="live__warn" role="alert">
           {errorMessage(problem)}
         </p>
       )}
-      {mic.status.kind === "on" && mic.status.silentInput && (
-        <p className="live__warn" role="alert">
-          {t("mic.silent")}
-        </p>
-      )}
+      {!problem && <MicProblem />}
       {idleEnded && !on && <p className="live__note">{t("live.idleEnded")}</p>}
       {heard && (
         <div className="live__captions">
@@ -226,7 +225,8 @@ export function LivePage() {
         <p className="live__note">{t("live.hint")}</p>
         <p className="live__note">
           {settings?.asr && settings.tts && t("live.models", { asr: nameOf(settings.options, settings.asr), tts: nameOf(settings.ttsOptions, settings.tts) })}{" "}
-          <a href={hrefFor("settings")}>{t("live.change")}</a> · <a href={hrefFor("ask")}>{t("live.fullText")}</a>
+          <a href={hrefFor("settings", "voice")}>{t("live.change")}</a>{" "}
+          <a href={hrefFor("ask")}>{t("live.fullText")}</a>
         </p>
       </footer>
     </div>
@@ -305,7 +305,7 @@ function VoiceSetup({ settings, onSaved }: { settings: VoiceSettingsView; onSave
             {t("live.setup.enable")}
           </Button>
         )}
-        <a href={hrefFor("settings")}>{t("live.setup.settings")}</a>
+        <a href={hrefFor("settings", pair ? "voice" : "models")}>{t(pair ? "live.setup.settings" : "messages.fixModel")}</a>
       </div>
     </Card>
   );

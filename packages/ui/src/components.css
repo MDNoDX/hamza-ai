@@ -63,6 +63,20 @@
   background: var(--hz-color-surface);
 }
 
+/* The system's own button colors, so the text stays readable on every contrast theme. */
+@media (forced-colors: active) {
+  .hz-button {
+    border-color: ButtonText;
+    background: ButtonFace;
+    color: ButtonText;
+  }
+  .hz-button:disabled {
+    border-color: GrayText;
+    color: GrayText;
+    opacity: 1;
+  }
+}
+
 .hz-card {
   position: relative;
   background: var(--hz-gradient-surface), var(--hz-color-bg-elevated);

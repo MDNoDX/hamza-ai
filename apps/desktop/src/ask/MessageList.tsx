@@ -1,31 +1,25 @@
 import { Button, VirtualList } from "@hamza/ui";
-import { useEffect, useState } from "react";
+import { useCopy } from "../components/CopyText";
 import { useI18n } from "../i18n";
+import { hrefFor } from "../router";
 import type { Message } from "./conversation";
 import { Markdown } from "./Markdown";
 
 /** Copies the reply as the model wrote it. */
 function CopyButton({ text }: { text: string }) {
   const { t } = useI18n();
-  const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    if (!copied) return;
-    const timer = setTimeout(() => setCopied(false), 2000);
-    return () => clearTimeout(timer);
-  }, [copied]);
+  const { copied, copy } = useCopy(text);
   return (
-    <Button
-      variant="ghost"
-      size="sm"
-      className="msg__copy"
-      onClick={() => void navigator.clipboard.writeText(text).then(() => setCopied(true), () => undefined)}
-    >
+    <Button variant="ghost" size="sm" className="msg__copy" onClick={copy}>
       {copied ? t("messages.copied") : t("messages.copy")}
     </Button>
   );
 }
 
-export function MessageBubble({ message }: { message: Message }) {
+/** Failures that sending again cannot fix before something changes in the model settings. */
+const MODEL_ERRORS = new Set(["provider_auth", "provider_billing", "model_not_found", "budget_exceeded", "no_eligible_model"]);
+
+export function MessageBubble({ message, onRetry }: { message: Message; onRetry?: (() => void) | undefined }) {
   const { t, errorMessage } = useI18n();
   const who = message.role === "user" ? t("messages.you") : t("messages.assistant");
   return (
@@ -49,13 +43,28 @@ export function MessageBubble({ message }: { message: Message }) {
         </p>
       )}
       {message.status === "cancelled" && <p className="msg__note">{t("messages.stopped")}</p>}
+      {(message.status === "error" || message.status === "cancelled") && (
+        <div className="msg__actions">
+          {onRetry && (
+            <Button size="sm" onClick={onRetry}>
+              {t("messages.retry")}
+            </Button>
+          )}
+          {message.errorCode && MODEL_ERRORS.has(message.errorCode) && (
+            <a href={hrefFor("settings", "models")}>{t("messages.fixModel")}</a>
+          )}
+        </div>
+      )}
     </article>
   );
 }
 
 /** Virtualized, anchored to the newest message; announced politely while streaming. */
-export function MessageList({ messages }: { messages: readonly Message[] }) {
+export function MessageList({ messages, onRetry }: { messages: readonly Message[]; onRetry?: ((text: string) => void) | undefined }) {
   const { t } = useI18n();
+  // Only the newest answer can be asked for again; its question is the last thing the owner said.
+  const last = messages[messages.length - 1];
+  const question = last?.role === "assistant" ? [...messages].reverse().find((m) => m.role === "user") : undefined;
   return (
     <VirtualList
       items={messages}
@@ -65,7 +74,7 @@ export function MessageList({ messages }: { messages: readonly Message[] }) {
       gap={12}
       estimateSize={88}
       getKey={(m) => m.id}
-      renderItem={(m) => <MessageBubble message={m} />}
+      renderItem={(m) => <MessageBubble message={m} onRetry={m === last && question && onRetry ? () => onRetry(question.text) : undefined} />}
       className="msg-list"
     />
   );

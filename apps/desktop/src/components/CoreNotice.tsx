@@ -1,5 +1,5 @@
-import { EmptyState, StatusBadge } from "@hamza/ui";
-import type { CoreState } from "../core";
+import { Button, EmptyState, StatusBadge } from "@hamza/ui";
+import { useCoreActions, type CoreState } from "../core";
 import { useI18n, type Messages } from "../i18n";
 import { PlugIcon } from "./icons";
 
@@ -11,6 +11,7 @@ const DEV_COMMAND = "pnpm tauri dev";
 /** What to show instead of core data when there is none. Returns null when data is ready. */
 export function CoreNotice({ state, subject }: { state: CoreState; subject: NoticeSubject }) {
   const { t, rich, errorMessage } = useI18n();
+  const { reload } = useCoreActions();
   switch (state.kind) {
     case "ready":
     case "loading":
@@ -19,6 +20,7 @@ export function CoreNotice({ state, subject }: { state: CoreState; subject: Noti
       return (
         <EmptyState
           title={t("coreNotice.notConnectedTitle")}
+          level={2}
           icon={<PlugIcon size={18} />}
           footer={<StatusBadge tone="missing" label={t("status.missing")} />}
         >
@@ -34,8 +36,9 @@ export function CoreNotice({ state, subject }: { state: CoreState; subject: Noti
       return (
         <EmptyState
           title={t("coreNotice.errorTitle")}
+          level={2}
           icon={<PlugIcon size={18} />}
-          footer={<StatusBadge tone="blocked" label={t("coreNotice.errorBadge")} />}
+          footer={reload && <Button onClick={reload}>{t("coreNotice.retry")}</Button>}
         >
           <p role="alert">{errorMessage(state.code)}</p>
           <p className="muted">

@@ -36,21 +36,21 @@ export function ApprovalCard({ request, onApprove, onDeny }: ApprovalCardProps) 
   const titleId = useId();
   const [always, setAlways] = useState(false);
   const [sent, setSent] = useState(false);
-  const actions = useRef<HTMLDivElement>(null);
-  // The run panel scrolls: bring the decision buttons into view when the card appears.
+  const card = useRef<HTMLElement>(null);
+  // The run panel scrolls: start at what is asked. The decision buttons stay in view by themselves.
   useEffect(() => {
-    actions.current?.scrollIntoView?.({ block: "nearest" });
+    card.current?.scrollIntoView?.({ block: "start" });
   }, []);
   const toolTitle = i18n.toolTitle(request.tool, request.capability);
 
   return (
-    <section className="approval" data-risk={request.risk} aria-labelledby={titleId} role="group">
+    <section ref={card} className="approval" data-risk={request.risk} aria-labelledby={titleId} role="group">
       <header className="approval__head">
         <div>
           <p className="eyebrow">{t("approval.needed")}</p>
-          <h3 id={titleId} className="approval__title">
+          <h2 id={titleId} className="approval__title">
             {toolTitle}
-          </h3>
+          </h2>
         </div>
         <StatusBadge tone={RISK_TONE[request.risk]} label={riskLabel(request.risk, i18n)} />
       </header>
@@ -99,7 +99,7 @@ export function ApprovalCard({ request, onApprove, onDeny }: ApprovalCardProps) 
       ) : (
         <p className="approval__meta">{t("approval.neverAlways")}</p>
       )}
-      <div className="approval__actions" ref={actions}>
+      <div className="approval__actions">
         <Button
           variant="ghost"
           size="sm"

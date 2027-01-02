@@ -1,111 +1,123 @@
-import { IS_WINDOWS } from "../platform";
 import { Card, Skeleton } from "@hamza/ui";
-import { useCore } from "../core";
-import { CapabilityList } from "../components/CapabilityList";
+import { useEffect, type ReactNode } from "react";
 import { CoreNotice } from "../components/CoreNotice";
-import { LOCALES, useI18n } from "../i18n";
-import { SECTIONS } from "../navigation";
+import { LanguageChoice } from "../components/LanguageChoice";
+import { useCore } from "../core";
+import { useI18n } from "../i18n";
 import { useMotion, type MotionPreference } from "../motion";
+import { SECTIONS } from "../navigation";
+import { IS_WINDOWS } from "../platform";
+import { hrefFor, usePart } from "../router";
+import { BuildCard, RegistryCard, RoadmapCard } from "../settings/AboutCards";
+import { BackgroundCard } from "../settings/BackgroundCard";
 import { GrantsCard } from "../settings/GrantsCard";
+import { LicensesCard } from "../settings/LicensesCard";
+import { PermissionsCard } from "../settings/PermissionsCard";
 import { ProvidersCard } from "../settings/ProvidersCard";
 import { SearchKeyCard } from "../settings/SearchKeyCard";
 import { UsageCard } from "../settings/UsageCard";
 import { VoiceCard } from "../settings/VoiceCard";
 import { VoiceLatencyCard } from "../settings/VoiceLatencyCard";
-import { BackgroundCard } from "../settings/BackgroundCard";
-import { PermissionsCard } from "../settings/PermissionsCard";
-import { LicensesCard } from "../settings/LicensesCard";
+import { MicCheckCard } from "../voice/MicCheckCard";
+
+/** One group is shown at a time; `#/settings/models` opens it directly. */
+const GROUPS = ["general", "models", "voice", "privacy", "about"] as const;
+type Group = (typeof GROUPS)[number];
+
+const isGroup = (value: string): value is Group => (GROUPS as readonly string[]).includes(value);
 
 export function SettingsPage() {
   const { state } = useCore();
   const { t } = useI18n();
+  const part = usePart();
+  const group: Group = isGroup(part) ? part : "general";
+  useEffect(() => {
+    document.getElementById("main")?.scrollTo?.(0, 0);
+  }, [group]);
   return (
-    <div className="settings">
-      <Card title={t("settings.build.title")} busy={state.kind === "loading"}>
-        {state.kind === "loading" && (
-          <>
-            <span className="sr-only">{t("settings.build.loading")}</span>
-            <Skeleton lines={4} />
-          </>
-        )}
+    <div className="settings-page">
+      <nav className="settings-nav" aria-label={t("settings.groups.label")}>
+        <ul>
+          {GROUPS.map((id) => (
+            <li key={id}>
+              <a className="tabs__link" href={hrefFor("settings", id)} aria-current={id === group ? "page" : undefined}>
+                {t(`settings.groups.${id}`)}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+      <div className={WIDE.has(group) ? "settings settings--wide" : "settings"}>
         <CoreNotice state={state} subject="thisBuild" />
-        {state.kind === "ready" && (
-          <dl className="facts">
-            <dt>{t("settings.build.app")}</dt>
-            <dd>
-              {state.info.name} {state.info.version}
-            </dd>
-            <dt>{t("settings.build.schema")}</dt>
-            <dd>{`v${state.info.schemaVersion}`}</dd>
-            <dt>{t("settings.build.journal")}</dt>
-            <dd>{state.info.journalMode.toUpperCase()}</dd>
-            <dt>{t("settings.build.fts")}</dt>
-            <dd>{state.info.fts5 ? t("settings.build.ftsOn") : t("settings.build.ftsOff")}</dd>
-            <dt>{t("settings.build.dataDir")}</dt>
-            <dd>
-              <code>{state.info.dataDir}</code>
-            </dd>
-          </dl>
-        )}
-      </Card>
-      <LanguageCard />
-      <ProvidersCard />
-      <SearchKeyCard />
-      <VoiceCard />
-      <VoiceLatencyCard />
-      <BackgroundCard />
-      <PermissionsCard />
-      <GrantsCard />
-      <UsageCard />
-      <MotionCard />
-      <ShortcutsCard />
-      <Card
-        title={t("settings.registry.title")}
-        description={t("settings.registry.description")}
-        busy={state.kind === "loading"}
-        className="settings__wide"
-      >
-        {state.kind === "loading" && (
-          <>
-            <span className="sr-only">{t("settings.registry.loading")}</span>
-            <Skeleton lines={6} />
-          </>
-        )}
-        <CoreNotice state={state} subject="capabilities" />
-        {state.kind === "ready" && (
-          <CapabilityList
-            capabilities={state.capabilities}
-            label={t("settings.registry.listLabel")}
-            className="settings__registry"
-          />
-        )}
-      </Card>
-      <LicensesCard />
+        {CONTENT[group]}
+      </div>
     </div>
   );
 }
 
+/** Long cards read better one under another. */
+const WIDE: ReadonlySet<Group> = new Set(["models", "voice", "privacy"]);
+
+const CONTENT: Record<Group, ReactNode> = {
+  general: (
+    <>
+      <LanguageCard />
+      <BackgroundCard />
+      <MotionCard />
+      <ShortcutsCard />
+    </>
+  ),
+  models: (
+    <>
+      <ProvidersCard />
+      <SearchKeyCard />
+      <UsageCard />
+    </>
+  ),
+  voice: (
+    <>
+      <MicCheckCard />
+      <VoiceCard />
+    </>
+  ),
+  privacy: (
+    <>
+      <PermissionsCard />
+      <GrantsCard />
+    </>
+  ),
+  about: <About />,
+};
+
+function About() {
+  const { state } = useCore();
+  const { t } = useI18n();
+  return (
+    <>
+      {state.kind === "loading" && (
+        <Card title={t("settings.build.title")} busy>
+          <span className="sr-only">{t("settings.build.loading")}</span>
+          <Skeleton lines={4} />
+        </Card>
+      )}
+      {state.kind === "ready" && (
+        <>
+          <BuildCard state={state} />
+          <RoadmapCard capabilities={state.capabilities} />
+          <RegistryCard capabilities={state.capabilities} />
+        </>
+      )}
+      <VoiceLatencyCard />
+      <LicensesCard />
+    </>
+  );
+}
+
 function LanguageCard() {
-  const { t, locale, setLocale } = useI18n();
+  const { t } = useI18n();
   return (
     <Card title={t("language.title")} description={t("language.description")}>
-      <fieldset className="radio-group">
-        <legend className="sr-only">{t("language.legend")}</legend>
-        {LOCALES.map((value) => (
-          <label key={value} className="radio">
-            <input
-              type="radio"
-              name="locale"
-              value={value}
-              checked={locale === value}
-              onChange={() => setLocale(value)}
-            />
-            <span>
-              <span className="radio__label">{t(`language.${value}`)}</span>
-            </span>
-          </label>
-        ))}
-      </fieldset>
+      <LanguageChoice />
     </Card>
   );
 }

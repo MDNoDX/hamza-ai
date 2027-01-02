@@ -28,10 +28,13 @@ export const Orb = memo(function Orb({
   state,
   quality = "medium",
   className,
+  label,
 }: {
   state: OrbState;
   quality?: OrbQuality;
   className?: string;
+  /** Words for a state the run does not know about, e.g. no model. */
+  label?: string;
 }) {
   const { t } = useI18n();
   const { reduced } = useMotion();
@@ -49,7 +52,7 @@ export const Orb = memo(function Orb({
         )}
       </div>
       <p className="orb__label" role="status" aria-live="polite">
-        {t(`orb.state.${state}`)}
+        {label ?? t(`orb.state.${state}`)}
       </p>
     </div>
   );

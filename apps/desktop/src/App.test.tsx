@@ -227,19 +227,15 @@ describe("Home", () => {
     mocks.isTauri.mockReturnValue(false);
     render(<App />);
     expect((await screen.findAllByText(uz.coreNotice.notConnectedTitle)).length).toBeGreaterThan(0);
-    expect(screen.getByText(new RegExp(uz.clock.zoneSource.split("· ")[1] ?? ""))).toBeTruthy();
     expect(screen.getByText(new Date().getFullYear().toString(), { exact: false })).toBeTruthy();
     expect(mocks.appInfo).not.toHaveBeenCalled();
   });
 
-  it("shows registry counts, audit data and no fabricated metrics", async () => {
+  it("shows audit data and no fabricated metrics; Settings counts the registry", async () => {
     connected();
     render(<App />);
-    expect(await screen.findByText(t("home.capabilities.ofTotal", { total: 6 }))).toBeTruthy();
-    expect(screen.getByRole("img", { name: [`1 ${uz.status.available}`, `0 ${uz.status.missing}`, `4 ${uz.status.plannedShort}`, `1 ${uz.status.blocked}`].join(", ") })).toBeTruthy();
-    expect(screen.getAllByText(uz.audit.chain.valid).length).toBeGreaterThan(0);
+    expect(await screen.findByText(uz.audit.chain.valid)).toBeTruthy();
     expect(screen.getByText("core.start")).toBeTruthy();
-    expect(screen.getByText("HAMZA 0.1.0")).toBeTruthy();
 
     const metrics = screen.getByRole("region", { name: uz.home.metrics.title });
     expect(within(metrics).getByText(plannedP(5))).toBeTruthy();
@@ -247,9 +243,13 @@ describe("Home", () => {
     expect(within(metrics).queryByText(/\d+\s?%/)).toBeNull();
     expect(within(metrics).queryByText(/GB/)).toBeNull();
 
-    const roadmap = screen.getByRole("region", { name: uz.home.roadmap.title });
-    expect(within(roadmap).getByText(t("home.roadmap.phase", { phase: 4 }))).toBeTruthy();
-    expect(within(roadmap).getByText(`${uz.capabilities.chat.cloud.title} · ${uz.capabilities.chat.local.title}`)).toBeTruthy();
+    await go("#/settings/about");
+    expect(screen.getByText("HAMZA 0.1.0")).toBeTruthy();
+    expect(screen.getByText(t("settings.registry.ofTotal", { total: 6 }))).toBeTruthy();
+    expect(screen.getByRole("img", { name: [`1 ${uz.status.available}`, `0 ${uz.status.missing}`, `4 ${uz.status.plannedShort}`, `1 ${uz.status.blocked}`].join(", ") })).toBeTruthy();
+    const roadmap = screen.getByRole("region", { name: uz.settings.roadmap.title });
+    expect(within(roadmap).getByText(t("settings.roadmap.phase", { phase: 4 }))).toBeTruthy();
+    expect(within(roadmap).getByText(`${uz.capabilities.chat.cloud.title}, ${uz.capabilities.chat.local.title}`)).toBeTruthy();
     expect(within(roadmap).getByText(uz.status.blocked)).toBeTruthy();
   });
 
@@ -335,9 +335,9 @@ describe("Home", () => {
       return Promise.resolve({ device: "MacBook Pro Microphone", sampleRate: 48000, channels: 1 });
     });
     render(<App />);
-    expect(await screen.findByText(uz.orb.state.idle)).toBeTruthy();
+    await go("#/settings/voice");
     fireEvent.click(await screen.findByRole("button", { name: uz.mic.start }));
-    expect(await screen.findByText(uz.orb.state.listening)).toBeTruthy();
+    expect(await screen.findByRole("meter", { name: uz.mic.level })).toBeTruthy();
     expect(screen.getByText("MacBook Pro Microphone")).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
 
@@ -354,11 +354,16 @@ describe("Home", () => {
     await act(async () => emit({ event: "resumed", data: { device: "AirPods" } }));
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.getByText("AirPods")).toBeTruthy();
-    expect(screen.getByText(uz.orb.state.listening)).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: uz.mic.stop }));
-    expect(await screen.findByText(uz.orb.state.idle)).toBeTruthy();
-    expect(mocks.micStop).toHaveBeenCalled();
+    expect(await screen.findByRole("button", { name: uz.mic.start })).toBeTruthy();
+    expect(mocks.micStop).toHaveBeenCalledTimes(1);
+
+    // Left on by mistake: leaving the page closes it.
+    fireEvent.click(screen.getByRole("button", { name: uz.mic.start }));
+    await screen.findByRole("button", { name: uz.mic.stop });
+    await go("#/home");
+    expect(mocks.micStop).toHaveBeenCalledTimes(2);
   });
 
   it("mic: a denied permission is explained, not hidden", async () => {
@@ -369,9 +374,10 @@ describe("Home", () => {
     ]);
     mocks.micStart.mockRejectedValue(Object.assign(new Error("denied"), { code: "mic_denied" }));
     render(<App />);
+    await go("#/settings/voice");
     fireEvent.click(await screen.findByRole("button", { name: uz.mic.start }));
     expect((await screen.findByRole("alert")).textContent).toBe(uz.errors.mic_denied);
-    expect(screen.getByText(uz.orb.state.idle)).toBeTruthy();
+    expect(screen.getByRole("button", { name: uz.mic.start })).toBeTruthy();
   });
 
   it("shows a localized message for the error code and the raw message only as detail", async () => {
@@ -390,12 +396,8 @@ describe("Ask HAMZA", () => {
     connected();
     render(<App />);
     await go("#/ask");
-    expect(await screen.findByRole("heading", { name: uz.ask.welcomeTitle })).toBeTruthy();
-    expect(screen.getByText(
-        t("ask.notConnectedYet", {
-          parts: `${uz.capabilities.chat.cloud.title}: ${plannedP(4)} · ${uz.capabilities.chat.local.title}: ${plannedP(4)}`,
-        }),
-      )).toBeTruthy();
+    expect(await screen.findByRole("region", { name: uz.home.setup.title })).toBeTruthy();
+    expect(screen.getByText(uz.ask.noModel)).toBeTruthy();
     fireEvent.change(screen.getByLabelText(uz.composer.inputLabel), { target: { value: "hello" } });
     expect((screen.getByRole("button", { name: uz.composer.sendAria }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.queryByRole("log")).toBeNull();
@@ -618,7 +620,7 @@ describe("Ask HAMZA with a connected model", () => {
     expect(mocks.voiceSpeakStop).toHaveBeenCalled();
     fireEvent.click(await screen.findByRole("button", { name: uz.talk.stop }));
 
-    await go("#/settings");
+    await go("#/settings/about");
     const card = await screen.findByRole("table", { name: uz.latency.title });
     const rows = within(card).getAllByRole("row");
     expect(within(card).getByText(uz.latency.outcome.complete)).toBeTruthy();
@@ -683,7 +685,7 @@ describe("Ask HAMZA with a connected model", () => {
       return Promise.resolve(null);
     });
     render(<App />);
-    await screen.findByText(uz.core.connected);
+    await screen.findByText(uz.core.modelLocal);
     act(() => mocks.summonCall.current());
     expect(await screen.findByText(uz.handsFree.listeningWake)).toBeTruthy();
     expect(window.location.hash).toBe("#/ask");
@@ -820,7 +822,7 @@ describe("Ask HAMZA with a connected model", () => {
 
     it("one press on Home: listens, sends the turn as spoken, reads the reply, listens again, closes the mic", async () => {
       render(<App />);
-      fireEvent.click(await screen.findByRole("button", { name: uz.live.start }));
+      fireEvent.click(await screen.findByRole("button", { name: uz.home.ask.voice }));
       expect(await screen.findByText(uz.live.state.listening)).toBeTruthy();
       expect(window.location.hash).toBe("#/voice");
       expect(mocks.voiceListenStart).toHaveBeenCalledTimes(1);
@@ -869,7 +871,7 @@ describe("Ask HAMZA with a connected model", () => {
 
     it("the call key interrupts the reading; leaving the page closes the microphone", async () => {
       render(<App />);
-      await screen.findByText(uz.core.connected);
+      await screen.findByText(uz.core.modelLocal);
       act(() => mocks.summonCall.current());
       await screen.findByText(uz.live.state.listening);
       expect(window.location.hash).toBe("#/voice");
@@ -892,7 +894,7 @@ describe("Ask HAMZA with a connected model", () => {
       vi.useFakeTimers({ shouldAdvanceTime: true });
       try {
         render(<App />);
-        fireEvent.click(await screen.findByRole("button", { name: uz.live.start }));
+        fireEvent.click(await screen.findByRole("button", { name: uz.home.ask.voice }));
         await screen.findByText(uz.live.state.listening);
         await act(async () => undefined); // the timer starts in an effect after the text appears
         await act(async () => vi.advanceTimersByTime(3 * 60_000 + 10));
@@ -1055,9 +1057,10 @@ describe("Settings", () => {
   it("lists the whole registry and offers a reduced-motion override", async () => {
     connected();
     render(<App />);
-    await go("#/settings");
+    await go("#/settings/about");
     const list = await screen.findByRole("list", { name: uz.settings.registry.listLabel });
     expect(within(list).getAllByRole("listitem").length).toBe(CAPS.length);
+    await go("#/settings");
     const reduce = screen.getByRole("radio", { name: new RegExp(uz.settings.motion.reduceLabel) });
     fireEvent.click(reduce);
     expect(document.documentElement.dataset.motion).toBe("reduce");
@@ -1070,7 +1073,7 @@ describe("Language", () => {
   it("defaults to Uzbek on a fresh profile and sets <html lang>", async () => {
     connected();
     render(<App />);
-    await screen.findByText(t("home.capabilities.ofTotal", { total: 6 }));
+    await screen.findByText(uz.core.noModel);
     expect(document.documentElement.lang).toBe("uz");
   });
 
@@ -1086,9 +1089,11 @@ describe("Language", () => {
     expect(document.documentElement.lang).toBe("en");
     expect(window.localStorage.getItem("hamza.locale")).toBe("en");
     // Capability text comes from the catalog by id, so the registry reads English too.
+    await go("#/settings/about");
     const list = screen.getByRole("list", { name: en.settings.registry.listLabel });
     expect(within(list).getAllByText(en.capabilities.video.generate.title).length).toBeGreaterThan(0);
 
+    await go("#/settings");
     fireEvent.click(screen.getByRole("radio", { name: new RegExp(uz.language.uz) }));
     expect(screen.getByRole("heading", { level: 1, name: uz.destinations.settings.title })).toBeTruthy();
     expect(document.documentElement.lang).toBe("uz");
@@ -1099,7 +1104,7 @@ describe("Language", () => {
     window.localStorage.setItem("hamza.locale", "en");
     connected();
     render(<App />);
-    expect(await screen.findByText("of 6 available")).toBeTruthy();
+    expect(await screen.findByText(en.core.noModel)).toBeTruthy();
     expect(document.documentElement.lang).toBe("en");
   });
 });

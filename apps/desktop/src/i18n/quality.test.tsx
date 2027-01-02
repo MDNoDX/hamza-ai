@@ -376,7 +376,10 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("rendered app in Uzbek", () => {
-  const routes = ALL_DESTINATIONS.map((d) => d.id);
+  const routes = [
+    ...ALL_DESTINATIONS.map((d) => d.id as string),
+    ...["models", "voice", "privacy", "about"].map((group) => `settings/${group}`),
+  ];
 
   it("not connected: every route is free of English words", async () => {
     mocks.isTauri.mockReturnValue(false);
@@ -391,7 +394,7 @@ describe("rendered app in Uzbek", () => {
     mocks.capabilities.mockResolvedValue(CAPS);
     mocks.auditSummary.mockResolvedValue(AUDIT);
     render(<App />);
-    await screen.findByText(uz.core.connected);
+    await screen.findByText(uz.core.noModel);
     for (const route of routes) {
       const text = await visit(`#/${route}`);
       expectNoEnglish(text, `ready ${route}`);
@@ -466,12 +469,14 @@ describe("provider settings, usage ledger and tasks", () => {
     mocks.capabilities.mockResolvedValue(CAPS);
     mocks.auditSummary.mockResolvedValue(AUDIT);
     render(<App />);
-    await screen.findByText(uz.core.connected);
-    await visit("#/settings");
+    await screen.findByText(uz.core.noModel);
+    await visit("#/settings/privacy");
+    await screen.findByText(new RegExp(uz.grants.scopeAny));
+    expectNoEnglish(visibleText(), "settings permissions");
+    await visit("#/settings/models");
     await screen.findAllByText(uz.providers.state.noKey);
     await screen.findByText(uz.providers.free.rate_limited);
     await screen.findByText(uz.providers.freeTrains);
-    await screen.findByText(new RegExp(uz.grants.scopeAny));
     await screen.findByText(uz.usage.outcome.cancelled);
     let text = visibleText();
     expectNoEnglish(text, "settings providers/usage");
@@ -493,8 +498,8 @@ describe("rendered app in English", () => {
     mocks.capabilities.mockResolvedValue(CAPS);
     mocks.auditSummary.mockResolvedValue(AUDIT);
     render(<App />);
-    await screen.findByText(en.core.connected);
-    for (const route of ["home", "ask", "settings", "storage"]) {
+    await screen.findByText(en.core.noModel);
+    for (const route of ["home", "ask", "settings", "settings/models", "settings/voice", "settings/about", "storage"]) {
       const text = await visit(`#/${route}`);
       expect(text.replace(en.language.uz, "")).not.toMatch(/[ʻʼ]/u);
     }

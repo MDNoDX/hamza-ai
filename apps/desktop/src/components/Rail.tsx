@@ -1,6 +1,7 @@
 import { useRef, type KeyboardEvent } from "react";
 import { useI18n } from "../i18n";
 import { SECTIONS, type SectionId } from "../navigation";
+import { IS_WINDOWS } from "../platform";
 import { hrefFor } from "../router";
 import { BrandMark } from "./BrandMark";
 import { SECTION_ICONS } from "./icons";
@@ -46,7 +47,7 @@ export function Rail({ active }: { active: SectionId }) {
                 className="rail__link"
                 href={hrefFor(landing)}
                 aria-current={current ? "page" : undefined}
-                aria-keyshortcuts={`Meta+${i + 1}`}
+                aria-keyshortcuts={`${IS_WINDOWS ? "Control" : "Meta"}+${i + 1}`}
                 title={t("nav.shortcut", { section: t(`nav.sections.${section.id}`), n: i + 1 })}
               >
                 <span className="rail__icon">

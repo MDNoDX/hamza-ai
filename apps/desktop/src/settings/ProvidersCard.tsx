@@ -1,7 +1,7 @@
 import { Button, Card, EmptyState, Skeleton, StatusBadge, type StatusTone } from "@hamza/ui";
 import { useCallback, useEffect, useId, useState, type FormEvent } from "react";
 import type { ProviderTestResult, ProviderView, RoutingView } from "@hamza/ipc-types";
-import { errorCode } from "../core";
+import { errorCode, useCoreActions } from "../core";
 import { useI18n, type I18n, type MessageKey } from "../i18n";
 import { ipc, isTauri } from "../ipc";
 
@@ -43,6 +43,11 @@ export function ProvidersCard() {
       .catch((e: unknown) => setLoad({ kind: "error", code: errorCode(e) }));
   }, []);
   useEffect(refresh, [refresh]);
+  const { refresh: refreshCore } = useCoreActions();
+  const changed = useCallback(() => {
+    refresh();
+    void refreshCore?.(); // a new key can open the chat, a removed one closes it
+  }, [refresh, refreshCore]);
 
   return (
     <Card
@@ -62,7 +67,7 @@ export function ProvidersCard() {
       {load.kind === "ready" && (
         <ul className="providers" aria-label={t("providers.listLabel")}>
           {load.list.map((p) => (
-            <ProviderRow key={p.id} provider={p} onChanged={refresh} />
+            <ProviderRow key={p.id} provider={p} onChanged={changed} />
           ))}
         </ul>
       )}
@@ -127,10 +132,20 @@ function ProviderRow({ provider: p, onChanged }: { provider: ProviderView; onCha
   const status = providerStatus(p, i18n);
   const [error, setError] = useState<string | null>(null);
   const [test, setTest] = useState<ProviderTestResult | "running" | null>(null);
-  const act = (work: Promise<unknown>) => {
+  const [saved, setSaved] = useState(false);
+  const act = (work: Promise<unknown>, savedKey = false) => {
     setError(null);
-    work.then(onChanged).catch((e: unknown) => setError(errorCode(e)));
+    setTest(null);
+    setSaved(false);
+    work
+      .then(() => {
+        setSaved(savedKey);
+        onChanged();
+      })
+      .catch((e: unknown) => setError(errorCode(e)));
   };
+  // Nothing to switch or limit before there is a key.
+  const connected = !p.requiresKey || p.keyPresent;
   const installed = p.models.filter((m) => m.installed);
 
   return (
@@ -175,7 +190,7 @@ function ProviderRow({ provider: p, onChanged }: { provider: ProviderView; onCha
 
       {p.requiresKey && !p.keyPresent && p.keyUrl && (
         <div className="provider__row">
-          <Button variant="ghost" size="sm" onClick={() => act(ipc.providerOpenKeyPage(p.id))}>
+          <Button size="sm" onClick={() => act(ipc.providerOpenKeyPage(p.id))}>
             {t("providers.getKey")}
           </Button>
           <span className="provider__meta">{t("providers.getKeyHint")}</span>
@@ -185,33 +200,40 @@ function ProviderRow({ provider: p, onChanged }: { provider: ProviderView; onCha
       {p.requiresKey && (
         <KeyRow
           provider={p}
-          onSave={(key) => act(ipc.providerSetKey(p.id, key))}
+          onSave={(key) => act(ipc.providerSetKey(p.id, key), true)}
           onRemove={() => act(ipc.providerRemoveKey(p.id))}
         />
       )}
 
-      <div className="provider__row">
-        <label className="chat-toolbar__check">
-          <input type="checkbox" checked={p.enabled} onChange={(e) => act(ipc.providerSetEnabled(p.id, e.target.checked))} />
-          <span>{t("providers.enabled")}</span>
-        </label>
-        {(p.locality === "local" || p.keyPresent) && (
-          <Button
-            variant="ghost"
-            size="sm"
-            disabled={test === "running"}
-            onClick={() => {
-              setTest("running");
-              void ipc
-                .providerTest(p.id)
-                .then(setTest)
-                .catch((e: unknown) => setTest({ ok: false, modelCount: 0, errorCode: errorCode(e) }));
-            }}
-          >
-            {t("providers.test")}
-          </Button>
-        )}
-      </div>
+      {(connected || !p.enabled) && (
+        <div className="provider__row">
+          <label className="chat-toolbar__check">
+            <input type="checkbox" checked={p.enabled} onChange={(e) => act(ipc.providerSetEnabled(p.id, e.target.checked))} />
+            <span>{t("providers.enabled")}</span>
+          </label>
+          {(p.locality === "local" || p.keyPresent) && (
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={test === "running"}
+              onClick={() => {
+                setTest("running");
+                void ipc
+                  .providerTest(p.id)
+                  .then(setTest)
+                  .catch((e: unknown) => setTest({ ok: false, modelCount: 0, errorCode: errorCode(e) }));
+              }}
+            >
+              {t("providers.test")}
+            </Button>
+          )}
+        </div>
+      )}
+      {saved && p.keyPresent && test === null && (
+        <p className="provider__result" role="status">
+          {t("providers.savedHint")}
+        </p>
+      )}
       {test !== null && (
         <p className="provider__result" role="status">
           {test === "running"
@@ -222,7 +244,9 @@ function ProviderRow({ provider: p, onChanged }: { provider: ProviderView; onCha
         </p>
       )}
 
-      {p.locality === "cloud" && <BudgetRow provider={p} onSave={(v) => act(ipc.providerSetBudget(p.id, v))} />}
+      {p.locality === "cloud" && (connected || p.monthlyBudgetUsdMicros !== null) && (
+        <BudgetRow provider={p} onSave={(v) => act(ipc.providerSetBudget(p.id, v))} />
+      )}
       {error && <ErrorLine code={error} />}
     </li>
   );

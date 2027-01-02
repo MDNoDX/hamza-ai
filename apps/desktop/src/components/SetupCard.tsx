@@ -1,55 +1,97 @@
+import type { ProviderView } from "@hamza/ipc-types";
 import { Button, Card } from "@hamza/ui";
 import { useCallback, useEffect, useState } from "react";
-import type { ProviderView } from "@hamza/ipc-types";
+import { useCoreActions } from "../core";
 import { useI18n } from "../i18n";
 import { ipc, isTauri } from "../ipc";
 import { hrefFor } from "../router";
+import { CopyText } from "./CopyText";
+import { LanguageChoice } from "./LanguageChoice";
 
-/** Terminal commands, the same in every language. */
+/** The same in every language. */
+const OLLAMA_SITE = "https://ollama.com/download";
 const PULL = "ollama pull qwen3:8b";
 const PULL_SMALL = "ollama pull qwen3:4b";
 
-/** First steps for a new owner: shown only while the core reports no model that can answer. */
-export function SetupCard() {
+/**
+ * The two ways to get a model, for an owner who has none. The page shows it while the registry
+ * reports no chat; a check that finds one updates the registry, and the page moves on by itself.
+ */
+export function SetupCard({ language = false }: { language?: boolean }) {
   const { t } = useI18n();
-  const [providers, setProviders] = useState<ProviderView[] | null>(null);
-  const [checking, setChecking] = useState(false);
-  const check = useCallback(() => {
+  const { refresh } = useCoreActions();
+  const [ollama, setOllama] = useState<ProviderView | undefined>();
+  const [check, setCheck] = useState<"idle" | "checking" | "none">("idle");
+
+  const look = useCallback(async () => {
     if (!isTauri()) return;
-    setChecking(true);
-    void ipc
-      .providersList()
-      .then(setProviders)
-      .catch(() => undefined)
-      .finally(() => setChecking(false));
+    const list = await ipc.providersList().catch(() => null);
+    if (list) setOllama(list.find((p) => p.id === "ollama"));
   }, []);
   useEffect(() => {
-    check();
-    // Back from installing Ollama or a model: look again.
-    window.addEventListener("focus", check);
-    return () => window.removeEventListener("focus", check);
-  }, [check]);
+    void look();
+    // Back from installing Ollama: the next step changes (the core looks for a model itself).
+    const onFocus = () => void look();
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, [look]);
 
-  // The voice server is not a chat model.
-  if (!providers || providers.some((p) => p.usable && p.id !== "ai-voice")) return null;
-  const ollama = providers.find((p) => p.id === "ollama");
+  const recheck = async () => {
+    setCheck("checking");
+    await Promise.all([look(), refresh?.()]);
+    setCheck("none"); // Found one? Then this card is already gone.
+  };
+
   return (
-    <Card title={t("home.setup.title")} description={t("home.setup.lead")} className="setup">
-      <h3 className="setup__title">{t("home.setup.localTitle")}</h3>
-      <p>{t(ollama?.reachable ? "home.setup.localRunning" : "home.setup.localInstall")}</p>
-      <p>
-        {t("home.setup.localModel")} <code>{PULL}</code>
-      </p>
-      <p>
-        {t("home.setup.localSmall")} <code>{PULL_SMALL}</code>
-      </p>
-      <h3 className="setup__title">{t("home.setup.cloudTitle")}</h3>
-      <p>{t("home.setup.cloudBody")}</p>
-      <div className="setup__actions">
-        <Button variant="primary" size="sm" disabled={checking} onClick={check}>
-          {t("home.setup.recheck")}
-        </Button>
-        <a href={hrefFor("settings")}>{t("home.setup.openSettings")}</a>
+    <Card
+      title={t("home.setup.title")}
+      description={t("home.setup.lead")}
+      className="setup"
+      aside={language ? <LanguageChoice compact /> : undefined}
+    >
+      <div className="setup__ways">
+        <section className="setup__way" aria-labelledby="setup-cloud">
+          <h3 id="setup-cloud" className="setup__title">
+            {t("home.setup.cloudTitle")}
+          </h3>
+          <p>{t("home.setup.cloudFor")}</p>
+          <p className="muted">{t("home.setup.cloudBody")}</p>
+          <p>
+            <a className="hz-button hz-button--primary hz-button--md" href={hrefFor("settings", "models")}>
+              {t("home.setup.cloudAction")}
+            </a>
+          </p>
+        </section>
+        <section className="setup__way" aria-labelledby="setup-local">
+          <h3 id="setup-local" className="setup__title">
+            {t("home.setup.localTitle")}
+          </h3>
+          <p>{t("home.setup.localFor")}</p>
+          {ollama?.reachable ? (
+            <p>{t("home.setup.localRunning")}</p>
+          ) : (
+            <div>
+              <p className="muted">{t("home.setup.localInstall")}</p>
+              <CopyText text={OLLAMA_SITE} />
+            </div>
+          )}
+          <div>
+            <p className="muted">{t("home.setup.localModel")}</p>
+            <CopyText text={PULL} />
+          </div>
+          <div>
+            <p className="muted">{t("home.setup.localSmall")}</p>
+            <CopyText text={PULL_SMALL} />
+          </div>
+          <p>
+            <Button disabled={check === "checking"} onClick={() => void recheck()}>
+              {t("home.setup.recheck")}
+            </Button>
+          </p>
+          <p className="setup__result" role="status">
+            {check === "checking" ? t("home.setup.checking") : check === "none" ? t("home.setup.stillNone") : ""}
+          </p>
+        </section>
       </div>
     </Card>
   );

@@ -1,9 +1,10 @@
 import { Button, StatusBadge } from "@hamza/ui";
 import { useEffect, useRef, type ReactNode } from "react";
-import { useCore, type CoreState } from "../core";
+import { modelPlace, useCore, type CoreState } from "../core";
 import { hasShortcutKey } from "../platform";
 import { useI18n } from "../i18n";
 import { SECTIONS, sectionOf, type DestinationId } from "../navigation";
+import { hrefFor } from "../router";
 import { RefreshIcon } from "./icons";
 import { Rail } from "./Rail";
 import { SectionTabs } from "./SectionTabs";
@@ -14,13 +15,26 @@ function CoreBadge({ state }: { state: CoreState }) {
     case "loading":
       return <StatusBadge tone="neutral" label={t("core.connecting")} />;
     case "ready":
-      return <StatusBadge tone="available" label={t("core.connected")} />;
+      return <ModelBadge state={state} />;
     case "not-connected":
       return <StatusBadge tone="missing" label={t("core.notConnected")} />;
     case "error":
       return <StatusBadge tone="blocked" label={t("core.error")} />;
   }
 }
+
+/** Can anything answer, and where do questions go? The registry says. */
+function ModelBadge({ state }: { state: CoreState }) {
+  const { t } = useI18n();
+  const place = modelPlace(state);
+  return (
+    <a className="topbar__model" href={hrefFor("settings", "models")}>
+      <StatusBadge tone={place === "none" ? "missing" : "neutral"} label={t(MODEL_TEXT[place])} />
+    </a>
+  );
+}
+
+const MODEL_TEXT = { none: "core.noModel", local: "core.modelLocal", cloud: "core.modelCloud", both: "core.modelBoth" } as const;
 
 export function AppShell({
   route,
@@ -93,7 +107,8 @@ export function AppShell({
           </div>
         </header>
         <SectionTabs section={section} active={route} />
-        <main id="main" className="page" key={route}>
+        {/* While loading there is nothing inside to focus, so the keyboard scrolls the page itself. */}
+        <main id="main" className="page" key={route} tabIndex={state.kind === "loading" ? 0 : undefined}>
           {children}
         </main>
       </div>

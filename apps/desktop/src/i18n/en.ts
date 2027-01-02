@@ -3,7 +3,6 @@ import type { Messages } from "./types";
 /** English catalog. Typed to the shape of `uz.ts`: a missing or extra key is a compile error. */
 export const en: Messages = {
   common: {
-    loading: "Loading…",
     notRegistered: "Not registered",
     unknownError: "unknown error",
   },
@@ -52,19 +51,22 @@ export const en: Messages = {
 
   core: {
     connecting: "Connecting…",
-    connected: "Core connected",
-    notConnected: "Core not connected",
-    error: "Core error",
-    refreshAria: "Refresh core status",
+    notConnected: "Not connected to the app",
+    error: "Error",
+    noModel: "No model connected",
+    modelLocal: "Local model",
+    modelCloud: "Cloud model",
+    modelBoth: "Local and cloud",
+    refreshAria: "Refresh status",
     refresh: "Refresh",
   },
 
   coreNotice: {
-    notConnectedTitle: "Core not connected",
+    notConnectedTitle: "This window is not connected to the app",
     notConnectedBody:
-      "This window is running outside the HAMZA app, so there is no core to ask about {subject}. Start it with {command}.",
-    errorTitle: "Core error",
-    errorBadge: "Error",
+      "This window was opened outside the HAMZA app, so it has no data about {subject}. Start the app with {command}.",
+    errorTitle: "HAMZA could not read its data",
+    retry: "Try again",
     subjects: {
       capabilities: "capabilities",
       auditLog: "the audit log",
@@ -198,7 +200,7 @@ export const en: Messages = {
       live: { title: "Hands-free voice", description: "Speak without pressing a button: the end of each sentence is detected on this Mac, then the turn goes to your speech-to-text model. With headphones it keeps listening while it speaks, so you can interrupt; on speakers it waits, so it does not hear itself." },
       mic: {
         title: "Microphone",
-        description: "Listen through the Mac's microphone; only the sound level is used so far, no audio is kept.",
+        description: "Listen through the Mac's microphone; no audio is kept.",
       },
     },
     documents: {
@@ -348,41 +350,38 @@ export const en: Messages = {
       afternoon: "Good afternoon",
       evening: "Good evening",
     },
-    zoneSource: "{zone} · from your Mac's clock",
   },
 
   home: {
     setup: {
-      title: "Get started: connect a model to HAMZA",
-      lead: "No model can answer yet. Pick one of two ways — both start free.",
-      localTitle: "1. On this Mac (private, works offline)",
-      localInstall: "Install Ollama from ollama.com/download and open it.",
-      localModel: "Download a model in Terminal (for 16 GB of memory):",
+      title: "Connect a model so HAMZA can answer",
+      lead: "You set it up once, and you can start free either way.",
+      cloudTitle: "A cloud model",
+      cloudFor: "The quicker way. Your questions go over the internet to the provider you choose.",
+      cloudBody: "Get a key from a provider with a free tier and paste it into HAMZA. The key is stored only in the macOS Keychain.",
+      cloudAction: "Add a key",
+      localTitle: "A model on this Mac",
+      localFor: "Private and offline: your questions stay on the Mac. Needs more than 5 GB of free space.",
+      localInstall: "Install the Ollama app and open it:",
+      localRunning: "Ollama is running, only the model is missing.",
+      localModel: "Download the model in Terminal (for 16 GB of memory):",
       localSmall: "A lighter model for a Mac with 8 GB:",
-      localRunning: "Ollama is running — only the model is missing.",
-      cloudTitle: "2. A cloud model (uses no Mac memory)",
-      cloudBody: "Add a key of a provider with a free tier in Settings → Providers. The key is stored only in the macOS Keychain.",
-      openSettings: "Open Settings",
+      copy: "Copy: {text}",
       recheck: "Check again",
+      checking: "Checking…",
+      stillNone: "No model found yet. Finish one of the two ways above, then check again.",
+      paused: "The {provider} key was rejected or the account has no credit, so HAMZA cannot answer right now.",
+      unusable: "None of the connected models can answer right now.",
+      fix: "Open model settings",
     },
-    hero: {
-      facts: "This build",
-      build: "Build",
-      summon: "Call from any app",
-      auditChain: "Audit chain",
-      core: "Core",
-      coreConnecting: "Connecting…",
-      coreError: "Error — see below",
-      coreNotConnected: "Not connected",
+    loading: "Reading HAMZA's status…",
+    ask: {
+      voice: "Talk by voice",
+      summon: "Call from any app:",
     },
-    capabilities: {
-      title: "Capabilities",
-      description: "Counted from the capability registry. Nothing is shown as working until it is.",
-      loading: "Loading capabilities…",
-      ofTotal: "of {total} available",
-      meterItem: "{value} {label}",
-      workingNow: "Working now",
-      registryLink: "Full registry in Settings",
+    tools: {
+      title: "Quick links",
+      withoutModel: "Opens without a model too",
     },
     metrics: {
       title: "Mac metrics",
@@ -413,7 +412,6 @@ export const en: Messages = {
     },
     activity: {
       title: "Recent activity",
-      loading: "Loading activity…",
       records: {
         one: "{count} append-only record",
         other: "{count} append-only records",
@@ -421,13 +419,6 @@ export const en: Messages = {
       emptyTitle: "No activity yet",
       emptyBody: "Actions HAMZA takes will be recorded here.",
       open: "Open activity",
-    },
-    roadmap: {
-      title: "Coming next",
-      description: "Planned capabilities by roadmap phase, as the registry reports them.",
-      loading: "Loading roadmap…",
-      nothing: "Nothing is planned in this build's registry.",
-      phase: "Phase {phase}",
     },
   },
 
@@ -457,19 +448,24 @@ export const en: Messages = {
   ask: {
     thread: "Messages",
     newKey: "Get a new key",
-    newKeyFailed: "The page did not open: open it from Settings → AI providers.",
-    checking: "Checking chat status…",
-    noCore: "Not connected: the HAMZA core is not available in this window.",
-    noChat: "Not connected: no chat capability is registered in this build.",
-    notConnectedYet: "Not connected yet — {parts}.",
-    part: "{title}: {status}",
-    welcomeTitle: "Chat is not connected yet",
-    welcomeLead:
-      "This is where you talk to HAMZA. No model is connected right now, so nothing you type is sent anywhere. Add an API key in Settings or start Ollama.",
-    loading: "Loading chat status…",
-    approvalsTitle: "Approvals before actions",
+    newKeyFailed: "The page did not open: open it from Settings → Models.",
+    checking: "Checking for a model…",
+    noCore: "This window is not connected to the app, so nothing is sent.",
+    noChat: "This build has no chat.",
+    noModel: "No model is connected yet, so messages are not sent.",
+    approvalWaiting: "Waiting for your approval: {tool}",
+    startersLabel: "Example questions",
+    starters: {
+      plan: {
+        label: "Study plan",
+        text: "My exam is in 7 days and I have 2 hours a day. Topics: … Make me a day-by-day plan.",
+      },
+      letter: { label: "Formal letter", text: "Write a formal letter for me. To: … About: … Main point: …" },
+      translate: { label: "Translation", text: "Translate this text into natural Uzbek: …" },
+      explain: { label: "Explain", text: "Explain … to me in simple words with one example." },
+    },
     approvalsBody:
-      "When HAMZA wants to change something on your Mac, it will stop and show an approval card with the exact preview and the risk level. Nothing runs until you approve it.",
+      "Before HAMZA changes anything on your Mac, it shows what it will do and waits for your permission.",
     readyTitle: "What shall we talk about?",
     readyLead:
       "Ask a question or give a task. The local model keeps data on your Mac; a cloud model is used only for providers you added a key for.",
@@ -523,6 +519,8 @@ export const en: Messages = {
     stopped: "Stopped.",
     copy: "Copy",
     copied: "Copied",
+    retry: "Send again",
+    fixModel: "Open model settings",
   },
 
   approval: {
@@ -847,6 +845,7 @@ export const en: Messages = {
     removeKey: "Remove key",
     keyLabel: "{provider} API key",
     keyPlaceholder: "Paste the API key here",
+    savedHint: "Key saved. Try it with “Test connection”.",
     saveKey: "Save",
     cancel: "Cancel",
     budgetLabel: "Monthly budget (USD)",
@@ -886,6 +885,8 @@ export const en: Messages = {
       error: "Something went wrong",
       sleep: "Paused",
     },
+    noModel: "Waiting for a model",
+    cannotAnswer: "Cannot answer right now",
   },
   mic: {
     start: "Turn on microphone",
@@ -894,7 +895,11 @@ export const en: Messages = {
     device: "Microphone:",
     silent:
       "No sound is coming from the microphone. Allow HAMZA in System Settings → Privacy & Security → Microphone.",
-    note: "Only the sound level is used for now; speech recognition comes next. No audio is kept.",
+    note: "Only the sound level is shown. No audio is kept or sent anywhere.",
+    level: "Sound level",
+    openSettings: "Open microphone permission",
+    checkTitle: "Check the microphone",
+    checkLead: "Turn it on and say a few words: the bar follows your voice.",
   },
   voice: {
     title: "Voice",
@@ -903,7 +908,7 @@ export const en: Messages = {
     off: "Off",
     cloudNote: "Cloud: the recording is sent to this provider's servers.",
     trains: "On the free tier the provider uses data to improve its products — don't say anything confidential.",
-    noKey: "No API key for this provider yet (Providers section).",
+    noKey: "No API key for this provider yet (Models section).",
     wake: "In hands-free mode, answer only when called “Hamza”",
     wakeHint: "Speech that does not start with “Hamza” is dropped and not saved. For 12 seconds after a call the name is not needed. The speech model stays in memory while listening.",
     wakeNeedsLocal: "This needs a speech-to-text model that runs on this Mac: otherwise speech not meant for HAMZA would go to the cloud too.",
@@ -1101,7 +1106,7 @@ export const en: Messages = {
     loading: "Loading status…",
     unknownTitle: "Status unknown",
     unknownBody:
-      "Without the HAMZA core this window cannot tell what {name} can do. Nothing here works yet.",
+      "Until it is connected to the app, this window cannot tell what {name} can do. Nothing here works yet.",
     notRegisteredTitle: "Not registered",
     notRegisteredBody: "No capability for {name} is registered in this build.",
     availableTitle: "{name} has a working capability",
@@ -1142,8 +1147,23 @@ export const en: Messages = {
     registry: {
       title: "Capability registry",
       description: "Every capability this build knows about, with its live status.",
-      loading: "Loading registry…",
       listLabel: "All capabilities",
+      ofTotal: "of {total} available",
+      meterItem: "{value} {label}",
+    },
+    roadmap: {
+      title: "Coming next",
+      description: "Planned capabilities that do not work yet, by phase.",
+      nothing: "Nothing is planned in this build.",
+      phase: "Phase {phase}",
+    },
+    groups: {
+      label: "Settings sections",
+      general: "General",
+      models: "Models",
+      voice: "Voice",
+      privacy: "Permissions",
+      about: "About",
     },
     motion: {
       title: "Motion",

@@ -7,8 +7,24 @@ export function parseHash(hash: string): DestinationId {
   return isDestinationId(id) ? id : "home";
 }
 
-export function hrefFor(id: DestinationId): string {
-  return `#/${id}`;
+/** `part` opens one part of a page (Settings groups): `#/settings/models`. */
+export function hrefFor(id: DestinationId, part?: string): string {
+  return part ? `#/${id}/${part}` : `#/${id}`;
+}
+
+/** The part of the page named in the hash, or an empty string. */
+export function parsePart(hash: string): string {
+  return hash.replace(/^#\/?/, "").split(/[/?]/)[1] ?? "";
+}
+
+export function usePart(): string {
+  const [part, setPart] = useState(() => parsePart(window.location.hash));
+  useEffect(() => {
+    const onChange = () => setPart(parsePart(window.location.hash));
+    window.addEventListener("hashchange", onChange);
+    return () => window.removeEventListener("hashchange", onChange);
+  }, []);
+  return part;
 }
 
 export function useRoute(): [DestinationId, (id: DestinationId) => void] {

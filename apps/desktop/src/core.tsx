@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { ipc, isTauri, type AppInfo, type AuditSummary, type CapabilityView } from "./ipc";
 
 export type CoreState =
@@ -30,40 +30,78 @@ export async function loadCore(): Promise<CoreState> {
   }
 }
 
+/** Where a connected chat model runs, from the registry only. */
+export type ModelPlace = "none" | "local" | "cloud" | "both";
+
+export function modelPlace(state: CoreState): ModelPlace {
+  if (state.kind !== "ready") return "none";
+  const on = (id: string) => state.capabilities.some((c) => c.id === id && c.status.status === "available");
+  const local = on("chat.local");
+  const cloud = on("chat.cloud");
+  return local && cloud ? "both" : local ? "local" : cloud ? "cloud" : "none";
+}
+
+/** True when the registry says at least one chat capability is Available. */
+export function chatAvailable(state: CoreState): boolean {
+  return modelPlace(state) !== "none";
+}
+
 interface CoreContextValue {
   state: CoreState;
+  /** Reads the snapshot again and shows that it is loading. */
   reload: () => void;
+  /** Reads it again in place: the page stays as it is until the new snapshot is here. */
+  refresh: () => Promise<void>;
 }
 
 const CoreContext = createContext<CoreContextValue | null>(null);
 
-/** Loads the read-only core snapshot once and shares it with every page. */
+/** Loads the read-only core snapshot and shares it with every page. */
 export function CoreProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<CoreState>({ kind: "loading" });
-  const [reloadKey, setReloadKey] = useState(0);
+  const latest = useRef(0);
+
+  const refresh = useCallback(async () => {
+    const mine = ++latest.current;
+    const next = await loadCore();
+    if (mine !== latest.current) return; // a newer read is on its way
+    // One failed background read does not take away what is already on the screen.
+    setState((current) => (current.kind === "ready" && next.kind !== "ready" ? current : next));
+  }, []);
 
   useEffect(() => {
-    let cancelled = false;
-    void loadCore().then((next) => {
-      if (!cancelled) setState(next);
-    });
+    void refresh();
     return () => {
-      cancelled = true;
+      latest.current++;
     };
-  }, [reloadKey]);
+  }, [refresh]);
 
   const reload = useCallback(() => {
     setState({ kind: "loading" });
-    setReloadKey((k) => k + 1);
-  }, []);
+    void refresh();
+  }, [refresh]);
 
-  return <CoreContext.Provider value={{ state, reload }}>{children}</CoreContext.Provider>;
+  // Back from installing Ollama, a model or making a key: look again, until something can answer.
+  const waiting = state.kind === "error" || (state.kind === "ready" && !chatAvailable(state));
+  useEffect(() => {
+    if (!waiting) return;
+    const look = () => void refresh();
+    window.addEventListener("focus", look);
+    return () => window.removeEventListener("focus", look);
+  }, [waiting, refresh]);
+
+  return <CoreContext.Provider value={{ state, reload, refresh }}>{children}</CoreContext.Provider>;
 }
 
 export function useCore(): CoreContextValue {
   const value = useContext(CoreContext);
   if (!value) throw new Error("useCore must be used inside <CoreProvider>");
   return value;
+}
+
+/** For shared parts that are also rendered without a core: nothing to call there. */
+export function useCoreActions(): Partial<Pick<CoreContextValue, "reload" | "refresh">> {
+  return useContext(CoreContext) ?? {};
 }
 
 /**

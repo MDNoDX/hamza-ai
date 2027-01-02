@@ -1,7 +1,7 @@
 /**
  * Navigation model: 6 primary sections in the rail; their pages appear as secondary tabs only
  * inside their section ("contextual, not all at once"). Only pages that do something are here:
- * planned features are listed on Home and in Settings, straight from the capability registry.
+ * planned features are listed in Settings → About, straight from the capability registry.
  * `capabilities` links a destination to registry ids — the only source of its status.
  * Titles and summaries live in the i18n catalog (`destinations.<id>.title|summary`,
  * `nav.sections.<id>`).

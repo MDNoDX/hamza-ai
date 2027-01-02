@@ -1,59 +1,46 @@
-import { Button, EmptyState, Skeleton, StatusBadge, type StatusTone } from "@hamza/ui";
+import { Button, Skeleton, StatusBadge, type StatusTone } from "@hamza/ui";
 import { useEffect, useState } from "react";
 import type { ModelRefView, ProviderView } from "@hamza/ipc-types";
 import { ApprovalCard } from "../ask/ApprovalCard";
 import { KEY_NOTICES, NewKeyButton } from "../ask/NewKeyButton";
-import { Composer } from "../ask/Composer";
+import { Composer, useInsert } from "../ask/Composer";
 import { takeAskDraft } from "../ask/handoff";
 import { HandsFree } from "../voice/HandsFree";
 import { TalkButton } from "../voice/TalkButton";
 import { useMic } from "../voice/mic";
+import { MicProblem } from "../voice/MicProblem";
 import { ReadAloud } from "../voice/ReadAloud";
 import { useSpeech } from "../voice/speech";
 import { MessageList } from "../ask/MessageList";
 import { newId, useAskSession } from "../ask/session";
 import { useSend } from "../ask/send";
+import { Starters } from "../ask/Starters";
 import { Orb } from "../orb/Orb";
 import { deriveOrbState } from "../orb/orbState";
 import { isRunning, type AskState, type PlanState, type ToolActivity } from "../ask/run";
-import { pickCapabilities, useCore, type CoreState } from "../core";
+import { chatAvailable, modelPlace, pickCapabilities, useCore, type CoreState, type ModelPlace } from "../core";
 import { CoreNotice } from "../components/CoreNotice";
-import { AskIcon, ShieldIcon } from "../components/icons";
+import { ProviderProblem, useProviderProblem, useRestingLabel, type Problem } from "../components/ProviderProblem";
+import { SetupCard } from "../components/SetupCard";
 import { useI18n, type I18n } from "../i18n";
 import { ipc, isTauri } from "../ipc";
 import { DESTINATIONS } from "../navigation";
-import { presentStatus } from "../status";
-
-const CHAT_IDS = DESTINATIONS.ask.capabilities;
-
-/** True when the registry says at least one chat capability is Available. */
-export function chatAvailable(state: CoreState): boolean {
-  if (state.kind !== "ready") return false;
-  return pickCapabilities(state.capabilities, CHAT_IDS).found.some((c) => c.status.status === "available");
-}
 
 /** Why the composer cannot send, from the registry; `undefined` when chat is available. */
 export function chatDisabledReason(state: CoreState, i18n: I18n): string | undefined {
   const { t } = i18n;
   if (state.kind === "loading") return t("ask.checking");
   if (state.kind !== "ready") return t("ask.noCore");
-  const { found } = pickCapabilities(state.capabilities, CHAT_IDS);
-  if (found.length === 0) return t("ask.noChat");
   if (chatAvailable(state)) return undefined;
-  const parts = found.map((c) =>
-    t("ask.part", {
-      title: i18n.capabilityTitle(c.id, c.title),
-      status: presentStatus(c.status, c, i18n).label,
-    }),
-  );
-  return t("ask.notConnectedYet", { parts: parts.join(" · ") });
+  const { found } = pickCapabilities(state.capabilities, DESTINATIONS.ask.capabilities);
+  return t(found.length === 0 ? "ask.noChat" : "ask.noModel");
 }
 
 export function AskPage() {
   const { state } = useCore();
   const i18n = useI18n();
   const { ask, dispatch, conversationId, localOnly, setLocalOnly, model, setModel, restored } = useAskSession();
-  const providers = useProviders(state.kind === "ready");
+  const providers = useProviders(modelPlace(state));
   const reason = chatDisabledReason(state, i18n);
   const running = isRunning(ask);
   const runId = ask.run.runId;
@@ -61,10 +48,7 @@ export function AskPage() {
   const speech = useSpeech();
   const speaking = speech.status.kind === "playing";
   // Text handed over by another page (e.g. Documents → "Ask HAMZA") goes into the field once.
-  const [dictated, setDictated] = useState<{ seq: number; text: string } | null>(() => {
-    const draft = takeAskDraft();
-    return draft ? { seq: 1, text: draft } : null;
-  });
+  const [insert, add] = useInsert(useState(takeAskDraft)[0]);
   const handsFreeReady =
     state.kind === "ready" &&
     pickCapabilities(state.capabilities, ["voice.live"]).found.some((c) => c.status.status === "available");
@@ -87,45 +71,64 @@ export function AskPage() {
   };
 
   const empty = ask.conversation.messages.length === 0;
+  const problem = useProviderProblem();
+  const resting = useRestingLabel(problem);
+  const approval = ask.run.approvals[0];
+  const canSend = reason === undefined && restored;
   return (
-    <div className="ask">
-      <Orb state={deriveOrbState(ask, mic.status.kind === "on", speaking)} quality="low" className="ask__orb" />
+    <div className="ask" data-approval={approval ? "" : undefined}>
+      <Orb
+        state={resting && !running ? "sleep" : deriveOrbState(ask, mic.status.kind === "on", speaking)}
+        {...(resting && !running ? { label: resting } : {})}
+        quality="low"
+        className="ask__orb"
+      />
+      <p className="sr-only" role="status">
+        {approval ? i18n.t("ask.approvalWaiting", { tool: i18n.toolTitle(approval.tool, approval.capability) }) : ""}
+      </p>
       {/* Focusable, so the keyboard can scroll it. */}
       <div className="ask__thread" role="region" aria-label={i18n.t("ask.thread")} tabIndex={0}>
-        {empty ? <AskWelcome state={state} /> : <MessageList messages={ask.conversation.messages} />}
+        {empty ? (
+          <AskWelcome state={state} problem={problem} onPick={add} />
+        ) : (
+          <MessageList messages={ask.conversation.messages} onRetry={canSend && !running ? (text) => send(text) : undefined} />
+        )}
       </div>
       <RunPanel ask={ask} />
       <div className="ask__composer">
-        <ChatToolbar
-          ask={ask}
-          enabled={reason === undefined}
-          providers={providers}
-          localOnly={localOnly}
-          onLocalOnly={setLocalOnly}
-          model={model}
-          onModel={setModel}
-          onStop={stop}
-          onPause={togglePause}
-          onNew={empty ? undefined : newConversation}
-        />
-        {reason === undefined && <ReadAloud ask={ask} localOnly={localOnly} />}
+        <div className="ask__tools">
+          <ChatToolbar
+            ask={ask}
+            enabled={reason === undefined}
+            providers={providers}
+            localOnly={localOnly}
+            onLocalOnly={setLocalOnly}
+            model={model}
+            onModel={setModel}
+            onStop={stop}
+            onPause={togglePause}
+            onNew={empty ? undefined : newConversation}
+          />
+          {reason === undefined && <ReadAloud ask={ask} localOnly={localOnly} />}
+        </div>
+        <MicProblem />
         <Composer
-          {...(dictated ? { dictated } : {})}
-          {...(reason === undefined && restored
+          {...(insert ? { insert } : {})}
+          {...(canSend
             ? {
                 voice: (
                   <>
                     {handsFreeReady && <HandsFree localOnly={localOnly} onSend={(text) => send(text)} />}
                     <TalkButton
                       localOnly={localOnly}
-                      onText={(text) => setDictated((d) => ({ seq: (d?.seq ?? 0) + 1, text }))}
+                      onText={(text) => add({ text })}
                       onSend={(text) => send(text)}
                     />
                   </>
                 ),
               }
             : {})}
-          {...(reason === undefined && restored ? { onSend: (text: string) => send(text) } : {})}
+          {...(canSend ? { onSend: (text: string) => send(text) } : {})}
           {...(reason === undefined ? {} : { disabledReason: reason })}
           {...(running ? { hint: i18n.t("ask.instructHint") } : {})}
         />
@@ -135,10 +138,10 @@ export function AskPage() {
 }
 
 /** Provider list for the model menu (only models the core says are usable now). */
-function useProviders(enabled: boolean): ProviderView[] {
+function useProviders(place: ModelPlace): ProviderView[] {
   const [providers, setProviders] = useState<ProviderView[]>([]);
   useEffect(() => {
-    if (!enabled || !isTauri()) return;
+    if (place === "none" || !isTauri()) return;
     let cancelled = false;
     void ipc
       .providersList()
@@ -149,7 +152,7 @@ function useProviders(enabled: boolean): ProviderView[] {
     return () => {
       cancelled = true;
     };
-  }, [enabled]);
+  }, [place]);
   return providers;
 }
 
@@ -326,58 +329,30 @@ function PlanView({ plan }: { plan: PlanState }) {
   );
 }
 
-function AskWelcome({ state }: { state: CoreState }) {
+function AskWelcome({ state, problem, onPick }: { state: CoreState; problem: Problem | null; onPick: Parameters<typeof Starters>[0]["onPick"] }) {
   const { t } = useI18n();
-  const available = chatAvailable(state);
+  if (state.kind === "loading") {
+    return (
+      <div className="ask-welcome" aria-busy>
+        <Skeleton lines={3} />
+      </div>
+    );
+  }
+  if (state.kind !== "ready") {
+    return (
+      <div className="ask-welcome">
+        <CoreNotice state={state} subject="chat" />
+      </div>
+    );
+  }
+  if (!chatAvailable(state)) return <SetupCard />;
   return (
     <div className="ask-welcome">
-      <div className="ask-welcome__mark" aria-hidden="true">
-        <AskIcon size={26} />
-      </div>
-      <h2 className="ask-welcome__title">{available ? t("ask.readyTitle") : t("ask.welcomeTitle")}</h2>
-      <p className="ask-welcome__lead">{available ? t("ask.readyLead") : t("ask.welcomeLead")}</p>
-      <div className="ask-welcome__status" aria-busy={state.kind === "loading" || undefined}>
-        {state.kind === "loading" && (
-          <>
-            <span className="sr-only">{t("ask.loading")}</span>
-            <Skeleton lines={2} />
-          </>
-        )}
-        <CoreNotice state={state} subject="chat" />
-        {state.kind === "ready" && <ChatStatuses state={state} />}
-      </div>
-      <EmptyState title={t("ask.approvalsTitle")} icon={<ShieldIcon size={18} />}>
-        <p>{t("ask.approvalsBody")}</p>
-      </EmptyState>
+      <h2 className="ask-welcome__title">{t("ask.readyTitle")}</h2>
+      <p className="ask-welcome__lead">{t("ask.readyLead")}</p>
+      <ProviderProblem problem={problem} />
+      <Starters onPick={onPick} />
+      <p className="ask-welcome__note">{t("ask.approvalsBody")}</p>
     </div>
-  );
-}
-
-function ChatStatuses({ state }: { state: Extract<CoreState, { kind: "ready" }> }) {
-  const i18n = useI18n();
-  const { found, unknown } = pickCapabilities(state.capabilities, CHAT_IDS);
-  return (
-    <ul className="chat-status">
-      {found.map((cap) => {
-        const s = presentStatus(cap.status, cap, i18n);
-        return (
-          <li key={cap.id} className="chat-status__item">
-            <div>
-              <p className="chat-status__title">{i18n.capabilityTitle(cap.id, cap.title)}</p>
-              <p className="chat-status__desc">{s.detail ?? i18n.capabilityDescription(cap.id, cap.description)}</p>
-            </div>
-            <StatusBadge tone={s.tone} label={s.label} />
-          </li>
-        );
-      })}
-      {unknown.map((id) => (
-        <li key={id} className="chat-status__item">
-          <p className="chat-status__title">
-            <code>{id}</code>
-          </p>
-          <StatusBadge tone="neutral" label={i18n.t("common.notRegistered")} />
-        </li>
-      ))}
-    </ul>
   );
 }

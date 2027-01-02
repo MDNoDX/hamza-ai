@@ -24,7 +24,7 @@ describe("createI18n", () => {
     expect(i18n.tryT("capabilities.nope.title")).toBeNull();
     expect(i18n.tryT("capabilities.chat")).toBeNull(); // a branch, not a string
     expect(i18n.capabilityTitle("nope.nope", "Raw title")).toBe("Raw title");
-    expect(i18n.capabilityTitle("chat.cloud", "Raw title")).toBe("Bulutli chat");
+    expect(i18n.capabilityTitle("chat.cloud", "Raw title")).toBe("Bulut modeli bilan suhbat");
   });
 
   it("chooses plural categories with Intl.PluralRules", () => {
@@ -66,7 +66,7 @@ describe("createI18n", () => {
   it("formats rich messages with node params", () => {
     const { container } = render(<p>{createI18n("en").rich("coreNotice.notConnectedBody", { subject: "chat", command: <code>x</code> })}</p>);
     expect(container.querySelector("code")?.textContent).toBe("x");
-    expect(container.textContent).toContain("ask about chat");
+    expect(container.textContent).toContain("data about chat");
   });
 });
 
