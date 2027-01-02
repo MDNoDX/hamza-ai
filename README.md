@@ -83,21 +83,30 @@ people, better Uzbek voice and models, ready-made installers, then calendar and 
 
 ## Tez boshlash · Quick start
 
+**Hozircha faqat ishlab chiquvchilar uchun.** Ommaviy imzolangan oʻrnatuvchi hali yoʻq.
+**Developer preview only.** No signed public installer is available yet.
+
 macOS (Apple silicon):
 
 ```bash
-git clone https://github.com/MDNoDX/hamza-ai.git && cd hamza-ai && scripts/install.sh
+git clone https://github.com/MDNoDX/hamza-ai.git && cd hamza-ai
+# Review scripts/install.sh first.
+scripts/install.sh --check
 ```
 
 Windows 10/11 (PowerShell):
 
 ```powershell
-git clone https://github.com/MDNoDX/hamza-ai.git; cd hamza-ai; powershell -ExecutionPolicy Bypass -File scripts\install.ps1
+git clone https://github.com/MDNoDX/hamza-ai.git; cd hamza-ai; .\scripts\install.ps1 -Check
 ```
 
+Macʼda ham kodni koʻrib chiqib, `scripts/install.sh` ni bajaring.
+On Mac, review the source before running `scripts/install.sh`. Stop if OS protection blocks it.
+Windowsʼda avval tekshiring; siyosat ruxsat etsa, kodni koʻrib chiqib `.\scripts\install.ps1` ni ishga tushiring.
+On Windows, review the source and run `.\scripts\install.ps1` only if your existing policy allows it; otherwise stop.
 Ikkala skript ham biror narsani oʻrnatishdan oldin soʻraydi. Tayyor oʻrnatuvchi fayllar chiqarilganda
-**Releases** boʻlimida turadi. · Both scripts ask before installing anything. Ready-made installers
-are on the **Releases** page once published. Details: [docs/INSTALL.md](docs/INSTALL.md).
+**Releases** boʻlimida faqat imzo va haqiqiy qurilma sinovidan keyin turadi. · Both scripts ask before installing anything. Ready-made installers
+will be on **Releases** only after signing and real-device acceptance. See [release gate](docs/RELEASE_GATE.md). Details: [docs/INSTALL.md](docs/INSTALL.md).
 
 ## Development
 

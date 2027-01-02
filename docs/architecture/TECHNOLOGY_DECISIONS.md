@@ -36,7 +36,7 @@ versions below are what research saw on 2026-12-06.
 | D25 | Code intelligence | **tree-sitter** + SQLite FTS5 incremental index; LSP client later | Full re-index per change | 03 §8 |
 | D26 | Web component (Phase 15) | **Next.js on Vercel + Better Auth** (self-hosted, MIT) + Vercel AI SDK where needed; Clerk/Supabase as alternates | Hand-rolled auth | 03 §10 |
 | D27 | Integrations | Telegram **Bot API first** (personal-account MTProto deferred: ToS §1.5 forbids AI/ML use of Telegram data, ban risk); Instagram only for professional accounts; Google via loopback + PKCE with minimal scopes, restricted Gmail scopes deferred | TDLib personal automation now; scraping | 03 §11 |
-| D28 | Distribution | Dev/early: **ad-hoc signed DMG** (user must use "Open Anyway"); public release: **Apple Developer ID + notarization** (requires paid membership); Tauri updater with own signing key, backed up | Unsigned public release | 03 §6 |
+| D28 | Distribution | Dev/early: **ad-hoc signed local build**, not for public distribution; public release: **Apple Developer ID + notarization** (requires paid membership); Tauri updater with own signing key, backed up | Unsigned public release | 03 §6 |
 | D29 | Frontend libs | React + Vite, accessible primitives (Radix-style), TanStack Virtual for lists, lightweight store (Zustand-class), typed IPC via tauri-specta (or ts-rs) — confirm at scaffold | Heavy UI kits that impose a generic look | — |
 | D30 | JS package manager | **pnpm** workspaces (install via corepack/brew in Phase 2) | npm workspaces (slower), bun (fine, but less common in Tauri/Vercel docs) | ENV report |
 

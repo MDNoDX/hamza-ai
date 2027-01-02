@@ -1,5 +1,7 @@
 # Build Log
 
+> Historical record, not current installation advice. Distribution and security guidance is superseded by [release gate](RELEASE_GATE.md); do not override operating-system protections.
+
 ## 2026-12-06 — Session 1: Phase 0 + Phase 1
 - Measured environment (M1 Pro, 16 GB, macOS 27.2.1, 131 GB free; swap 2.7 GB at idle).
 - Created local repo `~/Downloads/coding/hamza-ai` (git, branch main).

@@ -2,21 +2,30 @@
 
 **Oʻzbekcha:** [Mac](#oʻzbekcha) · [Windows](#windows-oʻzbekcha) — **English:** [Mac](#english) · [Windows](#windows-english)
 
+**Hozircha ishlab chiquvchilar sinovi; ommaviy imzolangan oʻrnatuvchilar mavjud emas.**
+**Developer preview only; signed public installers are not yet available.** See [release gate](RELEASE_GATE.md).
+
 ## Oʻzbekcha
 
 **Kerak:** Apple silicon Mac (M1 yoki yangiroq), macOS 13+, 8 GB xotira (16 GB tavsiya etiladi).
 
 ### 1-usul: tayyor ilova (DMG)
 1. Loyihaning GitHub sahifasida **Releases** boʻlimidan `.dmg` faylni yuklang (agar chiqarilgan boʻlsa).
-2. Uni oching va HAMZAʼni **Applications** papkasiga torting.
-3. Birinchi ochishda macOS «tekshirib boʻlmadi» deydi, chunki ilova Apple tomonidan notarizatsiya
-   qilinmagan. **System Settings → Privacy & Security → Open Anyway** ni bosing. Buni faqat faylni
-   oʻzingiz ishongan sahifadan olgan boʻlsangiz qiling.
+2. Nashrda Developer ID noshiri va notarizatsiya holati koʻrsatilganini tekshiring.
+3. Nashr sahifasidagi SHA-256 bilan faylni tekshiring: `shasum -a 256 <fayl>`. Imzolangan va
+   notarizatsiyadan oʻtgan versiyani kuting. macOS ilovani ishonchsiz deb topsa, ochmang,
+   GitHubʼda xabar bering. Himoya sozlamalarini oʻzgartirmang.
+4. Tekshiruvlar muvaffaqiyatli boʻlsagina DMGʼni oching va HAMZAʼni **Applications** papkasiga torting.
+   Ilovani ishga tushirishdan oldin `spctl --assess --type execute --verbose=4 /Applications/HAMZA.app`
+   qabul qilganini va noshir mosligini tekshiring.
 
-### 2-usul: koddan yigʻish (bitta buyruq)
+### 2-usul: koddan yigʻish (mahalliy sinov)
 ```bash
-git clone <repo manzili> hamza-ai && cd hamza-ai && scripts/install.sh
+git clone https://github.com/MDNoDX/hamza-ai.git hamza-ai && cd hamza-ai
+scripts/install.sh --check
 ```
+Kodni koʻrib chiqib, `scripts/install.sh` ni bajaring. Agar tizim himoyasi toʻssa, toʻxtang.
+Mahalliy ishlab chiqish uchun; bu umumiy tarqatish uchun tayyor paket emas.
 Skript avval Macʼni tekshiradi, yetishmagan narsani oʻrnatishdan oldin **soʻraydi**, ilovani yigʻadi
 va Applicationsʼga qoʻyadi. Faqat tekshirish uchun: `scripts/install.sh --check`. Birinchi yigʻish
 10 daqiqacha va 5–10 GB joy oladi; keyin `cargo clean` bilan boʻshatiladi.
@@ -61,25 +70,28 @@ qaytarilsa, bu tugma chiqmaydi va amallar toʻsilgan holda qoladi.
 
 ## Windows (oʻzbekcha)
 
-**Kerak:** Windows 10 yoki 11 (64-bit), 8 GB xotira (16 GB tavsiya etiladi). Windows versiyasi yangi:
+**Kerak:** Windows 10 yoki 11 (x64), 8 GB xotira (16 GB tavsiya etiladi). Windows versiyasi yangi:
 xato koʻrsangiz, GitHubʼda issue oching.
 
 ### 1-usul: tayyor oʻrnatuvchi
 1. **Releases** boʻlimidan `HAMZA_…_x64-setup.exe` faylni yuklang (agar chiqarilgan boʻlsa).
-2. Uni oching. Administrator huquqi kerak emas; til sifatida oʻzbekchani tanlash mumkin.
-3. Oʻrnatuvchi raqamli imzolanmagan, shuning uchun SmartScreen «Windows protected your PC» deyishi
-   mumkin: **More info → Run anyway**. Buni faqat faylni oʻzingiz ishongan sahifadan olgan boʻlsangiz
-   qiling. Faylni `SHA256SUMS-windows.txt` bilan solishtirish: `Get-FileHash <fayl>`.
+2. Oʻrnatuvchi administrator huquqisiz, oʻzbek tilini tanlash imkoniyati bilan ishlashga moʻljallangan.
+3. Oʻrnatuvchini ochishdan oldin `Get-FileHash <fayl> -Algorithm SHA256` bilan
+   `SHA256SUMS-windows.txt` ni solishtiring; `Get-AuthenticodeSignature <fayl>` holati
+   `Valid` va nashrda koʻrsatilgan noshirga mos boʻlishi kerak. SmartScreen yoki boshqa himoya
+   ogohlantirsa, oʻrnatishni toʻxtating va xabar bering. Himoyani chetlab oʻtmang.
 
-4. HAMZA oynasi uchun Microsoft Edge WebView2 kerak. Windows 11 va yangilangan Windows 10 da u bor;
+4. Tekshiruvlar muvaffaqiyatli boʻlsagina oʻrnatuvchini oching. HAMZA oynasi uchun Microsoft Edge WebView2 kerak. Windows 11 va yangilangan Windows 10 da u bor;
    boʻlmasa, oʻrnatuvchi uni Microsoftʼdan yuklab oladi, buning uchun **internet kerak**.
 
 ### 2-usul: koddan yigʻish (PowerShell)
 ```powershell
-git clone https://github.com/MDNoDX/hamza-ai.git; cd hamza-ai; powershell -ExecutionPolicy Bypass -File scripts\install.ps1
+git clone https://github.com/MDNoDX/hamza-ai.git; cd hamza-ai; .\scripts\install.ps1 -Check
 ```
+Kodni koʻrib chiqing. Mavjud PowerShell siyosati ruxsat bersa, `.\scripts\install.ps1`
+ni ishga tushiring; aks holda toʻxtang. Mahalliy sinov, tarqatish uchun emas.
 Skript yetishmagan vositalarni (Rust, Node.js, pnpm, Visual Studio C++ build tools) winget bilan,
-har birini **soʻrab** oʻrnatadi. Faqat tekshirish: oxiriga `-Check` qoʻshing.
+har birini **soʻrab** oʻrnatadi. Yuqoridagi `-Check` hech narsa oʻrnatmaydi.
 
 ### Macʼdan farqlari
 - Chaqirish tugmasi — **Alt+Space**. Band boʻlsa, Sozlamalar → Fon rejimida almashtiring.
@@ -102,15 +114,21 @@ ularni HAMZA → Sozlamalarʼda oʻchiring yoki Credential Manager → Windows C
 
 ### Option 1: ready-made app (DMG)
 1. Download the `.dmg` from **Releases** on the project's GitHub page (when one is published).
-2. Open it and drag HAMZA to **Applications**.
-3. The first time, macOS says it could not verify the app, because it is not notarized by Apple. Go to
-   **System Settings → Privacy & Security → Open Anyway**. Do this only if the file came from a page
-   you trust.
+2. Confirm the release lists the Developer ID publisher and notarization status.
+3. Compare `shasum -a 256 <file>` with the release checksum. Wait for a signed, notarized
+   release; if macOS reports that the app is untrusted, stop and report the problem.
+   Leave security settings unchanged.
+4. Only after verification succeeds, open the DMG and drag HAMZA to **Applications**.
+   Before first launch, check `spctl --assess --type execute --verbose=4 /Applications/HAMZA.app`
+   accepts it and reports the expected publisher.
 
-### Option 2: build from source (one command)
+### Option 2: build from source (local QA)
 ```bash
-git clone <repo url> hamza-ai && cd hamza-ai && scripts/install.sh
+git clone https://github.com/MDNoDX/hamza-ai.git hamza-ai && cd hamza-ai
+scripts/install.sh --check
 ```
+Review the source before running `scripts/install.sh`. Stop if OS protection blocks it.
+Local development only; this does not produce a publicly distributable package.
 The script checks the Mac, **asks** before installing anything that is missing, builds the app and puts
 it in Applications. To only check: `scripts/install.sh --check`. The first build takes about 10 minutes
 and 5–10 GB of disk space, which `cargo clean` frees again.
@@ -154,25 +172,28 @@ is not offered and actions stay blocked.
 
 ## Windows (English)
 
-**Needs:** Windows 10 or 11 (64-bit), 8 GB of memory (16 GB recommended). The Windows version is new:
+**Needs:** Windows 10 or 11 (x64), 8 GB of memory (16 GB recommended). The Windows version is new:
 please open an issue when something is wrong.
 
 ### Option 1: ready-made installer
 1. Download `HAMZA_…_x64-setup.exe` from **Releases** (when one is published).
-2. Open it. It needs no administrator rights.
-3. The installer is not code-signed, so SmartScreen may say "Windows protected your PC": **More info →
-   Run anyway**. Do this only if the file came from a page you trust. To compare it with
-   `SHA256SUMS-windows.txt`: `Get-FileHash <file>`.
+2. The installer is designed for per-user installation without administrator rights.
+3. Before opening it, compare `Get-FileHash <file> -Algorithm SHA256` against
+   `SHA256SUMS-windows.txt`. Check that `Get-AuthenticodeSignature <file>` reports `Valid`
+   and matches the publisher listed in the release. If SmartScreen or another protection
+   warns, stop and report the problem. Do not override it.
 
-4. HAMZA's window needs Microsoft Edge WebView2. Windows 11 and an updated Windows 10 have it;
+4. Open the installer only after the checks pass. HAMZA's window needs Microsoft Edge WebView2. Windows 11 and an updated Windows 10 have it;
    otherwise the installer downloads it from Microsoft, which **needs the internet**.
 
 ### Option 2: build from source (PowerShell)
 ```powershell
-git clone https://github.com/MDNoDX/hamza-ai.git; cd hamza-ai; powershell -ExecutionPolicy Bypass -File scripts\install.ps1
+git clone https://github.com/MDNoDX/hamza-ai.git; cd hamza-ai; .\scripts\install.ps1 -Check
 ```
+Review the source. If permitted by the existing PowerShell policy, run `.\scripts\install.ps1`;
+otherwise stop. Local developer QA only, not for distribution.
 The script installs missing tools (Rust, Node.js, pnpm, Visual Studio C++ build tools) with winget and
-**asks** before each one. To only check, add `-Check`.
+**asks** before each one. The `-Check` command above does not install anything.
 
 ### What differs from the Mac
 - The key that calls HAMZA is **Alt+Space**. If it is taken, change it in Settings → Background mode.

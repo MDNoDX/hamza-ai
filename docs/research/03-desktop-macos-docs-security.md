@@ -1,5 +1,7 @@
 # HAMZA — Phase 1: Desktop, macOS, hujjatlar, xavfsizlik, distribution (2026-12-06)
 
+> Historical record, not current installation advice. Distribution and security guidance is superseded by [release gate](../RELEASE_GATE.md); do not override operating-system protections.
+
 Belgilar: [V] = bugun primary manbada ochib tekshirildi; [K] = tekshirilmadi, umumiy bilimga asoslangan (ishonishdan oldin qayta tekshir).
 
 ## 0. Qisqa xulosa

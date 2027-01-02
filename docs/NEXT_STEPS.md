@@ -10,7 +10,7 @@ Needs the owner, in this order:
 2. Delete the old unsigned installers under GitHub → Actions → Artifacts (`HAMZA-windows`,
    `HAMZA-dmg`), or let them expire.
 3. A person tries the installer on a real Windows computer: microphone, speech, Alt+Space, tray,
-   approval card, uninstall, install again. Until then no installer is published.
+   approval card, uninstall, install again. Until that and signing/notarization acceptance pass, no installer is published. See [release gate](RELEASE_GATE.md).
 4. Decisions that cost money or create keys: Windows certificate, Apple Developer ID, updater key.
 5. Ten spoken phrases each in Uzbek and Russian, results in `BENCHMARKS.md`.
 

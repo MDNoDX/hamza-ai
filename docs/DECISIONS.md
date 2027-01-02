@@ -1,5 +1,7 @@
 # Decision Log
 
+> Historical record, not current installation advice. Distribution and security guidance is superseded by [release gate](RELEASE_GATE.md); do not override operating-system protections.
+
 Chronological log. Technology decisions with rationale live in `TECHNOLOGY_DECISIONS.md`; this file
 records when decisions were made or changed and by whom.
 
