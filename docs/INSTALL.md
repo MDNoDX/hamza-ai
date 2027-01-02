@@ -33,6 +33,8 @@ va Applicationsʼga qoʻyadi. Faqat tekshirish uchun: `scripts/install.sh --chec
 ### Model ulash (bittasi yetadi)
 - **Shu Macʼda (maxfiy, internetsiz):** [Ollama](https://ollama.com/download)ʼni oʻrnating va
   Terminalʼda `ollama pull qwen3:8b` (16 GB xotira) yoki `ollama pull qwen3:4b` (8 GB) ni bajaring.
+  Sifat modelga bogʻliq: sinovda `qwen3:8b` oʻzbekcha vazifalarning koʻpida xato qildi, `qwen3:4b`
+  sinalmagan. Muhim matnni oʻzingiz tekshiring.
   Ollama roʻyxatidagi **bulut modellari** (`…:cloud`, `…-cloud`) bu yerda ishlamaydi: ular suhbatni
   ollama.com ga yuboradi, shuning uchun HAMZA ularni mahalliy deb koʻrsatmaydi. Ollamaʼning oʻzida ham
   oʻchirib qoʻyish uchun uni `OLLAMA_NO_CLOUD=1` bilan ishga tushiring.
@@ -136,6 +138,8 @@ and 5–10 GB of disk space, which `cargo clean` frees again.
 ### Connect a model (one is enough)
 - **On this Mac (private, offline):** install [Ollama](https://ollama.com/download), then run
   `ollama pull qwen3:8b` (16 GB of memory) or `ollama pull qwen3:4b` (8 GB) in Terminal.
+  How good it is depends on the model: in our test `qwen3:8b` got most Uzbek tasks wrong, and
+  `qwen3:4b` was not tested. Check important text yourself.
   Ollama's own **cloud models** (`…:cloud`, `…-cloud`) do not work here: they send the conversation to
   ollama.com, so HAMZA does not show them as local. To turn them off in Ollama too, start it with
   `OLLAMA_NO_CLOUD=1`.

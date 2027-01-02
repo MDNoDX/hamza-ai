@@ -1374,6 +1374,13 @@ textarea:focus-visible,
   color: var(--hz-color-text);
   font: inherit;
 }
+.chat-toolbar__note {
+  order: 1;
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--hz-color-text-muted);
+  font-size: var(--hz-text-xs);
+}
 .chat-toolbar__model {
   color: var(--hz-color-text-subtle);
   font-size: var(--hz-text-xs);
@@ -1566,7 +1573,7 @@ textarea:focus-visible,
     padding-top: var(--hz-space-4);
   }
   /* What will change must be readable before the buttons under it. */
-  .ask[data-approval] :is(.chat-toolbar__options, .read-aloud, .approval__summary) {
+  .ask[data-approval] :is(.chat-toolbar__options, .chat-toolbar__note, .read-aloud, .approval__summary) {
     display: none;
   }
 }

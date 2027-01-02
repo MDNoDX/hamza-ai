@@ -165,7 +165,7 @@
           "quality_tier": 2,
           "speed_tier": 3,
           "task_classes": ["simple_chat", "fast_system", "local_confidential"],
-          "notes": "Capabilities (tools, thinking) and context_length from local /api/tags on this Mac. Uzbek quality not evaluated."
+          "notes": "Capabilities (tools, thinking) and context_length from local /api/tags on this Mac. Uzbek is weak: 5 of 22 writing tasks passed text checks (2027-01-02)."
         },
         {
           "id": "qwen3:4b",

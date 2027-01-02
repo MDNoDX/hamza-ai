@@ -366,6 +366,8 @@ export const en: Messages = {
       localRunning: "Ollama is running, only the model is missing.",
       localModel: "Download the model in Terminal (for 16 GB of memory):",
       localSmall: "A lighter model for a Mac with 8 GB:",
+      localQuality:
+        "How good the answers are depends on the model. In our test qwen3:8b got most Uzbek tasks wrong; qwen3:4b was not tested. Check important text yourself.",
       copy: "Copy: {text}",
       recheck: "Check again",
       checking: "Checking…",
@@ -471,6 +473,7 @@ export const en: Messages = {
       "Ask a question or give a task. The local model keeps data on your Mac; a cloud model is used only for providers you added a key for.",
     instructHint: "While HAMZA is replying, what you send becomes an extra instruction",
     localOnly: "Local only",
+    localQuality: "A local model can make many mistakes in Uzbek. Check important text.",
     modelLabel: "Choose model",
     modelAuto: "Automatic",
     servedLocal: "Local · {model}",
@@ -814,7 +817,7 @@ export const en: Messages = {
   providers: {
     title: "AI providers",
     description:
-      "API keys are stored only in the macOS Keychain and are never shown again. The local model (Ollama) keeps data on your Mac.",
+      "API keys are stored only in the macOS Keychain and are never shown again. The local model (Ollama) keeps data on your Mac, but it can make many mistakes in Uzbek.",
     unavailableTitle: "Core not connected",
     unavailableBody: "This is only available inside the HAMZA app.",
     listLabel: "Providers",

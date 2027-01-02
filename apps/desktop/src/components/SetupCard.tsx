@@ -83,6 +83,7 @@ export function SetupCard({ language = false }: { language?: boolean }) {
             <p className="muted">{t("home.setup.localSmall")}</p>
             <CopyText text={PULL_SMALL} />
           </div>
+          <p>{t("home.setup.localQuality")}</p>
           <p>
             <Button disabled={check === "checking"} onClick={() => void recheck()}>
               {t("home.setup.recheck")}

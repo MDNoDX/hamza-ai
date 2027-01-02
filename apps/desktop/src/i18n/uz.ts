@@ -397,6 +397,8 @@ export const uz = {
       localRunning: "Ollama ishlayapti, faqat model yuklash qoldi.",
       localModel: "Terminalʼda modelni yuklang (16 GB xotira uchun):",
       localSmall: "8 GB xotirali Mac uchun yengilroq model:",
+      localQuality:
+        "Javob sifati modelga bogʻliq. Sinovimizda qwen3:8b oʻzbekcha vazifalarning koʻpida xato qildi, qwen3:4b esa sinalmagan. Muhim matnni oʻzingiz tekshiring.",
       copy: "Nusxalash: {text}",
       recheck: "Qayta tekshirish",
       checking: "Tekshirilmoqda…",
@@ -502,6 +504,7 @@ export const uz = {
       "Savol bering yoki vazifa topshiring. Mahalliy model maʼlumotni Macʼdan chiqarmaydi; bulutli model faqat siz kalit qoʻshgan provayderga yuboriladi.",
     instructHint: "HAMZA javob yozayotganda yuborganingiz qoʻshimcha koʻrsatma boʻladi",
     localOnly: "Faqat mahalliy",
+    localQuality: "Mahalliy model oʻzbekchada koʻp xato qilishi mumkin. Muhim matnni tekshiring.",
     modelLabel: "Modelni tanlash",
     modelAuto: "Avtomatik tanlov",
     servedLocal: "Mahalliy · {model}",
@@ -846,7 +849,7 @@ export const uz = {
   providers: {
     title: "AI provayderlar",
     description:
-      "API kalitlari faqat macOS Keychainʼda saqlanadi va ekranga qaytarilmaydi. Mahalliy model (Ollama) maʼlumotni Macʼdan chiqarmaydi.",
+      "API kalitlari faqat macOS Keychainʼda saqlanadi va ekranga qaytarilmaydi. Mahalliy model (Ollama) maʼlumotni Macʼdan chiqarmaydi, lekin oʻzbekchada koʻp xato qilishi mumkin.",
     unavailableTitle: "Ilovaga ulanmagan",
     unavailableBody: "Bu maʼlumot faqat HAMZA ilovasi ichida koʻrinadi.",
     listLabel: "Provayderlar",

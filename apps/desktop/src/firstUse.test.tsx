@@ -142,6 +142,21 @@ describe("first launch, nothing can answer yet", () => {
     expect(await screen.findByText(uz.home.setup.stillNone)).toBeTruthy();
   });
 
+  it("says before the download that a local model is weak in Uzbek", async () => {
+    render(<App />);
+    expect(await screen.findByText(uz.home.setup.localQuality)).toBeTruthy();
+  });
+
+  it("says it again in the chat only while the question stays on this computer", async () => {
+    core.cloudKey = core.live = true;
+    render(<App />);
+    await go("#/ask");
+    await field();
+    expect(screen.queryByText(uz.ask.localQuality)).toBeNull();
+    fireEvent.click(screen.getByLabelText(uz.ask.localOnly));
+    expect(screen.getByText(uz.ask.localQuality)).toBeTruthy();
+  });
+
   it("a rejected key is named instead of repeating the whole setup", async () => {
     Object.assign(core, { cloudKey: true, paused: true });
     render(<App />);

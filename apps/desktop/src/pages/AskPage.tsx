@@ -100,6 +100,7 @@ export function AskPage() {
           <ChatToolbar
             ask={ask}
             enabled={reason === undefined}
+            place={modelPlace(state)}
             providers={providers}
             localOnly={localOnly}
             onLocalOnly={setLocalOnly}
@@ -159,6 +160,7 @@ function useProviders(place: ModelPlace): ProviderView[] {
 interface ToolbarProps {
   ask: AskState;
   enabled: boolean;
+  place: ModelPlace;
   providers: ProviderView[];
   localOnly: boolean;
   onLocalOnly: (v: boolean) => void;
@@ -169,7 +171,7 @@ interface ToolbarProps {
   onNew: (() => void) | undefined;
 }
 
-function ChatToolbar({ ask, enabled, providers, localOnly, onLocalOnly, model, onModel, onStop, onPause, onNew }: ToolbarProps) {
+function ChatToolbar({ ask, enabled, place, providers, localOnly, onLocalOnly, model, onModel, onStop, onPause, onNew }: ToolbarProps) {
   const { t } = useI18n();
   const running = isRunning(ask);
   const shown = ask.run.model ?? ask.lastModel;
@@ -180,6 +182,11 @@ function ChatToolbar({ ask, enabled, providers, localOnly, onLocalOnly, model, o
         .filter((m) => p.locality === "cloud" || m.installed)
         .map((m) => ({ value: `${p.id}\u0000${m.id}`, label: `${p.displayName} · ${m.displayName}`, ref: { provider: p.id, model: m.id } })),
     );
+  // The next question stays on this computer: by the owner's choice, or as the last one did.
+  const local =
+    localOnly ||
+    place === "local" ||
+    (model ? providers.some((p) => p.id === model.provider && p.locality === "local") : shown?.local === true && shown.provider !== "hamza");
   const selected = model ? `${model.provider}\u0000${model.model}` : "";
   return (
     <div className="chat-toolbar">
@@ -216,6 +223,7 @@ function ChatToolbar({ ask, enabled, providers, localOnly, onLocalOnly, model, o
           </span>
         )}
       </div>
+      {enabled && local && <p className="chat-toolbar__note">{t("ask.localQuality")}</p>}
       <div className="chat-toolbar__actions">
         {running ? (
           <>
