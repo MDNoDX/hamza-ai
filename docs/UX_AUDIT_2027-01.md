@@ -32,6 +32,20 @@ microphone.
 
 ## Not tested
 - A person using it: nobody from the intended audience has tried this yet.
-- The packaged app. Opening it could reach the owner's Keychain entry, so it was not started.
+- The packaged app beyond one local question (see the next section).
 - Real microphone, speech, cloud providers, a real Windows computer, VoiceOver and NVDA. Automated
   checks find only part of accessibility problems.
+
+## Packaged app, one local question (2027-01-02)
+The locally signed build, with "Local only" on and a made-up request for a formal letter:
+- `qwen3:8b` on this Mac answered: first words after 27.7 s (model load included), 45 s in all, cost 0,
+  no retry or fallback. Sampled twice a second while it ran, the app was connected to 127.0.0.1 only.
+- The letter was poor: misspelled words, a wrong word for "postpone" and no place for the missing
+  reason. Separately, the model passed the text checks of 5 of 22 Uzbek writing tasks. The setup card,
+  the model settings and the chat now say that a local model is weak in Uzbek.
+- `live_ollama` (temporary folder, no keys, local only): answer, tool with approval, two-step plan and
+  cancel passed.
+- **Open:** once the window stayed empty for some seconds after the start while the macOS security
+  agent was running. `voice_settings`, `audit_summary` and `web_search_status` run on the main thread
+  and can read the Keychain, so a Keychain question may hold the whole window. Read from the code, not
+  reproduced.

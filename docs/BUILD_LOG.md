@@ -583,3 +583,9 @@
   states to 0 of 74. README pictures made again with sample data.
 - NOT tested: the packaged app, real microphone and speech, cloud providers, Windows, screen readers,
   and any person from the intended audience.
+
+## 2027-01-02: local model warning and packaged smoke test
+- Setup card, model settings, chat toolbar and INSTALL say that a local model is weak in Uzbek; the chat
+  says it only while the next question stays on this computer. Registry note of `qwen3:8b` updated.
+- App tests 217, UI package 81, Rust 556 passed / 0 failed / 11 ignored; 42 Home, Chat and Settings
+  states without axe findings or overflow. Packaged app and live core test: `UX_AUDIT_2027-01.md`.
